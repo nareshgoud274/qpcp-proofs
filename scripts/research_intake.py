@@ -14,10 +14,16 @@ decisions; a second one never holds or revokes the first (no shared-head blanket
 duplicate blob or record path seen in another pull request of the same run is REPORTED, as
 information, and decides nothing.
 
-Every decision carries its full input tuple:
-  (repository, pr, head_sha, base_sha, base_ref_sha, author_id, path, mode, blob_sha, validator)
-where validator is this file's own Git blob id when known, so a decision can never be confused
-with one made from other inputs.
+Every decision carries its full input identity (REVIEW179-R2, R2-C1 and R2-C2):
+  repository and repository_id (the base repository), pr, head_sha, head_ref, head_repository,
+  base_sha, base_ref, base_ref_sha (the base branch tip observed), author_id, path, mode,
+  blob_sha, and validator: the Git blob id and SHA-256 of THIS file and of research_form.py (the
+  code that decides), with the record schema. When main() cannot establish that identity, the
+  validator is {"known": false} and the decision says `reusable: false`: evidence from unknown
+  code is never reusable.
+
+The result is ONLY for the base branch tip observed while reading (base_ref_sha). No client-side
+read, however late, makes it an atomic merge authorisation.
 
 The outcomes:
   report: form-accepted (machine-admissible | held for the curator)   the form only
@@ -37,14 +43,20 @@ READS (the review of the addendum, R2):
     refused.
   - The blob is read as data (base64 from the git blobs endpoint), at most 16 KiB, and its id is
     checked against the tree. It is never written to disk, imported or run.
-  - The pull request is read again at the end. If its head, base or state changed, undecided.
+  - The pull request is read again at the end, and the base branch tip too. If any
+    policy-relevant field changed (head sha, head ref or repository; base sha, base ref or
+    repository; author; state; draft; the file count) or the base tip moved, undecided.
+  - Redirects are refused: a redirected request is undecided, so a credential is never sent to
+    another origin.
 """
 
 import base64
+import hashlib
 import importlib.util
 import json
 import re
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,21 +89,46 @@ def next_link(headers):
     return None
 
 
+VALIDATOR_FILES = ("scripts/research_intake.py", "scripts/research_form.py")
+
+
+def validator_identity(root=ROOT):
+    """The code that decides: each file's Git blob id and SHA-256, and the record schema. Unknown
+    (a file missing or unreadable) is {"known": false}: never reusable. These are the bytes this
+    process loaded from; binding them to a trusted source commit is the deployment's job."""
+    files = {}
+    try:
+        for rel in VALIDATOR_FILES:
+            data = (root / rel).read_bytes()
+            # The Git blob id, computed (no process is run): sha1 of "blob <size>\0" and the bytes.
+            blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+            files[rel] = {"blob": blob, "sha256": hashlib.sha256(data).hexdigest()}
+        schema = _form().SCHEMA
+    except Exception:
+        return {"known": False}
+    return {"known": True, "files": files, "schema": schema}
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise Undecided("the API redirected the request; refused, so no credential leaves the API")
+
+
 class GitHub:
-    """The real, read-only client: GET only."""
+    """The real, read-only client: GET only, and no redirect is followed."""
 
     def __init__(self, token=None):
         self.token = token
 
     def get(self, url):
-        import urllib.request
         if not url.startswith("https://api.github.com/"):
             raise Undecided("a page link left the API")
         req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
                                                    "X-GitHub-Api-Version": "2022-11-28",
                                                    **({"Authorization": f"Bearer {self.token}"} if self.token else {})})
+        opener = urllib.request.build_opener(_NoRedirect)
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with opener.open(req, timeout=30) as r:
                 body = r.read(4 * 1024 * 1024 + 1)
                 if len(body) > 4 * 1024 * 1024:
                     raise Undecided("a response was too large")
@@ -105,11 +142,17 @@ class GitHub:
 def decide(api, repo, number, form, validator=None):
     """One pull request's decision, as a dict. Reads only; writes nothing."""
     A = f"https://api.github.com/repos/{repo}"
-    d = {"repository": repo, "pr": number, "validator": validator}
+    known = isinstance(validator, dict) and validator.get("known") is True
+    d = {"repository": repo, "pr": number, "validator": validator if known else {"known": False}, "reusable": known}
     try:
         pr, _ = api.get(f"{A}/pulls/{number}")
         head, base, base_ref = pr["head"]["sha"], pr["base"]["sha"], pr["base"]["ref"]
-        d.update(head_sha=head, base_sha=base, author_id=str(pr["user"]["id"]), state=pr["state"])
+        observed = identity(pr)
+        d.update(head_sha=head, base_sha=base, base_ref=base_ref, head_ref=observed[3],
+                 head_repository=observed[4], repository_id=observed[2], author_id=str(pr["user"]["id"]),
+                 state=pr["state"])
+        if pr["base"]["repo"]["full_name"] != repo:
+            raise Undecided("the pull request's base repository is not the one asked about")
         if not (HEX40.fullmatch(head) and HEX40.fullmatch(base)):
             raise Undecided("the head or base is not a commit id")
         if pr["state"] != "open":
@@ -182,10 +225,14 @@ def decide(api, repo, number, form, validator=None):
         except form.FormError as err:
             raise Refused(f"form: {err}")
         route = "machine-admissible" if r["type"] in form.MACHINE_ADMISSIBLE else "held for the curator"
-        # Read the pull request again: a change while reading makes the decision undecided.
+        # Read the pull request and the base tip again: any policy-relevant change while reading,
+        # a retargeted base at the same sha included, makes the decision undecided.
         again, _ = api.get(f"{A}/pulls/{number}")
-        if (again["head"]["sha"], again["base"]["sha"], again["state"]) != (head, base, "open"):
+        if identity(again) != observed:
             raise Undecided("the pull request changed while it was read")
+        tip2, _ = api.get(f"{A}/commits/{base_ref}")
+        if tip2["sha"] != tip["sha"]:
+            raise Undecided("the base branch moved while the pull request was read")
         d.update(outcome="report", detail=f"form-accepted ({route})", record=f"{r['type']}/{r['id']}.r{r['revision']}")
     except Refused as e:
         d.update(outcome="refused", detail=str(e))
@@ -194,6 +241,14 @@ def decide(api, repo, number, form, validator=None):
     except (KeyError, TypeError, ValueError) as e:
         d.update(outcome="undecided", detail=f"an unexpected API response ({e.__class__.__name__})")
     return d
+
+
+def identity(pr):
+    """Every policy-relevant mutable field of a pull request, for the final comparison."""
+    return (pr["head"]["sha"], pr["base"]["sha"], pr["base"]["repo"]["id"], pr["head"]["ref"],
+            pr["head"]["repo"]["full_name"] if pr["head"].get("repo") else None, pr["base"]["ref"],
+            pr["base"]["repo"]["full_name"], str(pr["user"]["id"]), pr["state"], pr.get("draft"),
+            pr["changed_files"])
 
 
 def report(api, repo, numbers, form, validator=None):
@@ -210,14 +265,16 @@ def report(api, repo, numbers, form, validator=None):
     return out
 
 
-def main(argv):
+def main(argv, api=None, validator=None):
+    """The CLI. `api` and `validator` are for tests only; the CLI computes the validator itself."""
     form = _form()
     if len(argv) < 3 or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", argv[1]) \
             or not all(re.fullmatch(r"[1-9][0-9]{0,9}", a) for a in argv[2:]):
         print("usage: research_intake.py <owner/repo> <pr-number>...")
         return 2
     import os
-    out = report(GitHub(os.environ.get("GITHUB_TOKEN")), argv[1], [int(a) for a in argv[2:]], form)
+    out = report(api or GitHub(os.environ.get("GITHUB_TOKEN")), argv[1], [int(a) for a in argv[2:]], form,
+                 validator if validator is not None else validator_identity())
     for d in out:
         print(form.safe_line(f"#{d['pr']}: {d['outcome']}: {d.get('detail', '')}"
                              + (f" (also in {', '.join('#' + str(x) for x in d['also_in'])})" if d["also_in"] else "")))
