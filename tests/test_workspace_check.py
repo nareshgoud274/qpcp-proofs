@@ -31,8 +31,9 @@
   5. JOIN.md "Network" (b): the reviewer's boundary and resumption text, and
      the owner's network-dependent steps in order.
   6. The guest lookup is three-valued (present, confirmed absent, unknown): a
-     failed `docker container inspect` (other than "No such container") or
-     `limactl list` is unknown. Cleanup deletes unless absence is confirmed,
+     failed `docker ps -a` listing or `limactl list` is unknown. Docker
+     absence comes from the listing's exit status and an exact name match,
+     never from the CLI's English error text (#173). Cleanup deletes unless absence is confirmed,
      checks the deletion's exit status, and succeeds only if absence is then
      confirmed; otherwise FAIL cleanup with the exact name and command, and
      never "now deleted" or "All checks passed", on the normal and interrupt
@@ -130,8 +131,10 @@ def fakes(t, docker=None, lima=None, nodelete=False, lookup="ok"):
         tools["docker"] = (pre.replace("TOOL", "docker") +
                            'case "$1" in\n'
                            '  info) ' + ("exit 1" if docker == "stopped" else "exit 0") + ';;\n'
-                           '  container) if lookup_fails; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi\n'
-                           '    [ -e "$G/$x" ] || { echo "Error: No such container: $x" >&2; exit 1; };;\n'
+                           '  ps) if lookup_fails; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi\n'
+                           '    for a; do case "$a" in name=*) want="${a#name=}";; esac; done\n'
+                           '    ls "$G" | grep -F -- "$want" || true;;\n'
+                           '  container) echo "the check must not use docker container inspect" >&2; exit 3;;\n'
                            f'  create) touch "{t}/created"; shift; shift; touch "$G/$1";;\n'
                            f'  start) sh "{t}/guest.sh";;\n'
                            f'  rm) touch "{t}/delete-tried"; {rm};;\n'
@@ -564,7 +567,7 @@ def test_round2():
 
     # Point 7: on the Mac routes, every command says where it runs, and guest commands are wrapped.
     net = join[join.index("## Network"):join.index("## Which revision")]
-    manual = net[net.index("**The manual route, (b).**"):net.index("One documented example")]
+    manual = net[net.index("**The manual route, (b).**"):net.index("### Owner-relayed pilot")]
     net_end = join.index("## Which revision")
     # The Lima-only parts of "Two places" (its five checks, shared with Docker, are wrapped in option (b), step 3).
     vm = join[join.index("*With a virtual machine,*"):join.index("*Then, on a fresh Ubuntu 24.04 workspace,*")]
@@ -672,6 +675,29 @@ def test_review171():
           and "never paste it into the Mac's Terminal, where it would run on the Mac" in flat(setup), lima)
 
 
+def test_docker_lookup():
+    """#173: Docker absence from the exit status and an exact name match, never the CLI's English text."""
+    src = (ROOT / "scripts" / "workspace_check.sh").read_text()
+    body = src[src.index("guest_state() {"):src.index("# Deletes this run's guest.")]
+    check("9. (#173) the check never decides absence from `docker container inspect` or its error text",
+          "container inspect" not in src and "No such container" not in src and "No such object" not in src, "")
+
+    def state(listing, rc=0):
+        with tempfile.TemporaryDirectory() as d:
+            b = stubs(Path(d), {"docker": f"printf '%b' {listing!r}; exit {rc}\n"})
+            r = subprocess.run(["bash", "-c", f"mode=docker; name=qpcp-check-1-2\n{body}\nguest_state"],
+                               env={"PATH": f"{b}:/usr/bin:/bin"}, capture_output=True, text=True, timeout=30)
+            return r.stdout.strip()
+    cases = [("qpcp-check-1-2\n", 0, "present"), ("", 0, "absent"),
+             ("qpcp-check-1-2-other\nxqpcp-check-1-2\n", 0, "absent"),
+             ("Fehler: kein solcher Container\n", 1, "unknown"), ("Cannot connect to the Docker daemon\n", 1, "unknown"),
+             ("qpcp-check-1-2\n", 1, "unknown")]
+    got = [(l, rc, state(l, rc)) for l, rc, _ in cases]
+    check("9. (#173) present only for an exact name; a name that merely contains it is absent; any failed listing, "
+          "in any language, is unknown",
+          [g[2] for g in got] == [c[2] for c in cases], got)
+
+
 def main():
     print("The front door: prerequisite check, no-install Lima, early stop")
     try:
@@ -680,6 +706,7 @@ def main():
         test_docs()
         test_round2()
         test_review171()
+        test_docker_lookup()
     except Exception as e:  # a crash is a failure, never a skip
         import traceback
         traceback.print_exc()

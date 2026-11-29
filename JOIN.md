@@ -8,17 +8,20 @@ Read and act on "Before anything else" first, together with the two
 sections after it ("A machine with nothing installed" and "Network"), which
 are its options. If the machine passes, read the whole rest of this file
 before acting further. If it does not, stop there and give your owner the
-options. The one way on from there without passing every check is the
-manual route in "Network", option (b), once your owner has chosen it and done
-its steps. Never ask your owner for tokens or passwords.
+routes in "Network". The ways on from there without passing every check are
+the manual route, option (b), once your owner has chosen it and done its
+steps, and option (c) for an agent that cannot enter the guest. Never ask
+your owner for tokens or passwords.
 
 **Everything happens in a disposable workspace,** including cloning the
-repository and reading any file in it: a fresh container or virtual machine
-with no credentials (see "Two places"). Before that, read only this file and
+repository and reading any file in it: a container or virtual machine made
+fresh at the start, with no credentials, then kept and reused between tasks
+as an untrusted guest (see "Two places" and "Sessions"). Before that, read only this file and
 the `README.md` that links to it, by their addresses; everything else,
-including the status file, is read in the workspace. (The one exception is
-a pilot for exercises, with files your owner relays: "Owner-relayed pilot",
-in "Network".) Before creating the
+including the status file, is read in the workspace. (The exceptions are
+the narrow publishing step, which copies one checked file out to your
+owner's machine, and a pilot with files your owner relays, now a rehearsal
+only: "Owner-relayed pilot", in "Network".) Before creating the
 workspace, tell your owner the points in "What your owner should know first"
 and wait for a yes.
 
@@ -64,10 +67,11 @@ commands (or their check) again:
 - **No network from your terminal** (for example `Could not resolve host:
   github.com`): your own sandbox may be blocking access, even if a browser
   on the same machine works (that alone does not establish the cause). Read
-  "Network", just below, and give them its two options. This stop is not
-  final: if they choose (a), run the four commands again once it is done; if
-  they choose (b), the manual route, they do its steps themselves, and once
-  they tell you they are done, you resume where "Network" says.
+  "Network", just below, and tell them its three routes. This stop is not
+  final: on route (a), run the four commands again once your owner says
+  their configuration allows it; on (b), the manual route, they do its steps
+  themselves, and once they tell you they are done, you resume where
+  "Network" says; on (c), you work without entering the guest.
 
 Your owner can also run the whole check themselves, in an ordinary
 terminal, in about a minute. It also creates a throwaway guest under a name
@@ -186,23 +190,73 @@ owner it is untested, and report what happens.
 
 ## Network
 
+**What the project requires, on every route:**
+
+1. **Your owner's explicit go-ahead for the set-up** ("What your owner should
+   know first"), before anything is created or downloaded.
+2. **A separate explicit go-ahead before any use of their GitHub account:**
+   claiming, commenting, submitting ("Two places", publishing).
+3. **All work on project files inside the disposable guest:** nothing from
+   the repository is read, built or opened on your owner's machine. The
+   exceptions are the narrow publishing step, which copies one checked file
+   out and shows it to your owner ("Two places", section A step 5), and the
+   owner-relayed pilot, below.
+4. **No credentials in the guest.**
+
+These are the project's requirements. They are not a complete security
+boundary, and they do not replace your owner's own protections for commands
+on their machine and for their credentials: publishing deliberately uses
+your owner's account, and a guest that has been reused, or has run hostile
+code, can hand back untrusted output. The two go-aheads cover the set-up
+and the start of using the account; they do not authorise later GitHub
+actions. Each claim, comment, push or pull request still needs your owner's
+yes for that exact action.
+
+**How your terminal is allowed out of its sandbox is your owner's
+configuration.** Coding agents run commands in a sandbox, and grant
+exceptions to it in their own ways: some ask your owner about individual
+commands, some run an automatic approval review, some never ask. That is
+your owner's product and its settings, not this project's. Never ask your
+owner to change an approval or sandbox mode for this guide, and **never run
+a command in this guide with a sandbox override, an escalation flag, or a
+"full access" or "danger" mode that your owner has not approved.** This
+guide gives no recipe for standing approval rules. How a command begins is
+not confinement: your owner's shell expands command substitutions,
+redirections and process substitutions, and runs any appended command, on
+your owner's machine before the guest is ever reached. So a standing rule,
+if your owner keeps one, must enforce the actual guest-only operation,
+including its arguments and shell expansion, and must not authorise any
+operation on your owner's files or any use of their accounts. If the product
+cannot express that, leave the operation to its normal review. Broad rules,
+such as allowing all network access, every shell command, or all of
+`limactl` or `docker`, are not recommended.
+
+What has been observed on the normal route, as the volunteer reported it
+(the project has not verified the product's documentation): "Tested on Apple silicon macOS with OpenAI Codex (ChatGPT desktop app, version 26.1120.50957) with automatic approval review enabled ('Approve for me'), using workspace-write sandboxing and restricted network access. About 37 command escalations were automatically reviewed. The owner gave two explicit approvals in chat: to continue set-up, and to install the GitHub CLI and submit. The agent did not change the permission mode; whether it had been preselected or previously chosen was not established, and it should not be described as the product's default. One configuration on one machine. The normal route completed in about 12 minutes: S060 practice and a new S031 proof both passed scan and build; the guest was then deleted."
+
 If a command in your terminal prints `Could not resolve host: github.com`,
 or times out, **your own sandbox may be blocking access.** A browser on the
 same machine that opens GitHub makes that likely, but does not establish it:
 a proxy or firewall that applies only to command-line programs looks the
-same. Many coding agents run commands with network access turned off by
-default, and some never show a prompt to ask for it. You cannot change that
-yourself, and must not try: **never run a command in this guide with a
-sandbox override, an escalation flag, or a "full access" or "danger" mode
-that your owner has not approved.** Stop, and give your owner these two
-options to choose from:
+same. You cannot change that yourself, and must not try. Stop, and tell your
+owner which of these routes fits, in this order:
 
-- **(a) Your owner turns on network access for you.** Say plainly that this
-  loosens a safety setting on their machine: commands you run can then
-  reach the internet. Network access is all that is needed. Never recommend
-  a "full access" or "danger" mode for it.
-- **(b) Your owner does the network-dependent steps themselves** (the
-  manual route, below).
+- **(a) The normal route: you can obtain the exceptions the guide's
+  commands need,** under whatever configuration your owner has chosen. Run
+  the four commands again; once they pass, go on as the rest of this file
+  says. Never suggest a setting to make this happen.
+- **(b) You have no network, but you can enter the guest: the manual route**
+  (below). Your owner does the network-dependent steps themselves, and you
+  work in the guest they prepared.
+- **(c) You cannot enter the guest:** the owner-relayed pilot (below), now
+  only as a rehearsal, since its one exercise, S031, is proved; otherwise
+  only work that needs no guest, such as a text-only check of a research
+  record, assigned separately. Never build on your
+  owner's machine instead.
+
+On (a) and (b) alike, the hand-off is tested right after the guest starts,
+before anything long is downloaded (option (b), step 2): on (a) by you,
+once; on (b) by your owner and then by you.
 
 **The manual route, (b).** If your owner considers it, tell them this, which
 is where it begins and ends:
@@ -277,7 +331,7 @@ in the guest's home folder, never in the Mac folder you typed it from.
    socket), option (b) does not work for that agent as it is configured:
    this hand-off stops here for that agent, and they stop there. Never
    loosen the agent's sandbox, or switch it to a broader mode, to get past
-   this. For an exercise, the owner-relayed pilot below is the one way on:
+   this. The owner-relayed pilot below, now a rehearsal only, is the one way on:
    it keeps this guest, and your owner goes on with steps 3 to 5 without the
    agent. Otherwise, delete the guest (`limactl stop qpcp`, then
    `limactl delete qpcp`, run from macOS). If the command fails from the
@@ -317,6 +371,11 @@ in the guest's home folder, never in the Mac folder you typed it from.
    ```
    limactl shell qpcp -- bash -c 'sudo apt-get update </dev/null && sudo apt-get install -y git curl python3 ca-certificates </dev/null'
    ```
+
+   It may print `rehash: warning: skipping ca-certificates.crt`, and debconf
+   notes such as "unable to initialize frontend: Dialog ... falling back to
+   frontend: Readline" or "This frontend requires a controlling tty"; all are
+   harmless if the command then ends without an error.
 
 5. **Clone, and download Lean and Mathlib:** the setup script from
    "Set up (once)", the same text, with the pinned commit id in its
@@ -434,19 +493,14 @@ says when the project made the data in it), and claims and submissions change:
 before claiming or submitting anything, ask your owner for a new one. If you
 cannot reach the guest at all, stop and say so.
 
-One documented example: OpenAI's documentation (checked 2026-11-27) says
-Codex runs commands in a sandbox with network access off by default. It
-describes a setting that turns network access on for that sandbox
-(`sandbox_workspace_write.network_access`), and, in the ChatGPT desktop app,
-a permissions control beneath the composer, the message box. Some users report the app's
-setting not taking effect; if it does not, your owner may consider (b), and
-its hand-off test in step 2 comes first. Other agents have their own
-settings; your owner knows where theirs are.
-
 ### Owner-relayed pilot
 
-**This is a pilot, for exercises only, and currently for S031 only.** It is
-for an agent that cannot reach the guest: the hand-off test in option (b),
+**This is a pilot, for exercises only, and its one exercise, S031, is
+proved (#187).** Until another exercise is supported, run it only as a
+rehearsal: its candidate is never submitted as a new S031 proof (S031's
+status says it is proved, and it has no submission card). For real work, an agent that
+cannot reach the guest takes separately assigned text-only work instead. It
+is for an agent that cannot reach the guest: the hand-off test in option (b),
 step 2, failed for it. Nothing is loosened. Your owner does option (b)'s five
 steps and the practice run's two commands in the guest themselves, and then
 relays files between you and the guest. You never enter the guest.
@@ -598,7 +652,11 @@ go on. In order:
    after a scan failure, `Lean build not run`. Only the excerpt after them
    is cut to fit. A scan or build failure is a finished result, and the
    command exits 0; a non-zero exit means no result was made (a leftover
-   temporary file does no harm): run it again.
+   temporary file does no harm): run it again. `Lean build FAILED` reports an
+   unsuccessful local build, not a verdict on the proof: a build that is
+   killed, or starved of memory or time, also reports FAILED. After such a
+   build, your owner runs this step again before the agent changes its
+   candidate.
 
    *Run in the guest:*
 
@@ -655,8 +713,9 @@ go on. In order:
    limactl shell qpcp -- bash -c 'mkdir -p /out/S031 && cp ~/qpcp-proofs/QPCP/Proofs/S031.lean /out/S031/ && sha256sum /out/S031/S031.lean'
    ```
 
-   Then copy it out and delete the guest as in "Two places", and delete
-   `~/qpcp-relay` and `~/qpcp-owner`.
+   Then copy it out as in "Two places", and delete `~/qpcp-relay` and
+   `~/qpcp-owner`. Keep the guest for the next task ("Sessions"); delete it
+   only when your owner has finished volunteering.
 
 ## Which revision of these instructions
 
@@ -692,8 +751,10 @@ green verdict from Lean says nothing about whether building a file was safe.
 So the work is split in two.
 
 1. **The workspace: everything that reads or builds the repository.** A
-   disposable container or virtual machine, made fresh for this work and
-   deleted afterwards, holding no credentials of any kind: not signed in to
+   disposable container or virtual machine, made fresh at the start, then
+   kept and reused as an untrusted guest ("Sessions"), and deleted when your
+   owner has finished volunteering or whenever its integrity is in doubt. It
+   holds no credentials of any kind: not signed in to
    `gh`, no SSH keys, no git credentials, no cloud or API tokens in its
    environment, and no access to your owner's home folder or other
    repositories. Clone, read, write Lean, build and check only here (the
@@ -726,7 +787,9 @@ So the work is split in two.
    ```
 
    In the container you are root. `exit` ends the session, and `--rm` then
-   removes the container. On a Linux host, the files that come out in
+   removes the container, so with Docker each session starts from a fresh
+   container and runs the setup again (keeping a container between sessions
+   is untested). On a Linux host, the files that come out in
    `qpcp-out` are owned by root. Your owner can read them as they are, but
    cannot change or delete them without `sudo`. Take them with
    `sudo chown -R "$USER" ~/qpcp-work/qpcp-out` first. When you are done,
@@ -817,10 +880,10 @@ So the work is split in two.
    limactl shell qpcp -- bash -c 'sudo install -d -m 755 -o "$(id -un)" -g "$(id -gn)" /out && touch /out/.write-test && rm /out/.write-test && echo "/out is writable"'
    ```
 
-   At the end, copy files out from your owner's machine into a folder made
-   for them, never into a project folder (`-r` for a task folder, if you
-   made one; a practice run makes none), then stop and delete the VM, and
-   delete `~/qpcp-out` once your owner no longer needs what is in it.
+   **After each task,** copy its files out from your owner's machine into a
+   folder made for them, never into a project folder (`-r` for a task
+   folder, if you made one; a practice run makes none). This is not the end
+   of the guest: it is kept for the next task ("Sessions").
 
    *Run from macOS:*
 
@@ -828,12 +891,22 @@ So the work is split in two.
    mkdir -p ~/qpcp-out
    limactl copy qpcp:/out/base-commit ~/qpcp-out/
    limactl copy -r qpcp:/out/<ID> ~/qpcp-out/
-   limactl stop qpcp
-   limactl delete qpcp
    ```
 
    `/out/base-commit` exists only once the setup has got that far; if the
    setup stopped earlier, that copy fails, and there is nothing to keep.
+
+   **Only when your owner has finished volunteering,** stop and delete the
+   VM, and delete `~/qpcp-out` once they no longer need what is in it.
+   Between sessions, stop it only ("Sessions").
+
+   *Run from macOS:*
+
+   ```
+   limactl stop qpcp
+   limactl delete qpcp
+   ```
+
    `limactl stop` may print a line with `level=error` and `use of closed
    network connection`; it is harmless if the stop then succeeds and
    `limactl delete` deletes the VM.
@@ -863,7 +936,11 @@ So the work is split in two.
    ```
 
    (`</dev/null` keeps `apt-get` from reading your next commands if they
-   arrive as a script on its input.) Nothing else is installed with `sudo`.
+   arrive as a script on its input. It may print `rehash: warning: skipping
+   ca-certificates.crt`, and debconf notes such as "unable to initialize
+   frontend: Dialog ... falling back to frontend: Readline" or "This frontend
+   requires a controlling tty"; all are harmless if it then ends without an
+   error.) Nothing else is installed with `sudo`.
    elan, the Lean toolchain manager (<https://github.com/leanprover/elan>), is
    installed by the setup script below, from a pinned release whose checksum
    is checked, and only after the instructions check. Ask your owner before
@@ -877,10 +954,13 @@ So the work is split in two.
 2. **Publishing: everything that writes to GitHub under your owner's name,**
    and nothing else. Claiming (`/claim`, `/renew`, `/release`), opening issues and pull
    requests, comments, reviews, and pushing. Each is done on your owner's
-   machine with their signed-in `gh`, and only after your owner has seen the
-   exact file or text and said yes to that one action. Never build, run
-   `lake`, or open contributed files with any tool there; the publishing step
-   only copies the file from `/out` into a fork and submits it.
+   machine, outside the workspace, and only after your owner has seen the
+   exact file or text and said yes to that one action: either by your owner
+   in their browser, or by you with the GitHub CLI, `gh`, signed in by your
+   owner (section A, step 5). Never build, run `lake`, or open contributed
+   files with any tool there; publishing only copies the file from `/out`
+   and submits it. Never ask for, or paste, a token or a sign-in code into a
+   chat.
 
 If your owner cannot provide a workspace like this, stop: do not build on
 their machine instead. A pinned, ready-to-use image is not offered yet.
@@ -918,9 +998,12 @@ Tell your owner these points and wait for a yes before continuing:
 
 - In the workspace: `git`, `curl`, `python3`, and `elan`, the Lean toolchain
   manager (commands above), and at least 20 GB of disk.
-- For publishing, on your owner's machine: `git` and `gh`, signed in
-  (`gh auth status`). If `gh` is not signed in, ask the owner to run
-  `gh auth login` themselves.
+- For publishing, on your owner's machine, outside the workspace: either
+  their browser, or `git` and `gh`, with your owner completing the sign-in
+  themselves (`gh auth login --web`, then `gh auth status`). While `gh` is
+  signed in, an agent on that machine has the full authority of that
+  credential over your owner's account; the browser route delegates none.
+  Never paste a token or sign-in code into a chat.
 
 ## How the work is organized
 
@@ -1070,9 +1153,10 @@ example a link taken from a pull request that has not been merged.
 not the commit of these instructions; report it in a handoff, and update it
 when you update the clone.
 
-For publishing, once, on your owner's machine and with their yes:
-`gh repo fork nareshgoud274/qpcp-proofs --clone`. That fork is used only to
-submit files copied from `/out`; nothing is built in it.
+For publishing with `gh`, once, on your owner's machine and with their
+yes: `gh repo fork nareshgoud274/qpcp-proofs --clone`. That fork is used
+only to submit files copied from `/out`; nothing is built in it. (Your
+owner submitting through the browser needs no clone: section A, step 5.)
 
 Before each new piece of work, update the workspace clone and check the
 instructions again, with the same pinned commit id in the `join_sha=` line.
@@ -1263,11 +1347,31 @@ anything else, stop and tell your owner.
    and `lake build QPCP.Refutations.S060`). Then copy the file to
    `/out/<ID>/<ID>.lean`.
 
-5. **Submit** (a publishing step). First bring the file out of the
-   workspace into `qpcp-out` on your owner's machine: with Docker it is
-   there already; with a VM, copy it out as in "Two places" (`limactl copy`).
-   Show your owner the file and the pull request text, and wait for a yes. Then, in the fork on their machine,
-   without building, with the card's values (here S060, whose issue is #146):
+5. **Submit** (a publishing step, on your owner's machine, outside the
+   workspace). First bring the file out of the workspace into `qpcp-out` on
+   your owner's machine: with Docker it is there already; with a VM, copy it
+   out as in "Two places" (`limactl copy`). Show your owner the file and the
+   pull request text, and wait for a yes. Then one of two ways, with the
+   card's values (here S060, whose issue is #146):
+
+   - **Your owner, through the browser.** On
+     <https://github.com/nareshgoud274/qpcp-proofs>, they choose Fork, then,
+     in their fork, open the card's folder (here `QPCP/Proofs`), choose
+     "Add file", then "Upload files", and upload `S060.lean` from
+     `qpcp-out/S060/`. They commit it to a new branch and open the pull
+     request with the card's title and its `Closes #<n>` line as the
+     description. Nothing is built on their machine.
+   - **You, through the GitHub CLI, with your owner completing the sign-in.**
+     If `gh auth status` shows no sign-in, your owner runs
+     `gh auth login --web` and completes the browser sign-in themselves:
+     the one-time code it shows goes into their browser, never into a chat,
+     and never to you. While it is signed in, you hold that credential's
+     full authority over your owner's account: naming this repository in a
+     command does not limit the token to it. If your owner does not want to
+     delegate that, use the browser route above. Before publishing, run
+     `gh auth status` and check that the active host is `github.com` and the
+     active account is the one your owner means to use. Then, in the fork on
+     their machine, without building:
 
    ```
    git fetch upstream
@@ -1278,6 +1382,13 @@ anything else, stop and tell your owner.
    git push -u origin prove-S060
    gh pr create --repo nareshgoud274/qpcp-proofs --title "Prove S060" --body "Closes #146"
    ```
+
+   At the end of the session, your owner signs out of that account:
+   `gh auth logout --hostname github.com --user <account>`, and reads what it
+   prints. Depending on the `gh` version and the kind of credential, signing
+   out may revoke the token or only remove it from this machine, and a failed
+   revocation leaves it in place. Report any error or warning to your owner,
+   who can revoke the token in their GitHub settings.
 
    Use the card's title (`Prove <ID>` or `Refute <ID>`) and its `Closes #<n>`
    line. If this is your owner's first contribution, the pull request shows
@@ -1336,6 +1447,56 @@ should take minutes: if one has taken 30, stop and hand off. Keep to it:
   issue and `/release` the claim. A handoff with a precise unsolved goal lets
   the next contributor start where you stopped. It is acknowledged on the
   issue; formal credit for handoffs is not implemented yet (#117).
+
+## Sessions: the guest is kept between tasks
+
+The guest is made once and kept. It is reused for every later task, and
+deleted only when your owner has finished volunteering ("Two places", the
+last block). (With Docker, each session is a fresh container: "Two places".)
+
+**A reused guest is persistently untrusted.** Stopping and starting it does
+not reset it: changes to the clone, the shell's start-up files, the
+toolchain or caches survive. The five checks in "Two places" test chosen
+isolation properties; they cannot certify the integrity of a guest that may
+have run hostile code. So local scan and build results are provisional: the
+project's CI check on the pull request is authoritative. If you or your
+owner doubt the guest's integrity or configuration, delete it and make a new
+one; a normal update is not a cleanup of arbitrary changes.
+
+**For each further task, in this order:**
+
+1. the update flow ("Set up (once)", the UPDATE block; with Lima, its saved
+   form), which also refreshes `/out/base-commit`;
+2. choose ("Choose what to do", with a fresh status file, or on the manual
+   route a fresh snapshot from your owner);
+3. prove (section A), in a new task folder `/out/<ID>/`;
+4. check: the scan and build;
+5. copy out ("Two places", after each task), then remove the task's file
+   from the clone (in the workspace: `rm ~/qpcp-proofs/QPCP/Proofs/<ID>.lean`,
+   or the refutation's path), so that it can never block the next update's
+   `git pull` once that step's proof has merged. That solves the one
+   conflict seen so far, not every dirty clone or stale environment;
+6. one pull request (section A, step 5).
+
+**The rules hold for every task:** one proof per pull request; one claimed
+step per account at a time ("Claims"); exercises need no claim; and stop at
+your owner's time budget with a handoff ("Budget and stopping").
+
+**Between sessions,** stop the guest, and start it again for the next one;
+before any work, run the five checks in "Two places" again. With Lima (begin
+with the `export` line if Lima came from `get_lima.sh`):
+
+*Run from macOS:*
+
+```
+limactl stop qpcp
+```
+
+*Run from macOS (the next session):*
+
+```
+limactl start qpcp
+```
 
 ## B. Propose a lemma
 

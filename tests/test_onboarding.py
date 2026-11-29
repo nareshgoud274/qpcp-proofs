@@ -78,6 +78,12 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+import hermetic_git  # noqa: E402
+
+# Before any fixture: no inherited GIT_* variable, no system or global config, a private HOME,
+# and every temporary folder under one private root with a Git ceiling (tests/hermetic_git.py).
+hermetic_git.isolate("qpcp-onboarding-")
 fails = 0
 GIT_ID = ["-c", "user.name=qpcp-test", "-c", "user.email=qpcp-test@example.invalid", "-c", "commit.gpgsign=false"]
 UPSTREAM = "https://github.com/nareshgoud274/qpcp-proofs"
@@ -517,7 +523,7 @@ def blocks_after(text, marker):
 def test_manual_route(tmp):
     join = (ROOT / "JOIN.md").read_text()
     net = join[join.index("## Network"):join.index("## Which revision")]
-    manual = net[net.index("**The manual route, (b).**"):net.index("One documented example")]
+    manual = net[net.index("**The manual route, (b).**"):net.index("### Owner-relayed pilot")]
     after = flat(manual[manual.index("The practice run needs no network."):])
 
     # Point 1: what goes back to the owner, and a dated snapshot in the workspace.
@@ -586,9 +592,9 @@ def test_pilot(tmp):
     at = join.find("### Owner-relayed pilot")
     pilot = join[at:join.index("## Which revision")] if at > 0 else ""
     f = flat(pilot)
-    check("7. the pilot is a subsection of \"Network\", marked a pilot, for exercises only, currently S031 only",
+    check("7. the pilot is a subsection of \"Network\", marked a pilot, for exercises only, its one exercise S031 proved",
           pilot != "" and join.index("## Network") < at < join.index("## Which revision")
-          and "This is a pilot, for exercises only, and currently for S031 only." in f, "")
+          and "This is a pilot, for exercises only, and its one exercise, S031, is proved (#187)." in f, "")
     rows = [
         "Guest to agent, before proving: one owner-reviewed UTF-8 text file, `S031.sheet.txt`, with the step id, the "
         "checkout commit from `/out/base-commit`, the required import and theorem declaration, the body of the "
@@ -976,7 +982,7 @@ def test_round3(tmp):
     # The wording points and the observed result.
     two = join[join.index("## Two places"):join.index("## What your owner should know first")]
     setup = join[join.index("## Set up (once)"):join.index("## Practice run")]
-    net = join[join.index("**The manual route, (b).**"):join.index("One documented example")]
+    net = join[join.index("**The manual route, (b).**"):join.index("### Owner-relayed pilot")]
     tested = join[join.index("**Tested so far:**"):join.index("## Network")]
     texts = {
         "(a) the owner-only folder is a workflow rule, resting on the agent's own restrictions":
@@ -1015,7 +1021,7 @@ def test_round3(tmp):
             and "the candidate has not been submitted" in flat(tested)
             and "the relay completed for S031, and candidate 1 passed the local scan and build. That is one "
                 "configuration on one machine, and the candidate has not been submitted." in f
-            and "This is a pilot, for exercises only, and currently for S031 only." in f,
+            and "This is a pilot, for exercises only, and its one exercise, S031, is proved (#187)." in f,
     }
     for what, ok in texts.items():
         check(f"10. (#173) {what}", ok, "")
@@ -1130,7 +1136,7 @@ def test_review174(tmp):
           and outcome(res) == ["source scan passed", "Lean build FAILED"], (rc, res and len(res), res and res[:200]))
 
     # The isolation checks' wrapper: PASS or FAIL per check, exit 0 only when all pass.
-    net = join[join.index("**The manual route, (b).**"):join.index("One documented example")]
+    net = join[join.index("**The manual route, (b).**"):join.index("### Owner-relayed pilot")]
     step3 = net[net.find("3. **Verify its isolation"):net.find("4. **Install the tools")]
     wrapper = next((b for b in blocks_after(step3, "3. **Verify") if "all five checks passed" in b), None)
 
@@ -1174,6 +1180,168 @@ def test_review174(tmp):
           "lines", "and its next two lines are both outcome lines" in flat(pilot), "")
 
 
+def test_round4():
+    """Guide round 4 (#173, #170): Network around the project's requirements; sessions; both ways to submit."""
+    join = (ROOT / "JOIN.md").read_text()
+    f = flat(join)
+    net = join[join.index("## Network"):join.index("**The manual route, (b).**")]
+    fn = flat(net)
+    # A. Network: the project's requirements, on every route
+    reqs = ["Your owner's explicit go-ahead for the set-up", "A separate explicit go-ahead before any use of their GitHub account",
+            "All work on project files inside the disposable guest", "No credentials in the guest"]
+    check("10. (A) Network opens with the four requirements that hold on every route",
+          fn.startswith("## Network **What the project requires, on every route:**") and all(r in fn for r in reqs)
+          and fn.index(reqs[0]) < fn.index(reqs[1]) < fn.index(reqs[2]) < fn.index(reqs[3]), "")
+    check("10. (A) the requirements are not called a complete security boundary, nor a replacement for host protections",
+          "The project's safety rests on" not in f
+          and "These are the project's requirements. They are not a complete security boundary, and they do not replace "
+              "your owner's own protections for commands on their machine and for their credentials" in fn, "")
+    check("10. (A) the two go-aheads do not authorise later GitHub actions; each needs a yes for that exact action",
+          "they do not authorise later GitHub actions. Each claim, comment, push or pull request still needs your owner's "
+          "yes for that exact action." in fn, "")
+    check("10. (A) nothing from the repository on the host, except the narrow publishing step and the relay",
+          "The exceptions are the narrow publishing step, which copies one checked file out and shows it to your owner" in fn
+          and "the owner-relayed pilot, below." in fn, "")
+    check("10. (A) the sandbox's exceptions are the owner's configuration; the guide never asks for a mode change",
+          "is your owner's configuration" in fn and "Never ask your owner to change an approval or sandbox mode for this guide" in fn
+          and not re.search(r"(turns? on network access|turn network access on|enable network access|switch (it )?to a broader mode for)", f, re.I), "")
+    check("10. (A) no prefix is called confinement, and no approval recipe is given: a rule must enforce the actual "
+          "guest-only operation, with its arguments and shell expansion, and authorise no host files or accounts",
+          not re.search(r"low-risk|commands that begin `(limactl|docker)", f)
+          and "This guide gives no recipe for standing approval rules. How a command begins is not confinement" in fn
+          and "must enforce the actual guest-only operation, including its arguments and shell expansion, and must not "
+              "authorise any operation on your owner's files or any use of their accounts" in fn
+          and "If the product cannot express that, leave the operation to its normal review." in fn
+          and "Broad rules, such as allowing all network access, every shell command, or all of `limactl` or `docker`, are not recommended." in fn, "")
+    # The behaviour behind that sentence: with a stand-in launcher (no guest, no product), a command that
+    # begins with the guest prefix still runs a command substitution in the host's shell first.
+    import tempfile as _t
+    with _t.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "bin").mkdir()
+        for name in ("limactl", "docker"):
+            (d / "bin" / name).write_text("#!/bin/sh\necho launcher-reached\n")
+            (d / "bin" / name).chmod(0o755)
+        marks = []
+        for cmd in ("limactl shell qpcp -- echo \"$(echo host > {m})\"", "docker exec qpcp-work echo x > {m}",
+                    "limactl shell qpcp -- true; echo host > {m}"):
+            m = d / f"mark{len(marks)}"
+            r = subprocess.run(["bash", "-c", cmd.format(m=m)], env={"PATH": f"{d / 'bin'}:/usr/bin:/bin"},
+                               capture_output=True, text=True, timeout=30)
+            marks.append(m.exists())
+        check("10. (A) behaviour: a command with the guest prefix still writes on the host (command substitution, "
+              "redirection, an appended command), so a prefix is not confinement", marks == [True, True, True], marks)
+    observed = ("Tested on Apple silicon macOS with OpenAI Codex (ChatGPT desktop app, version 26.1120.50957) with automatic "
+                "approval review enabled ('Approve for me'), using workspace-write sandboxing and restricted network access. "
+                "About 37 command escalations were automatically reviewed. The owner gave two explicit approvals in chat: to "
+                "continue set-up, and to install the GitHub CLI and submit. The agent did not change the permission mode; "
+                "whether it had been preselected or previously chosen was not established, and it should not be described "
+                "as the product's default. One configuration on one machine. The normal route completed in about 12 "
+                "minutes: S060 practice and a new S031 proof both passed scan and build; the guest was then deleted.")
+    check("10. (A) the one observed run is described with the recorded wording, attributed to the volunteer, unverified",
+          observed in fn and "as the volunteer reported it (the project has not verified the product's documentation)" in fn
+          and fn.count("Approve for me") == 1, "")
+    a, b_, c = fn.find("**(a) The normal route"), fn.find("**(b) You have no network, but you can enter the guest"), fn.find("**(c) You cannot enter the guest:**")
+    check("10. (A) the routes in order: (a) exceptions (normal), (b) no network but the guest (owner downloads), (c) no guest "
+          "(relay or text-only)", -1 not in (a, b_, c) and a < b_ < c and "owner-relayed pilot" in fn[c:] and "text-only check" in fn[c:], (a, b_, c))
+    check("10. (A) the early hand-off test is kept, right after the guest starts", "Then test the hand-off, immediately," in join
+          and "the hand-off is tested right after the guest starts" in fn, "")
+    check("10. (A) the old 'turn on network access for you' option and the product-setting example are gone",
+          "Your owner turns on network access for you" not in join and "sandbox_workspace_write.network_access" not in join
+          and "One documented example" not in join, "")
+    # B. Sessions
+    ses = section(join, "## Sessions: the guest is kept between tasks")
+    fs = flat(ses)
+    order = ["the update flow", "choose (", "prove (section A)", "check: the scan and build", "copy out (", "one pull request ("]
+    pos = [fs.find(x) for x in order]
+    check("10. (B) Sessions: the guest is kept and reused, deleted only when the owner has finished volunteering",
+          "The guest is made once and kept. It is reused for every later task, and deleted only when your owner has finished volunteering" in fs, "")
+    check("10. (B) for each further task, in order: update, choose, prove, check, copy out, one pull request",
+          -1 not in pos and pos == sorted(pos), pos)
+    check("10. (B) the rules hold for every task: one proof per pull request, one claimed step per account, exercises need "
+          "no claim, stop at the budget with a handoff", all(x in fs for x in ("one proof per pull request", "one claimed step per account",
+          "exercises need no claim", "stop at your owner's time budget with a handoff")), "")
+    check("10. (B) between sessions the guest is stopped (and started again, with the five checks rerun), not deleted",
+          "limactl stop qpcp" in ses and "limactl start qpcp" in ses and "limactl delete" not in ses
+          and "run the five checks in \"Two places\" again" in fs, "")
+    two = section(join, "## Two places: a workspace to build in, and a separate step to publish")
+    copy_blocks = [b for b in blocks_after(two, "**After each task,**") if "limactl copy" in b]
+    check("10. (B) the after-each-task block copies out and neither stops nor deletes the guest; deletion is only for the end of volunteering",
+          len(copy_blocks) >= 1 and "limactl stop" not in copy_blocks[0] and "limactl delete" not in copy_blocks[0]
+          and "**Only when your owner has finished volunteering,** stop and delete the VM" in flat(two)
+          and "This is not the end of the guest" in flat(two), copy_blocks[:1])
+    pilot = join[join.index("### Owner-relayed pilot"):join.index("## Which revision")]
+    check("10. (B) the pilot's last step keeps the guest for the next task", "Keep the guest for the next task" in flat(pilot)
+          and "delete the guest as in" not in flat(pilot), "")
+    # B, from the rehearsal: a task's file left in the clone blocks the next update once that step merges
+    check("10. (B) a reused guest is persistently untrusted: a restart does not reset it, local results are provisional, "
+          "CI is authoritative, and it is recreated when in doubt",
+          "**A reused guest is persistently untrusted.** Stopping and starting it does not reset it" in fs
+          and "local scan and build results are provisional: the project's CI check on the pull request is authoritative" in fs
+          and "If you or your owner doubt the guest's integrity or configuration, delete it and make a new one" in fs
+          and "That solves the one conflict seen so far, not every dirty clone or stale environment" in fs, "")
+    check("10. (B) 'made fresh' means at the start, then kept and reused; no 'deleted afterwards' left",
+          "deleted afterwards" not in f and "made fresh at the start, then kept and reused as an untrusted guest" in flat(two)
+          and "a container or virtual machine made fresh at the start, with no credentials, then kept and reused between tasks" in f, "")
+    check("10. (c) route (c)'s relay is a rehearsal now that S031 is proved; otherwise assigned text-only work",
+          "the owner-relayed pilot (below), now only as a rehearsal, since its one exercise, S031, is proved" in fn
+          and "its candidate is never submitted as a new S031 proof" in flat(pilot)
+          and "takes separately assigned text-only work instead" in flat(pilot), "")
+    check("10. (B) after copying out, the task's file is removed from the clone",
+          "then remove the task's file from the clone" in fs and "`rm ~/qpcp-proofs/QPCP/Proofs/<ID>.lean`" in fs, "")
+    def update_after(remove):
+        import tempfile as _t
+        with _t.TemporaryDirectory() as d:
+            d = Path(d)
+            up, home, out = d / "up", d / "home", d / "out"
+            up.mkdir(); home.mkdir(); out.mkdir()
+            git(up, "init", "-q", "-b", "main")
+            (up / "JOIN.md").write_text("pinned\n")
+            (up / "QPCP" / "Proofs").mkdir(parents=True)
+            (up / "QPCP" / "Proofs" / "S900.lean").write_text("a\n")
+            git(up, "add", "-A"); git(up, "commit", "-qm", "base")
+            pin = git(up, "rev-parse", "HEAD")
+            subprocess.run(["git", "clone", "-q", str(up), str(home / "qpcp-proofs")], check=True, capture_output=True)
+            (home / "qpcp-proofs" / "QPCP" / "Proofs" / "S901.lean").write_text("my local proof\n")
+            (up / "QPCP" / "Proofs" / "S901.lean").write_text("someone else's merged proof\n")
+            git(up, "add", "-A"); git(up, "commit", "-qm", "S901 merged upstream")
+            if remove:
+                (home / "qpcp-proofs" / "QPCP" / "Proofs" / "S901.lean").unlink()
+            block = update_block(join).replace("<the pinned commit id>", pin).replace("/out/", f"{out}/")
+            r = subprocess.run(["bash", "-c", block], env=dict(os.environ, HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull),
+                               capture_output=True, text=True, timeout=60)
+            return r.returncode
+    check("10. (B) the update block, run as written: blocked by a leftover task file once that step merged upstream, "
+          "and fine after the removal", update_after(False) != 0 and update_after(True) == 0, "")
+    # C. Submitting
+    sec_a = section(join, "## A. Prove or refute a lemma")
+    fa = flat(sec_a)
+    check("10. (C) both ways to submit: the owner in the browser, or the agent with gh signed in by the owner",
+          "**Your owner, through the browser.**" in sec_a and "**You, through the GitHub CLI, with your owner completing the sign-in.**" in sec_a
+          and "Upload files" in fa and "gh auth login --web" in fa, "")
+    check("10. (C) the GitHub step runs on the owner's machine, outside the workspace",
+          "Submit** (a publishing step, on your owner's machine, outside the workspace)" in fa
+          and "on your owner's machine, outside the workspace" in flat(two), "")
+    check("10. (C) never a token or sign-in code in a chat; sign out at the end of the session",
+          "never into a chat" in fa and "`gh auth logout --hostname github.com --user <account>`" in sec_a and "Never ask for, or paste, a token or a sign-in code into a chat" in flat(two)
+          and "Never paste a token or sign-in code into a chat" in flat(section(join, "## Requirements")), "")
+    check("10. (C) gh: the agent holds the credential's full account authority; the browser route delegates none; "
+          "check the active host and account; logout may not revoke every credential",
+          "you hold that credential's full authority over your owner's account: naming this repository in a command does "
+          "not limit the token to it" in fa and "If your owner does not want to delegate that, use the browser route above." in fa
+          and "check that the active host is `github.com` and the active account is the one your owner means to use" in fa
+          and "signing out may revoke the token or only remove it from this machine, and a failed revocation leaves it in place" in fa
+          and "the browser route delegates none" in flat(section(join, "## Requirements")), "")
+    # D. #173's open items
+    check("10. (D, #173 f3) the apt rehash warning and debconf's notes (both forms seen in rehearsals) are named harmless, at both apt-get commands",
+          f.count("rehash: warning: skipping ca-certificates.crt") == 2 and f.count("This frontend requires a controlling tty") == 2
+          and f.count("unable to initialize frontend: Dialog ... falling back to frontend: Readline") == 2, "")
+    check("10. (D, #173 i) 'Lean build FAILED' is a local build result, not a verdict; after a killed or starved build, step 5 again",
+          "`Lean build FAILED` reports an unsuccessful local build, not a verdict on the proof" in flat(pilot)
+          and "killed, or starved of memory or time, also reports FAILED" in flat(pilot)
+          and "runs this step again before the agent changes its candidate" in flat(pilot), "")
+
+
 def main():
     print("A volunteer's first hour")
     try:
@@ -1191,8 +1359,11 @@ def main():
             test_transfers(tmp)
             test_round3(tmp)
             test_review174(tmp)
+            test_round4()
     except Exception as e:  # a crash is a failure, never a skip
         check("the test ran to completion", False, repr(e))
+    # The decoy self-check: this whole file again with GIT_DIR and friends aimed at a decoy repository.
+    hermetic_git.self_check(Path(__file__).resolve(), check)
     print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")
     return 1 if fails else 0
 
