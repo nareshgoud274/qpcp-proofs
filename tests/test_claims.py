@@ -73,6 +73,12 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+import hermetic_git  # noqa: E402
+
+# Before any fixture: no inherited GIT_* variable, no system or global config, a private HOME,
+# and every temporary folder under one private root with a Git ceiling (tests/hermetic_git.py).
+hermetic_git.isolate()
 fails = 0
 NOW = 1_800_000_000  # a fixed clock
 H = 3600
@@ -523,6 +529,8 @@ def main():
         import traceback
         traceback.print_exc()
         check("the test ran to completion", False, repr(e))
+    # The decoy self-check: this whole file again with GIT_DIR and friends aimed at a decoy repository.
+    hermetic_git.self_check(Path(__file__).resolve(), check)
     print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")
     return 1 if fails else 0
 
