@@ -1,35 +1,111 @@
 #!/usr/bin/env python3
-"""The state reducer for research records (lanes addendum, section 1, R1; #176).
+"""The state reducer for research records: contract `qpcp-research-state/2` (lanes addendum R1; #176).
 
-    research_state.reduce(events, roles, core_accepted=False) -> {record_id: state}
+    research_state.reduce(envelope) -> {"states", "decisions", "holds", "reports"}
 
-Pure: no I/O, no clock, no randomness; the same input always gives the same output.
-It is the only place a record's current state is computed. Nothing in a record file sets
-a status, and nothing here trusts a file's own claims about who wrote it.
+Pure: no I/O, clock, randomness or environment; the same envelope always gives the same
+output, whatever the order of its event list. Nothing in a record file sets a status, and
+nothing here trusts a file's claims about who wrote it.
 
-Input
-  events: admitted records, each a dict
-      {"seq": int (ledger order), "author": account id (from the API, never the file),
-       "blob": 40-hex Git blob, "record": the validated record (scripts/research_form.py)}
-  roles: {"owners": {account id: owner id} (declared; an account with no entry is its own owner),
-          "maintainer_owner": owner id of the maintainer,
-          "maintainer_operated": [account ids the maintainer operates],
-          "maintainers": [account ids that may act administratively],
-          "qualified": [account ids of identified qualified persons],
-          "policy": the current checking-policy version}
-  core_accepted: whether the stage 0 core has been accepted into the map snapshot.
+THE CONTRACT (the reducer must not guess; these are its decisions)
 
-Output, per record id (its current revision):
-  lifecycle (active | withdrawn | superseded | redacted | conflict), publication,
-  coverage (none | partial | complete) and open_claims, outcome (none | confirmed |
-  unsupported | unknown), disputed and closed_administratively, needs_reassessment and
-  its reasons, builder_eligible and blocking_reasons, in_snapshot, history, reports.
+Principles
+  P1  Fail closed on authority: anything that GRANTS authority (a confirming check, a clearing
+      resolution, a snapshot admission, an unblock, a repair, a closure, a reopening) needs
+      every condition below.
+  P2  Restrictive effects persist: withdrawal, redaction, missing bytes or a conflict remove a
+      record's POSITIVE effects only. An open dispute, a block, an upheld objection's loss of
+      authority and a snapshot replacement's supersession stay.
+  P3  Decisions are judged once, on their own prefix (the state built from strictly earlier
+      events), and kept. Later evidence can make an accepted result unusable NOW; it never
+      makes a refused decision accepted, and never silently undoes an accepted one.
+  P4  Unpublished is nothing: an event not observed merged with these exact bytes has no effect.
+
+Envelope  {"version": 2, "events": [...], "roles": [...], "core": null | {"entries", "provenance"}}
+  event   {"seq": int (not bool, >= 0, unique), "event_id": str, "author": decimal account id,
+           "blob": 40 hex, "published": bool, "present": bool, "record": a validated record}
+  roles   tables {"from_seq", "provenance", "owners", "maintainers", "maintainer_owner",
+           "maintainer_operated", "qualified", "acting_for", "policy", "policies"}; the table in
+           effect at seq s is the last with from_seq <= s; the current table is the last.
+  EnvelopeError (no state at all) on: a malformed field; a bool, negative or repeated seq; an
+  event_id repeated with different content; the same record identity and blob from two authors;
+  present without published; empty, unordered or incomplete roles; a malformed core.
+  Duplicates (same event_id, or same identity, blob and author) are dropped as idempotent.
+
+Revisions and owners
+  The owner of (type, id) is the author of its first published revision, which must be r1.
+  Revision n is accepted only from the owner, only as current + 1, never after a withdrawal.
+  There is no ownership transfer. The same revision with another blob CONFLICTS: both versions
+  are void from then on, and every subject either names is HELD until an accepted
+  repair-conflict, which lifts the hold and makes neither version effective.
+
+Subjects (map-entry, idea-note): lifecycle redacted > missing > conflict > withdrawn >
+  superseded > active. A redacted, missing or conflicted current revision shows no coverage.
+  A `supersedes` is honoured whenever the two identities share an owner, whichever came first.
+
+Checks count now only if: it is the check's current revision; it names the subject's current revision and blob; its
+  author is eligible under the table at its seq AND the current table (not the owner; both
+  owners KNOWN and different; not a co-author; the owner not in acting_for[checker]; not a
+  maintainer-operated account on a maintainer-owned subject); not blocked now; its policy known;
+  it binds every subject source (ref and sha256) and exactly the subject's map_entries.
+  Its CONFIRMED verdicts also need the check's positive effect (present, not void, redacted or
+  withdrawn); its unsupported and unknown verdicts are restrictive and persist (P2).
+  Per claim, current-policy verdicts win; older ones count only with "needs reassessment".
+
+Disputes apply to the whole identity (a revision does not clear them) and close only by an
+  accepted resolution or an admin closure; a withdrawn, redacted or missing dispute stays open.
+  A disagreement between counted verdicts is LATCHED when a check becomes usable, and stays.
+  Resolutions (qualified at their seq) name their object: objection-upheld (the dispute closes
+  AND the challenged claims are unsupported at that revision, permanently), objection-rejected
+  (the dispute closes), claim-supported / claim-unsupported (the latch clears; the claim is
+  covered with that outcome at that revision; claim-unsupported's restriction is permanent).
+  A clearance is undone if its resolution later loses its positive effect.
+
+Admin (a maintainer at its seq): redact, withdraw, close-dispute, reopen-dispute,
+  block-reviewer, unblock-reviewer, repair-conflict. Positive parts (unblock, repair, closure,
+  reopening) are undone if the admin record loses its positive effect; restrictive parts stay.
+
+Snapshot (the steward, a maintainer at its seq), judged on the prefix: add (not a member, not
+  replaced, ready), replace (replaces a member with a ready non-member; the replaced entry is
+  superseded until restored), remove (a member), restore (a replaced or removed non-member,
+  ready). Ready = the current revision, active, no hold, complete, confirmed, undisputed, not
+  closed administratively, no reassessment (a restore ignores the supersession its own replacement
+  caused, or nothing replaced could be restored). in_snapshot = a member whose admitting record keeps
+  its positive effect, ready now, not held.
+
+Idea notes need every map input current, active and in_snapshot (else "needs reassessment").
+  The core is accepted only if listed and every core entry is in_snapshot now.
+  builder_eligible = an idea note, active, not held, complete, confirmed, not disputed, not
+  closed administratively, no reassessment, core accepted.
+
+Readings settled against the independent oracle (tests/research_oracle.py, written from this
+contract by an agent that never saw this file; every disagreement found on random histories was
+decided from the contract, the more conservative reading winning where it is silent):
+  - during the forward pass the "current" roles table is the one in effect at the event judged;
+  - an unblock needs a block to lift; a dispute whose subject is not yet on record still applies;
+  - one reference published with two different blobs is a conflict, whichever was accepted, and
+    the identity's next revision waits for a repair;
+  - in_snapshot needs the ADMITTED revision to be current and ready (a new revision needs a new
+    steward decision), and replace and remove must name the admitted revision;
+  - a redacted, missing or conflicted current revision shows no coverage;
+  - a negative verdict that outlived its check's positive effect counts under any policy;
+  - holds follow a reference through a check or a dispute to its subject (not through a
+    resolution, whose effects stand on their own).
 
 Not wired into any workflow (PR A of the addendum's delivery plan).
 """
 
-LIFECYCLE_ORDER = ("redacted", "conflict", "withdrawn", "superseded", "active")
+import re
+
 SUBJECT_TYPES = ("map-entry", "idea-note")
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
+ACCOUNT = re.compile(r"^[1-9][0-9]{0,19}$")
+ROLE_FIELDS = ("from_seq", "provenance", "owners", "maintainers", "maintainer_owner", "maintainer_operated",
+               "qualified", "acting_for", "policy", "policies")
+
+
+class EnvelopeError(Exception):
+    pass
 
 
 def split_ref(ref):
@@ -39,241 +115,640 @@ def split_ref(ref):
     return kind, rid, int(rev)
 
 
-def _owner(roles, account):
-    return roles.get("owners", {}).get(account, f"self:{account}")
+def _ref(key, n):
+    return f"{key[0]}/{key[1]}.r{n}"
 
 
-def reduce(events, roles, core_accepted=False):
-    events = sorted(events, key=lambda e: e["seq"])
-    maintainers = set(roles.get("maintainers", ()))
-    qualified = set(roles.get("qualified", ()))
-    operated = set(roles.get("maintainer_operated", ()))
-    policy = roles.get("policy")
+# ------------------------------------------------------------------ the envelope
 
-    # ---- records and their revisions (subjects: map entries and idea notes)
-    revisions = {}      # id -> {rev: event}
-    conflicts = set()
-    reports = []
+def _validate(env):
+    if not isinstance(env, dict) or env.get("version") != 2:
+        raise EnvelopeError("not a version 2 envelope")
+    events, roles, core = env.get("events"), env.get("roles"), env.get("core")
+    if not isinstance(events, list) or not isinstance(roles, list):
+        raise EnvelopeError("events and roles must be lists")
+    seqs, by_id, by_identity, kept = set(), {}, {}, []
     for e in events:
+        if not isinstance(e, dict) or set(e) != {"seq", "event_id", "author", "blob", "published", "present", "record"}:
+            raise EnvelopeError("an event has missing or unknown fields")
+        if not isinstance(e["seq"], int) or isinstance(e["seq"], bool) or e["seq"] < 0:
+            raise EnvelopeError("a seq is not a non-negative integer")
+        if not isinstance(e["event_id"], str) or not 1 <= len(e["event_id"]) <= 80:
+            raise EnvelopeError("an event_id is malformed")
+        if not isinstance(e["author"], str) or not ACCOUNT.fullmatch(e["author"]):
+            raise EnvelopeError("an author is not a decimal account id")
+        if not isinstance(e["blob"], str) or not HEX40.fullmatch(e["blob"]):
+            raise EnvelopeError("a blob is not 40 lowercase hex")
+        if not isinstance(e["published"], bool) or not isinstance(e["present"], bool):
+            raise EnvelopeError("published and present must be booleans")
+        if e["present"] and not e["published"]:
+            raise EnvelopeError("an event is present but not published")
+        r = e["record"]
+        if not isinstance(r, dict) or not all(k in r for k in ("type", "id", "revision")):
+            raise EnvelopeError("a record lacks its identity")
+        old = by_id.get(e["event_id"])
+        if old is not None:
+            if old != e:
+                raise EnvelopeError("an event_id is repeated with different content")
+            continue                                   # the same delivery twice: idempotent
+        if e["seq"] in seqs:
+            raise EnvelopeError("two events share a seq")
+        seqs.add(e["seq"])
+        by_id[e["event_id"]] = e
+        ident = (r["type"], r["id"], r["revision"], e["blob"])
+        prev = by_identity.get(ident)
+        if prev is not None and prev["author"] != e["author"]:
+            raise EnvelopeError("the same record and blob from two authors")
+        if prev is None:
+            by_identity[ident] = e
+        kept.append(e)
+    if not roles:
+        raise EnvelopeError("no roles table")
+    for t in roles:
+        if not isinstance(t, dict) or set(t) != set(ROLE_FIELDS):
+            raise EnvelopeError("a roles table has missing or unknown fields")
+        if not isinstance(t["from_seq"], int) or isinstance(t["from_seq"], bool):
+            raise EnvelopeError("a roles table's from_seq is not an integer")
+        if not isinstance(t["provenance"], str) or not t["provenance"]:
+            raise EnvelopeError("a roles table has no provenance")
+        if t["policy"] not in t["policies"]:
+            raise EnvelopeError("a roles table's policy is not among its policies")
+    froms = [t["from_seq"] for t in roles]
+    if froms[0] != 0 or froms != sorted(set(froms)):
+        raise EnvelopeError("roles tables must start at from_seq 0 and be strictly ordered")
+    if core is not None:
+        if not isinstance(core, dict) or set(core) != {"entries", "provenance"} or not core["provenance"] \
+                or not isinstance(core["entries"], list) \
+                or not all(isinstance(x, str) and x.startswith("map-entry/") and "/" not in x[10:] and ".r" not in x
+                           for x in core["entries"]):
+            raise EnvelopeError("a malformed core")
+    return sorted(kept, key=lambda e: e["seq"]), roles, core
+
+
+# ------------------------------------------------------------------ the reducer
+
+class _State:
+    def __init__(self, roles, core):
+        self.roles, self.core = roles, core
+        self.idents = {}          # (type, id) -> {"owner", "revs": {n: event}, "current", "withdrawn"}
+        self.void = set()         # (type, id, n) of conflicted revisions
+        self.conflicts = {}       # conflicted ref -> {"subjects": set, "accounts": set, "repairs": [event]}
+        self.redacted = set()     # refs
+        self.superseded_by = {}   # subject key -> ref of the superseding revision
+        self.disputes = {}        # dispute ref -> {"key", "rev", "claims", "event", "closures": [], "reopens": []}
+        self.latches = {}         # (key, rev, claim) -> [resolution events that cleared it]
+        self.rulings = {}         # (key, rev, claim) -> [("unsupported", None) | ("confirmed", event)]
+        self.blocks = {}          # account -> [("block", event) | ("unblock", event)]
+        self.members = {}         # map-entry key -> admitting event
+        self.replaced = {}        # map-entry key -> ref that replaced it (persists until restore)
+        self.removed = set()
+        self.decisions, self.reports = [], []
+        self.cursor = None        # the seq being judged, during the forward pass
+        self.versions = {}        # (type, id, n) -> every published event at that reference, accepted or not
+
+    # ---- roles
+    def table(self, seq):
+        t = self.roles[0]
+        for x in self.roles:
+            if x["from_seq"] <= seq:
+                t = x
+        return t
+
+    @property
+    def now(self):
+        """The current table: during the forward pass, the one in effect at the event being judged
+        (P3: a later roles change is a later event); for the output, the last table."""
+        return self.roles[-1] if self.cursor is None else self.table(self.cursor)
+
+    # ---- effects
+    def ident_of(self, ref):
+        k, rid, n = split_ref(ref)
+        return (k, rid), n
+
+    def accepted(self, ref):
+        key, n = self.ident_of(ref)
+        i = self.idents.get(key)
+        return i is not None and n in i["revs"]
+
+    def positive(self, e):
+        """Whether an accepted event keeps its positive effect now."""
         r = e["record"]
         key = (r["type"], r["id"])
-        revs = revisions.setdefault(key, {})
-        old = revs.get(r["revision"])
-        if old is not None and old["blob"] != e["blob"]:
-            conflicts.add(key)
-            reports.append(f"{r['type']}/{r['id']}.r{r['revision']}: two different blobs at one revision")
-        revs.setdefault(r["revision"], e)
+        i = self.idents.get(key)
+        return (e["present"] and _ref(key, r["revision"]) not in self.redacted and i is not None
+                and not i["withdrawn"] and (key[0], key[1], r["revision"]) not in self.void
+                and i["revs"].get(r["revision"]) is e)
 
-    subjects = {k: v for k, v in revisions.items() if k[0] in SUBJECT_TYPES}
+    def held(self, key):
+        return any(key in c["subjects"] and not any(self.positive(x) for x in c["repairs"])
+                   for c in self.conflicts.values())
 
-    def current(key):
-        revs = subjects.get(key)
-        return (max(revs), revs[max(revs)]) if revs else (None, None)
+    def blocked(self, account):
+        if any(account in c["accounts"] and not any(self.positive(x) for x in c["repairs"])
+               for c in self.conflicts.values()):
+            return True
+        state = False
+        for kind, e in self.blocks.get(account, ()):
+            if kind == "block":
+                state = True                      # restrictive: stays whatever happens to its record
+            elif self.positive(e):
+                state = False
+        return state
 
-    def ref_of(key, rev):
-        return f"{key[0]}/{key[1]}.r{rev}"
+    def dispute_open(self, d):
+        last_reopen = max((x["seq"] for x in d["reopens"] if self.positive(x)), default=-1)
+        return not any(self.positive(x) and x["seq"] > last_reopen for _, x in d["closures"])
 
-    # ---- administrative and author actions
-    blocked = set()
-    redacted, withdrawn_by, closed_admin = {}, {}, set()
-    superseded_by = {}
-    for e in events:
-        r, who = e["record"], e["author"]
-        t = r["type"]
-        if t == "admin":
-            if who not in maintainers:
-                reports.append(f"admin/{r['id']}: ignored, not from a maintainer")
-                continue
-            a = r["action"]
-            if a == "block-reviewer":
-                blocked.add(r["account"])
-            elif a == "unblock-reviewer":
-                blocked.discard(r["account"])
-            else:
-                k, rid, rev = split_ref(r["subject"])
-                if a == "redact":
-                    redacted[(k, rid)] = rev
-                elif a == "withdraw":
-                    withdrawn_by[(k, rid)] = "administrative"
-                elif a == "close-dispute":
-                    closed_admin.add(r["subject"])
-        elif t == "withdrawal":
-            k, rid, rev = split_ref(r["subject"])
-            _, cur = current((k, rid))
-            if cur is not None and cur["author"] == who:
-                withdrawn_by[(k, rid)] = "author"
-            else:
-                reports.append(f"withdrawal/{r['id']}: ignored, not from the subject's author")
-        elif t in SUBJECT_TYPES and "supersedes" in r:
-            k, rid, rev = split_ref(r["supersedes"])
-            _, cur = current((k, rid))
-            if cur is not None and cur["author"] == who and (k, rid) != (t, r["id"]):
-                superseded_by[(k, rid)] = ref_of((t, r["id"]), r["revision"])
-            else:
-                reports.append(f"{t}/{r['id']}: `supersedes` ignored, not the superseded record's author")
+    def closed_admin_only(self, d):
+        last_reopen = max((x["seq"] for x in d["reopens"] if self.positive(x)), default=-1)
+        live = [kind for kind, x in d["closures"] if self.positive(x) and x["seq"] > last_reopen]
+        return bool(live) and "resolution" not in live
 
-    # ---- checks, disputes, resolutions
-    def coauthors(ev):
-        return set(ev["record"].get("coauthors", ()))
+    # ---- subjects
+    def current(self, key):
+        i = self.idents.get(key)
+        return (i["current"], i["revs"][i["current"]]) if i else (None, None)
 
-    def eligible_check(e, subj_ev):
-        who = e["author"]
-        author = subj_ev["author"]
-        if who == author or who in coauthors(subj_ev) or who in blocked:
-            return False
-        if _owner(roles, who) == _owner(roles, author):
-            return False
-        if _owner(roles, author) == roles.get("maintainer_owner") and who in operated:
-            return False
-        return True
-
-    checks = {}          # subject ref -> [(event, eligible)]
-    disputes = {}        # dispute ref -> (subject ref, event)
-    resolved = set()
-    for e in events:
-        r = e["record"]
-        if r["type"] == "check":
-            sref = r["subject"]["ref"]
-            k, rid, rev = split_ref(sref)
-            subj_ev = subjects.get((k, rid), {}).get(rev)
-            if subj_ev is None or subj_ev["blob"] != r["subject"]["blob"]:
-                reports.append(f"check/{r['id']}: orphan (its subject or blob is not on record)")
-                continue
-            checks.setdefault(sref, []).append((e, eligible_check(e, subj_ev)))
-        elif r["type"] == "dispute":
-            disputes[f"dispute/{r['id']}.r{r['revision']}"] = (r["subject"]["ref"], e)
-        elif r["type"] == "resolution":
-            if e["author"] in qualified:
-                resolved.add(r["dispute"])
-            else:
-                reports.append(f"resolution/{r['id']}: ignored, not from an identified qualified person")
-
-    # ---- per subject
-    states = {}
-
-    def lifecycle_of(key):
-        rev, ev = current(key)
-        if key in redacted and redacted[key] == rev:
+    def lifecycle(self, key):
+        n, e = self.current(key)
+        ref = _ref(key, n)
+        if ref in self.redacted:
             return "redacted"
-        if key in conflicts:
+        if not e["present"]:
+            return "missing"
+        if (key[0], key[1], n) in self.void:
             return "conflict"
-        if key in withdrawn_by:
+        if self.idents[key]["withdrawn"]:
             return "withdrawn"
-        if key in superseded_by:
+        if self.superseder(key) or key in self.replaced:
             return "superseded"
         return "active"
 
-    def assess(key):
-        rev, ev = current(key)
-        r = ev["record"]
-        sref = ref_of(key, rev)
-        required = [c["id"] for c in r["claims"]]
-        verdicts = {}
-        confirming_policies = set()
-        for ce, ok in checks.get(sref, []):
-            if not ok:
+    def superseder(self, key):
+        """A `supersedes` is restrictive (P2): honoured whenever the declaring identity and the
+        superseded one share an owner, whichever was recorded first."""
+        if key in self.superseded_by:
+            return self.superseded_by[key]
+        owner = self.idents[key]["owner"]
+        for (t, rid), i in self.idents.items():
+            if t != key[0] or (t, rid) == key or i["owner"] != owner:
                 continue
-            states_cov = {c["claim"]: c["state"] for c in ce["record"]["coverage"]}
-            for v in ce["record"]["verdicts"]:
-                if states_cov.get(v["claim"]) in ("done", "unknown"):
-                    verdicts.setdefault(v["claim"], set()).add(v["outcome"])
-                    confirming_policies.add(ce["record"]["policy"])
-        open_claims = [c for c in required if c not in verdicts]
+            for n, e in sorted(i["revs"].items()):
+                sup = e["record"].get("supersedes")
+                if sup and self.ident_of(sup)[0] == key:
+                    return _ref((t, rid), n)
+        return None
+
+    def eligible(self, t, checker, subj_key):
+        i = self.idents[subj_key]
+        owner = i["owner"]
+        subj = i["revs"][i["current"]]["record"]
+        if checker == owner or checker in subj.get("coauthors", ()):
+            return False
+        oc, os_ = t["owners"].get(checker), t["owners"].get(owner)
+        if oc is None or os_ is None or oc == os_:
+            return False
+        if owner in t["acting_for"].get(checker, ()):
+            return False
+        if os_ == t["maintainer_owner"] and checker in t["maintainer_operated"]:
+            return False
+        return True
+
+    def usable_checks(self, key, restrictive=False):
+        """The checks that count for the subject now. With restrictive=True, also those that lost
+        their positive effect (withdrawn, redacted, missing, void): their negative verdicts still
+        count (P2), their confirmations do not."""
+        n, se = self.current(key)
+        subj = se["record"]
+        need_sources = {(s["ref"], s["sha256"]) for s in subj["sources"]}
+        out = []
+        for ck, ci in self.idents.items():
+            if ck[0] != "check":
+                continue
+            ce = ci["revs"][ci["current"]]
+            c = ce["record"]
+            if (not restrictive and not self.positive(ce)) or c["subject"]["ref"] != _ref(key, n) \
+                    or c["subject"]["blob"] != se["blob"]:
+                continue
+            who = ce["author"]
+            if not (self.eligible(self.table(ce["seq"]), who, key) and self.eligible(self.now, who, key)):
+                continue
+            if self.blocked(who) or c["policy"] not in self.now["policies"]:
+                continue
+            if not need_sources <= {(s["ref"], s["sha256"]) for s in c["sources"]}:
+                continue
+            if set(c["map_entries"]) != set(subj.get("map_entries", ())):
+                continue
+            out.append(ce)
+        return out
+
+    def counted(self, key):
+        """{claim: set of outcomes}, and the claims counted only from older policies."""
+        n, se = self.current(key)
+        required = [c["id"] for c in se["record"]["claims"]]
+        by_policy, persistent = {}, {}
+        for ce in self.usable_checks(key, restrictive=True):
+            c = ce["record"]
+            pos = self.positive(ce)
+            cov = {x["claim"]: x["state"] for x in c["coverage"]}
+            for v in c["verdicts"]:
+                if not pos and v["outcome"] == "confirmed":
+                    continue                     # a confirmation needs the check's positive effect
+                if v["claim"] in required and cov.get(v["claim"]) in ("done", "unknown"):
+                    if pos:
+                        by_policy.setdefault(v["claim"], {}).setdefault(c["policy"], set()).add(v["outcome"])
+                    else:
+                        # a negative verdict that outlived its check's positive effect (P2): it counts
+                        # under any policy, and is not a stale confirmation to reassess
+                        persistent.setdefault(v["claim"], set()).add(v["outcome"])
+        counted, old_policy = {}, []
+        for claim in required:
+            pol = by_policy.get(claim)
+            if pol:
+                if self.now["policy"] in pol:
+                    counted[claim] = set(pol[self.now["policy"]])
+                else:
+                    counted[claim] = set().union(*pol.values())
+                    old_policy.append(claim)
+            if claim in persistent:
+                counted.setdefault(claim, set()).update(persistent[claim])
+        return counted, old_policy
+
+    def assess(self, key):
+        n, se = self.current(key)
+        required = [c["id"] for c in se["record"]["claims"]]
+        counted, old_policy = self.counted(key)
+        bad = self.lifecycle(key) in ("redacted", "missing", "conflict")
+        if bad:
+            counted = {}                          # nothing current to cover: no coverage is shown
+        for claim in ([] if bad else required):
+            rulings = self.rulings.get((key, n, claim), [])
+            if any(kind == "unsupported" for kind, _ in rulings):
+                counted[claim] = {"unsupported"}
+                old_policy = [c for c in old_policy if c != claim]
+            elif any(kind == "confirmed" and self.positive(e) for kind, e in rulings):
+                counted[claim] = {"confirmed"}
+                old_policy = [c for c in old_policy if c != claim]
+        open_claims = [c for c in required if c not in counted]
         coverage = "none" if len(open_claims) == len(required) else ("partial" if open_claims else "complete")
-        conflicting = sorted(c for c, outs in verdicts.items() if len(outs) > 1)
         if coverage != "complete":
             outcome = "none"
         else:
-            outs = set().union(*verdicts.values())
+            outs = set().union(*counted.values())
             outcome = "unsupported" if "unsupported" in outs else ("unknown" if "unknown" in outs else "confirmed")
-        open_disputes = [d for d, (s, _) in disputes.items() if s == sref and d not in resolved and d not in closed_admin]
-        admin_closed = [d for d, (s, _) in disputes.items() if s == sref and d in closed_admin and d not in resolved]
-        disputed = bool(open_disputes or conflicting)
-        reasons = []
-        for m in r.get("map_entries", ()):
-            mk, mid, mrev = split_ref(m)
-            crev, cev = current((mk, mid))
-            if cev is None:
-                reasons.append(f"{m}: missing")
-            elif crev != mrev:
-                reasons.append(f"{m}: now at r{crev}")
-            elif lifecycle_of((mk, mid)) != "active":
-                reasons.append(f"{m}: {lifecycle_of((mk, mid))}")
-        if policy is not None and any(p != policy for p in confirming_policies):
-            reasons.append(f"checked under {sorted(p for p in confirming_policies if p != policy)}, now {policy}")
-        return {"revision": rev, "ref": sref, "coverage": coverage, "open_claims": open_claims, "outcome": outcome,
-                "disputed": disputed, "conflicting_claims": conflicting, "open_disputes": open_disputes,
-                "closed_administratively": bool(admin_closed), "needs_reassessment": bool(reasons),
-                "reassessment_reasons": reasons}
+        disputes = [d for d in self.disputes.values() if d["key"] == key]
+        latched = [lk for lk, clears in self.latches.items()
+                   if lk[0] == key and lk[1] == n and not any(self.positive(x) for x in clears)]
+        disputed = any(self.dispute_open(d) for d in disputes) or bool(latched)
+        closed_admin = any(not self.dispute_open(d) and self.closed_admin_only(d) for d in disputes)
+        reasons = [f"claim {c} checked only under an older policy" for c in old_policy]
+        return {"revision": n, "ref": _ref(key, n), "coverage": coverage, "open_claims": open_claims,
+                "outcome": outcome, "disputed": disputed, "closed_administratively": closed_admin,
+                "reasons": reasons}
 
-    for key in subjects:
-        rev, ev = current(key)
-        st = {"type": key[0], "id": key[1], "lifecycle": lifecycle_of(key),
-              "publication": "tombstone" if lifecycle_of(key) == "redacted" else "published",
-              "withdrawn_by": withdrawn_by.get(key), "superseded_by": superseded_by.get(key)}
-        st.update(assess(key))
-        st["history"] = {f"r{rv}": {"blob": e["blob"], "seq": e["seq"]} for rv, e in sorted(subjects[key].items())}
-        states[f"{key[0]}/{key[1]}"] = st
+    def ready(self, ref, restoring=False):
+        """Ready for the snapshot. A restore ignores only the replacement's own supersession."""
+        key, n = self.ident_of(ref)
+        if key[0] != "map-entry" or key not in self.idents or self.idents[key]["current"] != n:
+            return False
+        life = self.lifecycle(key)
+        if restoring and life == "superseded" and key in self.replaced and not self.superseder(key):
+            life = "active"
+        if life != "active" or self.held(key):
+            return False
+        a = self.assess(key)
+        return (a["coverage"] == "complete" and a["outcome"] == "confirmed" and not a["disputed"]
+                and not a["closed_administratively"] and not a["reasons"])
 
-    # ---- the map snapshot: decisions in ledger order, against the conditions now
-    def snapshot_ready(ref):
-        k, rid, rev = split_ref(ref)
-        st = states.get(f"{k}/{rid}")
-        return (st is not None and st["revision"] == rev and st["lifecycle"] == "active"
-                and st["coverage"] == "complete" and st["outcome"] == "confirmed" and not st["disputed"]
-                and not st["closed_administratively"] and not st["needs_reassessment"])
+    def member(self, key):
+        e = self.members.get(key)
+        return e is not None and self.positive(e)
 
-    in_snapshot = {}
-    for e in events:
+    def in_snapshot(self, key):
+        """A member whose admitted revision is still current and ready: a new revision needs a new
+        steward decision."""
+        e = self.members.get(key)
+        return self.member(key) and self.ready(e["record"]["entry"]) and not self.held(key)
+
+    # ---- the forward pass
+    def decide(self, e, accepted, reason):
         r = e["record"]
-        if r["type"] != "snapshot":
-            continue
-        if e["author"] not in maintainers:
-            reports.append(f"snapshot/{r['id']}: ignored, not from the steward")
-            continue
-        entry = r["entry"]
-        k, rid, _ = split_ref(entry)
-        if r["action"] == "remove":
-            in_snapshot.pop(f"{k}/{rid}", None)
-            continue
-        if not snapshot_ready(entry):
-            reports.append(f"snapshot/{r['id']}: refused, {entry} is not confirmed, undisputed and current")
-            continue
-        if r["action"] == "replace":
-            ok_, oid, _ = split_ref(r["replaces"])
-            if f"{ok_}/{oid}" not in in_snapshot:
-                reports.append(f"snapshot/{r['id']}: refused, {r['replaces']} is not in the snapshot")
-                continue
-            in_snapshot.pop(f"{ok_}/{oid}")
-            old = states.get(f"{ok_}/{oid}")
-            if old is not None and old["lifecycle"] == "active":
-                old["lifecycle"] = "superseded"
-                old["superseded_by"] = entry
-        in_snapshot[f"{k}/{rid}"] = entry
-    for sid, st in states.items():
-        # An entry drops out of the current snapshot once its conditions stop holding.
-        st["in_snapshot"] = sid in in_snapshot and snapshot_ready(in_snapshot[sid]) and st["lifecycle"] == "active"
+        if r["type"] in ("snapshot", "admin", "resolution"):
+            action = r.get("action", r.get("decision"))
+            self.decisions.append({"seq": e["seq"], "type": r["type"], "id": r["id"], "action": action,
+                                   "accepted": accepted, "reason": reason})
+        if not accepted:
+            self.reports.append(f"{r['type']}/{r['id']}.r{r['revision']} (seq {e['seq']}): {reason}")
 
-    # ---- builder eligibility (#161 clarifications, plus the core gate)
-    for sid, st in states.items():
-        blocking = []
-        if st["type"] != "idea-note":
-            blocking.append("not an idea note")
-        if st["lifecycle"] != "active":
-            blocking.append(f"lifecycle {st['lifecycle']}")
-        if st["coverage"] != "complete":
-            blocking.append(f"coverage {st['coverage']}")
-        if st["outcome"] != "confirmed":
-            blocking.append(f"outcome {st['outcome']}")
-        if st["disputed"]:
-            blocking.append("disputed")
-        if st["closed_administratively"]:
-            blocking.append("a dispute was closed administratively")
-        if st["needs_reassessment"]:
-            blocking.append("needs reassessment")
-        if not core_accepted:
-            blocking.append("the stage 0 core is not accepted")
-        st["builder_eligible"] = not blocking
-        st["blocking_reasons"] = blocking
+    def named_subjects(self, e):
+        """Every subject identity, and every account, that a record names (for holds)."""
+        r, subjects, accounts = e["record"], set(), set()
 
-    return {"states": states, "reports": reports}
+        def add_ref(ref, depth=0):
+            """Follow a reference through to the subjects it bears on (a check, dispute or resolution)."""
+            key, n = self.ident_of(ref)
+            if key[0] in SUBJECT_TYPES:
+                subjects.add(key)
+                return
+            if depth > 3:
+                return
+            i = self.idents.get(key)
+            for v in ([] if i is None else list(i["revs"].values())) + list(self.versions.get((key[0], key[1], n), [])):
+                vr = v["record"]
+                if vr["type"] in ("check", "dispute"):      # not through a resolution: its effects stand
+                    add_ref(vr["subject"]["ref"], depth + 1)
+        t = r["type"]
+        if t in SUBJECT_TYPES:
+            subjects.add((t, r["id"]))
+        if t in ("check", "dispute"):
+            add_ref(r["subject"]["ref"])
+        if t == "resolution":
+            add_ref(r["dispute"]) if "dispute" in r else add_ref(r["disagreement"]["subject"]["ref"])
+        if t == "withdrawal" or (t == "admin" and "subject" in r):
+            add_ref(r["subject"])
+        if t == "admin" and "account" in r:
+            accounts.add(r["account"])
+        if t == "snapshot":
+            add_ref(r["entry"])
+            if "replaces" in r:
+                add_ref(r["replaces"])
+        return subjects, accounts
+
+    def conflict(self, ref, versions):
+        key, n = self.ident_of(ref)
+        self.void.add((key[0], key[1], n))
+        c = self.conflicts.setdefault(ref, {"subjects": set(), "accounts": set(), "repairs": []})
+        for v in versions:
+            s, a = self.named_subjects(v)
+            c["subjects"] |= s
+            c["accounts"] |= a
+
+    def unrepaired(self, ref):
+        c = self.conflicts.get(ref)
+        return c is not None and not any(self.positive(x) for x in c["repairs"])
+
+    def step(self, e):
+        r = e["record"]
+        key, n = (r["type"], r["id"]), r["revision"]
+        ref = _ref(key, n)
+        i = self.idents.get(key)
+        earlier = self.versions.setdefault((key[0], key[1], n), [])
+        earlier.append(e)
+        # -- identity, revisions and conflicts (sections 2 and 8). One reference with two different
+        # published blobs is an integrity break, whichever of them was accepted.
+        if i is not None and n in i["revs"]:
+            old = i["revs"][n]
+            if old["blob"] == e["blob"]:
+                self.reports.append(f"{ref} (seq {e['seq']}): a duplicate delivery, ignored")
+                return
+            self.conflict(ref, [old, e])
+            self.decide(e, False, f"conflicts with the accepted blob of {ref}; both versions are void, and held")
+            return
+        if i is None:
+            if n != 1:
+                return self.decide(e, False, "the first published revision of an identity must be r1")
+            i = self.idents[key] = {"owner": e["author"], "revs": {}, "current": 0, "withdrawn": None}
+        elif e["author"] != i["owner"]:
+            return self.decide(e, False, "a revision by an account that is not the owner")
+        elif i["withdrawn"]:
+            return self.decide(e, False, "a revision after withdrawal")
+        elif n != i["current"] + 1:
+            return self.decide(e, False, f"revision {n} does not follow r{i['current']}")
+        elif self.unrepaired(_ref(key, i["current"])):
+            return self.decide(e, False, f"r{i['current']} is conflicted and not repaired")
+        i["revs"][n] = e
+        i["current"] = n
+        others = [v for v in earlier if v is not e and v["blob"] != e["blob"]]
+        if others:
+            # an earlier, refused version at the same reference had other bytes: accepted, and void
+            self.conflict(ref, others + [e])
+            self.decide(e, False, f"{ref} was published earlier with other bytes; both versions are void, and held")
+            return
+        handler = getattr(self, "on_" + r["type"].replace("-", "_"), None)
+        if handler is not None:
+            handler(e)
+        elif r["type"] in ("snapshot", "admin", "resolution"):
+            self.decide(e, True, "accepted")
+
+    def on_map_entry(self, e):
+        self._supersedes(e)
+
+    def on_idea_note(self, e):
+        self._supersedes(e)
+
+    def _supersedes(self, e):
+        r = e["record"]
+        if "supersedes" not in r:
+            return
+        tkey, _ = self.ident_of(r["supersedes"])
+        t = self.idents.get(tkey)
+        if t is not None and t["owner"] == e["author"] and tkey != (r["type"], r["id"]):
+            self.superseded_by[tkey] = _ref((r["type"], r["id"]), r["revision"])
+        else:
+            self.reports.append(f"{r['type']}/{r['id']}.r{r['revision']}: `supersedes` ignored, not the owner's")
+
+    def on_check(self, e):
+        r = e["record"]
+        skey, _ = self.ident_of(r["subject"]["ref"])
+        if skey not in self.idents or skey[0] not in SUBJECT_TYPES:
+            self.reports.append(f"check/{r['id']}.r{r['revision']}: an orphan; its subject is not on record")
+            return
+        n, _ = self.current(skey)
+        if e not in self.usable_checks(skey, restrictive=True):
+            return
+        counted, _ = self.counted(skey)
+        for claim, outs in counted.items():
+            if len(outs) > 1:
+                self.latches.setdefault((skey, n, claim), [])
+
+    def on_dispute(self, e):
+        r = e["record"]
+        skey, sn = self.ident_of(r["subject"]["ref"])
+        if skey not in self.idents:
+            # restrictive: it stays on record, and applies if its subject is published later
+            self.reports.append(f"dispute/{r['id']}.r{r['revision']}: its subject is not on record (yet)")
+        self.disputes[_ref(("dispute", r["id"]), r["revision"])] = {
+            "key": skey, "rev": sn, "claims": list(r["claims"]), "event": e, "closures": [], "reopens": []}
+
+    def on_resolution(self, e):
+        r = e["record"]
+        if e["author"] not in self.table(e["seq"])["qualified"]:
+            return self.decide(e, False, "not from an identified qualified person")
+        if not e["present"]:
+            return self.decide(e, False, "its bytes are not present")
+        if "dispute" in r:
+            d = self.disputes.get(r["dispute"])
+            if d is None or not self.dispute_open(d):
+                return self.decide(e, False, f"{r['dispute']} is not an open dispute")
+            d["closures"].append(("resolution", e))
+            if r["decision"] == "objection-upheld":
+                for claim in d["claims"]:
+                    self.rulings.setdefault((d["key"], d["rev"], claim), []).append(("unsupported", None))
+            return self.decide(e, True, "accepted")
+        dis = r["disagreement"]
+        skey, sn = self.ident_of(dis["subject"]["ref"])
+        lk = (skey, sn, dis["claim"])
+        if lk not in self.latches or any(self.positive(x) for x in self.latches[lk]) \
+                or self.idents[skey]["revs"].get(sn, {}).get("blob") != dis["subject"]["blob"]:
+            return self.decide(e, False, "no uncleared disagreement for that claim and blob")
+        self.latches[lk].append(e)
+        ruling = ("unsupported", None) if r["decision"] == "claim-unsupported" else ("confirmed", e)
+        self.rulings.setdefault(lk, []).append(ruling)
+        return self.decide(e, True, "accepted")
+
+    def on_withdrawal(self, e):
+        r = e["record"]
+        tkey, _ = self.ident_of(r["subject"])
+        t = self.idents.get(tkey)
+        if t is None or t["owner"] != e["author"]:
+            self.reports.append(f"withdrawal/{r['id']}.r{r['revision']}: refused, not from the owner of {r['subject']}")
+            return
+        t["withdrawn"] = t["withdrawn"] or "author"
+
+    def on_admin(self, e):
+        r = e["record"]
+        a = r["action"]
+        if e["author"] not in self.table(e["seq"])["maintainers"]:
+            return self.decide(e, False, "not from a maintainer")
+        if a in ("block-reviewer", "unblock-reviewer"):
+            if a == "unblock-reviewer" and not self.blocked(r["account"]):
+                return self.decide(e, False, f"{r['account']} is not blocked")
+            self.blocks.setdefault(r["account"], []).append(("block" if a == "block-reviewer" else "unblock", e))
+            return self.decide(e, True, "accepted")
+        ref = r["subject"]
+        if a == "repair-conflict":
+            c = self.conflicts.get(ref)
+            if c is None or any(self.positive(x) for x in c["repairs"]):
+                return self.decide(e, False, f"{ref} is not a conflict under hold")
+            c["repairs"].append(e)
+            return self.decide(e, True, "accepted; neither conflicting version becomes effective")
+        if a in ("close-dispute", "reopen-dispute"):
+            d = self.disputes.get(ref)
+            if d is None:
+                return self.decide(e, False, f"{ref} is not a dispute on record")
+            if a == "close-dispute":
+                if not self.dispute_open(d):
+                    return self.decide(e, False, f"{ref} is not open")
+                d["closures"].append(("admin", e))
+            else:
+                if self.dispute_open(d):
+                    return self.decide(e, False, f"{ref} is not closed")
+                d["reopens"].append(e)
+            return self.decide(e, True, "accepted")
+        if not self.accepted(ref):
+            return self.decide(e, False, f"{ref} is not on record")
+        if a == "redact":
+            self.redacted.add(ref)
+        elif a == "withdraw":
+            tkey, _ = self.ident_of(ref)
+            self.idents[tkey]["withdrawn"] = self.idents[tkey]["withdrawn"] or "administrative"
+        return self.decide(e, True, "accepted")
+
+    def on_snapshot(self, e):
+        r = e["record"]
+        if e["author"] not in self.table(e["seq"])["maintainers"]:
+            return self.decide(e, False, "not from the steward")
+        ekey, _ = self.ident_of(r["entry"])
+        a = r["action"]
+        if a == "remove":
+            if not self.member(ekey) or self.members[ekey]["record"]["entry"] != r["entry"]:
+                return self.decide(e, False, f"{r['entry']} is not a member")
+            del self.members[ekey]
+            self.removed.add(ekey)
+            return self.decide(e, True, "accepted")
+        if self.member(ekey):
+            return self.decide(e, False, f"{r['entry']} is already a member")
+        if not self.ready(r["entry"], restoring=(a == "restore")):
+            return self.decide(e, False, f"{r['entry']} is not ready (current, active, unheld, confirmed, undisputed)")
+        if a == "add":
+            if ekey in self.replaced:
+                return self.decide(e, False, f"{r['entry']} was replaced; only a restore re-admits it")
+        elif a == "replace":
+            okey, _ = self.ident_of(r["replaces"])
+            if not self.member(okey) or self.members[okey]["record"]["entry"] != r["replaces"]:
+                return self.decide(e, False, f"{r['replaces']} is not a member")
+            del self.members[okey]
+            self.replaced[okey] = r["entry"]
+        elif a == "restore":
+            if ekey not in self.replaced and ekey not in self.removed:
+                return self.decide(e, False, f"{r['entry']} was neither replaced nor removed")
+            self.replaced.pop(ekey, None)
+            self.removed.discard(ekey)
+        self.members[ekey] = e
+        return self.decide(e, True, "accepted")
+
+    # ---- the output
+    def output(self):
+        states = {}
+        for key in sorted(k for k in self.idents if k[0] == "map-entry"):
+            states[f"{key[0]}/{key[1]}"] = self.subject_state(key)
+        core_ok = (self.core is not None and bool(self.core["entries"])
+                   and all(tuple(x.split("/", 1)) in self.idents and self.in_snapshot(tuple(x.split("/", 1)))
+                           for x in self.core["entries"]))
+        for key in sorted(k for k in self.idents if k[0] == "idea-note"):
+            states[f"{key[0]}/{key[1]}"] = self.subject_state(key)
+        for sid, st in states.items():
+            blocking = []
+            if st["type"] != "idea-note":
+                blocking.append("not an idea note")
+            if st["lifecycle"] != "active":
+                blocking.append(f"lifecycle {st['lifecycle']}")
+            if st["hold"]:
+                blocking.append("held after a conflict")
+            if st["coverage"] != "complete":
+                blocking.append(f"coverage {st['coverage']}")
+            if st["outcome"] != "confirmed":
+                blocking.append(f"outcome {st['outcome']}")
+            if st["disputed"]:
+                blocking.append("disputed")
+            if st["closed_administratively"]:
+                blocking.append("a dispute was closed administratively")
+            if st["needs_reassessment"]:
+                blocking.append("needs reassessment")
+            if not core_ok:
+                blocking.append("the stage 0 core is not accepted")
+            st["builder_eligible"] = not blocking
+            st["blocking_reasons"] = blocking
+        held = set()
+        for c in self.conflicts.values():
+            if not any(self.positive(x) for x in c["repairs"]):
+                held |= c["subjects"]
+        holds = sorted(f"{k[0]}/{k[1]}" for k in held)
+        return {"states": states, "decisions": self.decisions, "holds": holds, "reports": self.reports}
+
+    def subject_state(self, key):
+        a = self.assess(key)
+        reasons = list(a["reasons"])
+        if key[0] == "idea-note":
+            n, se = self.current(key)
+            for m in se["record"].get("map_entries", ()):
+                mkey, mn = self.ident_of(m)
+                if mkey not in self.idents:
+                    reasons.append(f"{m}: missing")
+                elif self.idents[mkey]["current"] != mn:
+                    reasons.append(f"{m}: now at r{self.idents[mkey]['current']}")
+                elif self.lifecycle(mkey) != "active":
+                    reasons.append(f"{m}: {self.lifecycle(mkey)}")
+                elif not self.in_snapshot(mkey):
+                    reasons.append(f"{m}: not in the current map snapshot")
+        life = self.lifecycle(key)
+        return {"type": key[0], "id": key[1], "revision": a["revision"], "ref": a["ref"], "lifecycle": life,
+                "publication": "tombstone" if life == "redacted" else "published",
+                "coverage": a["coverage"], "open_claims": a["open_claims"], "outcome": a["outcome"],
+                "disputed": a["disputed"], "closed_administratively": a["closed_administratively"],
+                "needs_reassessment": bool(reasons), "reassessment_reasons": reasons, "hold": self.held(key),
+                "snapshot_member": key[0] == "map-entry" and self.member(key),
+                "in_snapshot": key[0] == "map-entry" and self.in_snapshot(key)}
+
+
+def reduce(envelope):
+    events, roles, core = _validate(envelope)
+    s = _State(roles, core)
+    for e in events:
+        if not e["published"]:
+            s.reports.append(f"seq {e['seq']}: unpublished, no effect")
+            continue
+        s.cursor = e["seq"]
+        s.step(e)
+    s.cursor = None
+    return s.output()

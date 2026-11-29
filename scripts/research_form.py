@@ -348,7 +348,8 @@ COVERAGE = ("done", "open", "unknown")
 # an id's owner is fixed by its first revision (scripts/research_state.py).
 ADMIN_ACTIONS = {"redact": ("subject",), "withdraw": ("subject",), "close-dispute": ("subject",),
                  "reopen-dispute": ("subject",), "block-reviewer": ("account",), "unblock-reviewer": ("account",),
-                 "repair-conflict": ("subject", "blob")}
+                 "repair-conflict": ("subject",)}
+# repair-conflict lifts a conflict hold; it makes neither conflicting version effective.
 SNAPSHOT_ACTIONS = ("add", "replace", "remove", "restore")
 # A resolution names what it decides. On a dispute, the decision is about the OBJECTION: upholding it
 # means the challenged claims are wrong. On a disagreement between eligible checks, it is about the CLAIM.
@@ -536,11 +537,11 @@ def check_rehearsal_draft(r):
 
 
 def check_admin(r):
-    keys(r, ["schema", "type", "id", "revision", "action", "reason"], ["subject", "account", "blob"])
+    keys(r, ["schema", "type", "id", "revision", "action", "reason"], ["subject", "account"])
     enum(r["action"], "action", tuple(ADMIN_ACTIONS))
     string(r["reason"], "reason", 2000, prose=True)
     wanted = ADMIN_ACTIONS[r["action"]]
-    given = tuple(k for k in ("subject", "account", "blob") if k in r)
+    given = tuple(k for k in ("subject", "account") if k in r)
     if given != wanted:
         raise FormError(f"{show(r['action'])} takes {', '.join(wanted)}, and only that")
     if "account" in r:
@@ -549,8 +550,6 @@ def check_admin(r):
         ref(r["subject"], "subject")
         if r["action"] in ("close-dispute", "reopen-dispute") and not r["subject"].startswith("dispute/"):
             raise FormError(f"{show(r['action'])} names a dispute")
-    if "blob" in r:
-        string(r["blob"], "blob", 40, HEX40)
 
 
 def check_snapshot(r):

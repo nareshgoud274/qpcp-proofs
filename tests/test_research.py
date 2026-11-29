@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Research records (lanes addendum, #176): the form validator and the state reducer.
+"""Research records (lanes addendum, #176): the form validator, scripts/research_form.py.
 
     python3 -I tests/test_research.py
 
-  1. scripts/research_form.py accepts well-formed records of every type and refuses,
-     with a reason: bad bytes (size, BOM, CR, tab, invalid UTF-8, control and direction
-     characters), bad JSON (duplicate keys, NaN, floats, huge integers, deep nesting),
-     unknown or missing keys, a path that disagrees with the record, non-https or
-     private-host links, malformed references, a wrong attestation, and any free prose in
-     an attempt log. Only the attempt log is machine-admissible.
-  2. scripts/research_state.py implements every R1 trace of the addendum.
-  3. Randomized (fixed seed, printed): over random event sequences, a withdrawn,
-     superseded, redacted or conflicting record is never builder-eligible; eligibility
-     implies every stated condition; dispute and needs-reassessment are computed
-     independently; the result does not depend on the order of events that share no
-     subject; the reducer is deterministic.
+It accepts well-formed records of every type, and refuses, with a reason:
+  - bad bytes: size, BOM, CR, tab, invalid UTF-8, control and direction characters;
+  - bad JSON: duplicate keys, NaN, floats, huge integers, deep nesting, unpaired surrogates;
+  - booleans in place of integers;
+  - unknown or missing keys, and a path that disagrees with the record;
+  - links outside the documented grammar: the reviewer's lists of local, private, numeric and
+    malformed spellings, every one;
+  - malformed references, attempt targets that are not a declaration name or a clean path,
+    a wrong attestation, and any free prose in an attempt log.
+
+Only the attempt log is machine-admissible. Reporting is total: 2,000 mutated or random inputs
+through main() each print exactly one bounded printable-ASCII line. The state reducer has its
+own test, tests/test_research_state.py.
 """
 
 import copy
@@ -42,7 +43,6 @@ def check(desc, okay, detail=""):
 
 
 form = load("research_form")
-state = load("research_state")
 
 A_SHA = "a" * 40
 SRC = {"ref": "arXiv:1310.0017v2", "sha256": "1" * 64, "location": "corollary cor:basic, section Results"}
@@ -109,7 +109,7 @@ def test_form():
                rec("resolution", "z2", disagreement={"subject": {"ref": "idea-note/n1.r1", "blob": "b" * 40}, "claim": "C1"},
                    decision="claim-supported", basis="b"),
                dict(attempt("an1"), type="attempt-note", narrative="Tried omega first; it timed out.", provenance=PROV),
-               rec("admin", "m3", action="repair-conflict", subject="dispute/d1.r1", blob="c" * 40, reason="the first blob"),
+               rec("admin", "m3", action="repair-conflict", subject="dispute/d1.r1", reason="checked by hand"),
                rec("admin", "m4", action="reopen-dispute", subject="dispute/d1.r1", reason="closed in error"),
                rec("snapshot", "s2", action="restore", entry="map-entry/product-states.r1", reason="restored"),
                rec("withdrawal", "w1", subject="idea-note/n1.r1", reason="superseded by my own later note"),
@@ -322,301 +322,10 @@ def test_form_review(p, a, n, k):
           "printable-ASCII line and exit 0 or 1, every time (seed 17920261129)", not bad, bad[:3])
 
 
-# ------------------------------------------------------------------ 2. R1 traces
-
-ROLES = {"owners": {"101": "alice", "102": "alice", "201": "bob", "301": "carol", "900": "maint", "901": "maint"},
-         "maintainer_owner": "maint", "maintainer_operated": ["901"], "maintainers": ["900"],
-         "qualified": ["777"], "policy": "qpcp-check/0-calibration"}
-
-
-class Log:
-    def __init__(self):
-        self.events = []
-
-    def add(self, author, r, blob=None):
-        valid(r)
-        blob = blob or ("%040x" % (len(self.events) + 1))
-        self.events.append({"seq": len(self.events), "author": author, "blob": blob, "record": r})
-        return blob
-
-    def state(self, core=True):
-        return state.reduce(copy.deepcopy(self.events), ROLES, core_accepted=core)
-
-
-def setup_confirmed_note():
-    """A map entry and a note citing it, each confirmed by an eligible checker (carol)."""
-    L = Log()
-    mb = L.add("201", map_entry("m1"))
-    L.add("301", check_rec("km1", "map-entry/m1.r1", mb, {"C1": "confirmed", "C2": "confirmed"}))
-    nb = L.add("101", note("n1", maps=["map-entry/m1.r1"]))
-    L.add("301", check_rec("kn1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    return L, nb
-
-
-def test_traces():
-    L, nb = setup_confirmed_note()
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. baseline: a confirmed note under an accepted core is builder-eligible", s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("101", rec("withdrawal", "w1", subject="idea-note/n1.r1", reason="no longer pursued"))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-1 confirmed then withdrawn: withdrawn, not eligible, its history kept",
-          s["lifecycle"] == "withdrawn" and not s["builder_eligible"] and "r1" in s["history"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("101", note("n1", rev=2, maps=["map-entry/m1.r1"]))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-2 confirmed then revised: revision 2 has no coverage and is not eligible",
-          s["revision"] == 2 and s["coverage"] == "none" and not s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("201", rec("dispute", "d1", subject={"ref": "idea-note/n1.r1", "blob": nb}, claims=["C1"], reason="r",
-                     provenance=PROV))
-    L.add("201", map_entry("m1", rev=2))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-3 dispute open, then its map input changes: disputed AND needs reassessment",
-          s["disputed"] and s["needs_reassessment"] and not s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("201", rec("dispute", "d1", subject={"ref": "idea-note/n1.r1", "blob": nb}, claims=["C1"], reason="r",
-                     provenance=PROV))
-    L.add("301", check_rec("kn2", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-4 dispute open, then a recheck confirms: still disputed", s["disputed"] and not s["builder_eligible"], s)
-    L.add("777", rec("resolution", "z1", dispute="dispute/d1.r1", decision="objection-rejected", basis="b"))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. ... and a qualified person's resolution clears it", not s["disputed"] and s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("201", rec("dispute", "d1", subject={"ref": "idea-note/n1.r1", "blob": nb}, claims=["C1"], reason="r",
-                     provenance=PROV))
-    L.add("900", rec("admin", "m1", action="close-dispute", subject="dispute/d1.r1", reason="no expertise"))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-5 administrative closure: not disputed, closed administratively, not eligible",
-          not s["disputed"] and s["closed_administratively"] and not s["builder_eligible"], s)
-
-    L = Log()
-    nb = L.add("101", note("n1"))
-    L.add("102", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-6 the same owner checks through a second account: ineligible, no coverage", s["coverage"] == "none", s)
-
-    L = Log()
-    nb = L.add("900", note("n1"))
-    L.add("901", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-7 a maintainer-operated agent checks the maintainer's note: ineligible", s["coverage"] == "none", s)
-
-    for first, second in (("confirmed", "unsupported"), ("unsupported", "confirmed")):
-        L = Log()
-        nb = L.add("101", note("n1"))
-        L.add("201", check_rec("k1", "idea-note/n1.r1", nb, {"C1": first}))
-        L.add("301", check_rec("k2", "idea-note/n1.r1", nb, {"C1": second}))
-        s = L.state()["states"]["idea-note/n1"]
-        check(f"2. R1-8 two eligible checks disagree ({first} first): disputed, whichever came first",
-              s["disputed"] and s["conflicting_claims"] == ["C1"] and not s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("201", note("x1", supersedes="idea-note/n1.r1"))
-    out = L.state()
-    s = out["states"]["idea-note/n1"]
-    check("2. R1-9 another account's `supersedes` is ignored and reported",
-          s["lifecycle"] == "active" and any("supersedes" in r for r in out["reports"]), out["reports"])
-    L.add("101", note("n2", supersedes="idea-note/n1.r1"))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. ... while the author's own supersedes it: superseded, not eligible",
-          s["lifecycle"] == "superseded" and not s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("101", note("n1", maps=["map-entry/m1.r1"]), blob="f" * 40)
-    out = L.state()
-    s = out["states"]["idea-note/n1"]
-    check("2. R1-10 the same id and revision with two blobs: conflict, not eligible",
-          s["lifecycle"] == "conflict" and not s["builder_eligible"], s)
-
-    L = Log()
-    ab = L.add("201", map_entry("a"))
-    L.add("301", check_rec("ka", "map-entry/a.r1", ab, {"C1": "confirmed", "C2": "confirmed"}))
-    L.add("900", rec("snapshot", "s1", action="add", entry="map-entry/a.r1", reason="core"))
-    L.add("201", map_entry("b"))
-    L.add("900", rec("snapshot", "s2", action="replace", entry="map-entry/b.r1", replaces="map-entry/a.r1", reason="x"))
-    out = L.state()
-    st = out["states"]
-    check("2. R1-11 a snapshot replacement by an unconfirmed entry: refused; the old one stays",
-          st["map-entry/a"]["in_snapshot"] and not st["map-entry/b"]["in_snapshot"]
-          and st["map-entry/a"]["lifecycle"] == "active", out["reports"])
-
-    L = Log()
-    ab = L.add("201", map_entry("a"))
-    L.add("301", check_rec("ka", "map-entry/a.r1", ab, {"C1": "confirmed", "C2": "confirmed"}))
-    L.add("900", rec("snapshot", "s1", action="add", entry="map-entry/a.r1", reason="core"))
-    check("2. a confirmed entry enters the snapshot", L.state()["states"]["map-entry/a"]["in_snapshot"])
-    L.add("101", rec("dispute", "d1", subject={"ref": "map-entry/a.r1", "blob": ab}, claims=["C2"], reason="r",
-                     provenance=PROV))
-    st = L.state()["states"]["map-entry/a"]
-    check("2. R1-12 a snapshot entry later disputed drops out of the current snapshot", not st["in_snapshot"], st)
-
-    L, nb = setup_confirmed_note()
-    roles = dict(ROLES, policy="qpcp-check/1")
-    s = state.reduce(L.events, roles, core_accepted=True)["states"]["idea-note/n1"]
-    check("2. R1-13 checked under an older policy: needs reassessment, not eligible",
-          s["needs_reassessment"] and not s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    L.add("900", rec("admin", "m1", action="redact", subject="idea-note/n1.r1", reason="a secret"))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. R1-14 redaction after confirmation: redacted, tombstone, not eligible",
-          s["lifecycle"] == "redacted" and s["publication"] == "tombstone" and not s["builder_eligible"], s)
-
-    L, nb = setup_confirmed_note()
-    s = L.state(core=False)["states"]["idea-note/n1"]
-    check("2. R1-15 everything but the core: not eligible, for that reason alone",
-          not s["builder_eligible"] and s["blocking_reasons"] == ["the stage 0 core is not accepted"], s)
-
-    L = Log()
-    L.add("301", check_rec("k1", "idea-note/ghost.r1", "c" * 40, {"C1": "confirmed"}))
-    out = L.state()
-    check("2. a check of a missing record is an orphan and changes nothing",
-          out["states"] == {} and any("orphan" in r for r in out["reports"]), out)
-
-    L = Log()
-    nb = L.add("101", note("n1", maps=["map-entry/never.r1"]))
-    L.add("201", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. a note citing a missing map entry: needs reassessment (fail closed)",
-          s["needs_reassessment"] and "missing" in " ".join(s["reassessment_reasons"]), s)
-
-    L, nb = setup_confirmed_note()
-    L.add("201", rec("withdrawal", "w1", subject="idea-note/n1.r1", reason="not mine"))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. a withdrawal by someone other than the author is ignored", s["lifecycle"] == "active", s)
-
-    L, nb = setup_confirmed_note()
-    L.add("201", rec("resolution", "z1", dispute="dispute/d1.r1", decision="objection-upheld", basis="b"))
-    L.add("101", rec("admin", "m1", action="redact", subject="idea-note/n1.r1", reason="x"))
-    out = L.state()
-    check("2. resolutions and admin actions from unauthorized accounts are ignored and reported",
-          out["states"]["idea-note/n1"]["lifecycle"] == "active" and len(out["reports"]) >= 2, out["reports"])
-
-    L = Log()
-    nb = L.add("101", note("n1", claims=("C1", "C2")))
-    L.add("201", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. a partial check: coverage partial, the open claim listed, outcome none",
-          s["coverage"] == "partial" and s["open_claims"] == ["C2"] and s["outcome"] == "none", s)
-    L.add("301", check_rec("k2", "idea-note/n1.r1", nb, {"C2": "unknown"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. a continuation by another eligible account completes it, unknown included: outcome unknown, not eligible",
-          s["coverage"] == "complete" and s["outcome"] == "unknown" and not s["builder_eligible"], s)
-
-    L = Log()
-    nb = L.add("101", note("n1"))
-    L.add("900", rec("admin", "m1", action="block-reviewer", account="201", reason="under investigation"))
-    L.add("201", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. a blocked reviewer's check does not count", s["coverage"] == "none", s)
-
-    L = Log()
-    nb = L.add("101", note("n1", coauthors=["201"]))
-    L.add("201", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
-    s = L.state()["states"]["idea-note/n1"]
-    check("2. a co-author's check does not count", s["coverage"] == "none", s)
-
-
-# ------------------------------------------------------------------ 3. randomized invariants
-
-def random_events(rng, n):
-    L = Log()
-    accounts = ["101", "102", "201", "301", "900", "901", "777"]
-    blobs = {}
-    for i in range(n):
-        who = rng.choice(accounts)
-        kind = rng.choice(["note", "note", "map", "map", "check", "check", "check", "check", "check", "dispute",
-                           "withdraw", "admin", "resolution", "supersede", "revise", "snapshot", "snapshot"])
-        nid = f"n{rng.randint(1, 3)}"
-        mid = f"m{rng.randint(1, 2)}"
-        try:
-            if kind in ("note", "map", "revise"):
-                key = {"note": ("idea-note", nid, 1), "map": ("map-entry", mid, 1), "revise": ("idea-note", nid, 2)}[kind]
-                if key in blobs and rng.random() > 0.05:
-                    continue           # mostly no re-adds: a re-add with a new blob is a (rare) integrity conflict
-                r = (note(nid, maps=[f"map-entry/{mid}.r1"] if rng.random() < 0.5 else [], claims=("C1", "C2"))
-                     if kind == "note" else map_entry(mid) if kind == "map"
-                     else note(nid, rev=2, claims=("C1", "C2")))
-                blobs[key] = L.add(who if who not in ("201", "301") else "101", r)
-            elif kind == "check" and blobs:
-                (t, rid, rv), b = rng.choice(sorted(blobs.items()))
-                v = {c: rng.choice(["confirmed"] * 6 + ["unsupported", "unknown"])
-                     for c in (["C1", "C2"] if rng.random() < 0.7 else rng.sample(["C1", "C2"], 1))}
-                checker = rng.choice(["201", "301", "201", "301", who])
-                L.add(checker, check_rec(f"k{i}", f"{t}/{rid}.r{rv}", b, v,
-                                         policy="qpcp-check/0-calibration" if rng.random() < 0.85 else "qpcp-check/old"))
-            elif kind == "dispute" and blobs:
-                (t, rid, rv), b = rng.choice(sorted(blobs.items()))
-                L.add(who, rec("dispute", f"d{i}", subject={"ref": f"{t}/{rid}.r{rv}", "blob": b}, claims=["C1"],
-                               reason="r", provenance=PROV))
-            elif kind == "withdraw":
-                L.add(who, rec("withdrawal", f"w{i}", subject=f"idea-note/{nid}.r1", reason="r"))
-            elif kind == "admin":
-                a = rng.choice(["redact", "close-dispute", "block-reviewer", "withdraw"])
-                if a == "block-reviewer":
-                    L.add(who, rec("admin", f"m{i}", action=a, account=rng.choice(accounts), reason="r"))
-                else:
-                    subj = f"idea-note/{nid}.r1" if a != "close-dispute" else f"dispute/d{rng.randint(0, i)}.r1"
-                    L.add(who, rec("admin", f"m{i}", action=a, subject=subj, reason="r"))
-            elif kind == "resolution":
-                L.add(who, rec("resolution", f"z{i}", dispute=f"dispute/d{rng.randint(0, i)}.r1",
-                               decision="objection-rejected", basis="b"))
-            elif kind == "supersede":
-                L.add(who, note(f"s{i}", supersedes=f"idea-note/{nid}.r1"))
-            elif kind == "snapshot":
-                L.add("900" if rng.random() < 0.8 else who,
-                      rec("snapshot", f"p{i}", action="add", entry=f"map-entry/{mid}.r1", reason="r"))
-        except form.FormError:
-            pass
-    return L
-
-
-def test_random():
-    seed = 20261129
-    rng = random.Random(seed)
-    print(f"  (seed {seed})")
-    bad = []
-    for trial in range(400):
-        L = random_events(rng, rng.randint(1, 30))
-        core = rng.random() < 0.8
-        out = state.reduce(copy.deepcopy(L.events), ROLES, core_accepted=core)
-        again = state.reduce(copy.deepcopy(L.events), ROLES, core_accepted=core)
-        if out != again:
-            bad.append((trial, "not deterministic"))
-        shuffled = copy.deepcopy(L.events)
-        rng.shuffle(shuffled)          # seq numbers are kept: the reducer orders by seq, not by list position
-        if state.reduce(shuffled, ROLES, core_accepted=core) != out:
-            bad.append((trial, "depends on list order rather than ledger order"))
-        for sid, s in out["states"].items():
-            if s["lifecycle"] in ("withdrawn", "superseded", "redacted", "conflict") and s["builder_eligible"]:
-                bad.append((trial, sid, "eligible while " + s["lifecycle"]))
-            if s["builder_eligible"] and not (s["type"] == "idea-note" and s["coverage"] == "complete"
-                                               and s["outcome"] == "confirmed" and not s["disputed"]
-                                               and not s["needs_reassessment"] and not s["closed_administratively"]
-                                               and core):
-                bad.append((trial, sid, "eligible without every condition"))
-            if s["outcome"] != "none" and s["coverage"] != "complete":
-                bad.append((trial, sid, "an outcome before coverage is complete"))
-            if s["in_snapshot"] and (s["disputed"] or s["outcome"] != "confirmed" or s["lifecycle"] != "active"):
-                bad.append((trial, sid, "in the snapshot without being confirmed, undisputed and active"))
-    check("3. 400 random sequences: never eligible when withdrawn, superseded, redacted or conflicting; eligibility "
-          "implies every condition; no outcome before complete coverage; snapshot entries confirmed and undisputed; "
-          "deterministic; ordered by the ledger, not the list", not bad, bad[:5])
-
-
 def main():
-    print("Research records: the form and the state reducer")
+    print("Research records: the form (scripts/research_form.py)")
     try:
         test_form()
-        test_traces()
-        test_random()
     except Exception as e:  # a crash is a failure, never a skip
         import traceback
         traceback.print_exc()
