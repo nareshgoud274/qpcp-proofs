@@ -318,13 +318,17 @@ def S060 : Prop :=
   groundEnergyOn (QPCP.Promise.boolHamiltonian QPCP.Promise.testA).toOp /
     (QPCP.Promise.boolHamiltonian QPCP.Promise.testA).numTerms = 1 / 3
 
-/-! ## Founding batch 1 (admitted 2026-11-29)
+/-! ## Founding steps, in batches
 
+Batch 1 (S061, S063, S064, S080, S081, S086, S098, S104) was admitted
+2026-11-29. Batch 2 (S071, S072, S090, S091, S094) was requested 2026-11-30.
 Maintainer-admitted statements; unproved; not reviewed by a specialist. Each
 has an admission record, `admissions/<id>.md`, with its elaborated form,
 hypotheses, degenerate cases, relationship to existing steps and to the pinned
 Mathlib, and its class. Ids are those of the founding-steps proposal; ids of
-candidates not in this batch are left unused, never reassigned. -/
+candidates not admitted are left unused, never reassigned. The concatenation
+and repetition in S090 to S094 are anonymous constructors, not new
+definitions. -/
 
 /-- Energy scales with real multiples, on any finite index type (S015 is the
 qubit case). -/
@@ -343,6 +347,19 @@ def S064 : Prop :=
   ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) (i : ι),
     energyOn A (Pi.single i (1 : ℂ)) = (A i i).re
 
+/-- The ground energy scales with nonnegative real multiples, on any finite
+index type (S021 is the qubit case). -/
+def S071 : Prop :=
+  ∀ (ι : Type) [Fintype ι] (c : ℝ) (A : Matrix ι ι ℂ), 0 ≤ c →
+    groundEnergyOn ((c : ℂ) • A) = c * groundEnergyOn A
+
+/-- Adding a real multiple of the identity shifts the ground energy by it, on
+any nonempty finite index type (S022 is the qubit case). An affine shift, not
+gap amplification. -/
+def S072 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] [Nonempty ι] (c : ℝ) (A : Matrix ι ι ℂ),
+    groundEnergyOn (A + (c : ℂ) • (1 : Matrix ι ι ℂ)) = groundEnergyOn A + c
+
 /-- Complex multiples of an operator on a set of qudits act on that set (S005
 is the qubit case). -/
 def S080 : Prop :=
@@ -360,6 +377,37 @@ def S086 : Prop :=
   ∀ (q n : ℕ) (S : Finset (Fin n)) (f : QConfig q n → ℝ),
     (∀ x y : QConfig q n, qrestrict S x = qrestrict S y → f x = f y) →
     QActsOn S (Matrix.diagonal fun x => (f x : ℂ))
+
+/-- Padding: prepending a term equal to the identity adds one to the ground
+energy and one to the number of terms. -/
+def S090 : Prop :=
+  ∀ (q n k : ℕ) (H : NormalizedHamiltonian q n k) (t : NormalizedTerm q n k),
+    0 < q → t.op = 1 →
+      groundEnergyOn (⟨t :: H.terms⟩ : NormalizedHamiltonian q n k).toOp =
+          groundEnergyOn H.toOp + 1 ∧
+        (⟨t :: H.terms⟩ : NormalizedHamiltonian q n k).numTerms = H.numTerms + 1
+
+/-- Repetition: repeating the whole list of terms `r` times multiplies the
+ground energy and the number of terms by `r`. No amplification: the relative
+gap is unchanged (S094). -/
+def S091 : Prop :=
+  ∀ (q n k r : ℕ) (H : NormalizedHamiltonian q n k),
+    groundEnergyOn (⟨(List.replicate r H.terms).flatten⟩ : NormalizedHamiltonian q n k).toOp =
+        r * groundEnergyOn H.toOp ∧
+      (⟨(List.replicate r H.terms).flatten⟩ : NormalizedHamiltonian q n k).numTerms =
+        r * H.numTerms
+
+/-- Repetition `r ≥ 1` times preserves yes- and no-instances at every relative
+threshold, and multiplies the number of terms by `r`. No amplification. -/
+def S094 : Prop :=
+  ∀ (q n k r : ℕ) (H : NormalizedHamiltonian q n k) (a b : ℝ), 0 < r →
+    ((RelYes (⟨(List.replicate r H.terms).flatten⟩ : NormalizedHamiltonian q n k) a ↔
+        RelYes H a) ∧
+      (RelNo (⟨(List.replicate r H.terms).flatten⟩ : NormalizedHamiltonian q n k) b ↔
+        RelNo H b)) ∧
+      (⟨(List.replicate r H.terms).flatten⟩ : NormalizedHamiltonian q n k).numTerms =
+        r * H.numTerms
+
 
 /-- A list of Boolean constraints is a no-instance at relative threshold `b`
 exactly when every assignment violates at least `b` times the number of
