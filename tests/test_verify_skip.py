@@ -218,7 +218,9 @@ def test_static():
     check("it runs only read-only git commands", cmds <= {"ls-tree", "show", "rev-parse", "cat-file", "rev-list", "diff-tree"}, cmds)
     check("it writes no file and pushes nothing", not re.search(r"open\([^)]*['\"][wa]|write_text|write_bytes|\bpush\b|update-ref|commit-tree", src))
     wf = "\n".join(p.read_text() for p in (ROOT / ".github" / "workflows").glob("*.yml"))
-    check("no workflow calls it yet (not turned on)", "verify_skip" not in wf)
+    calls = re.findall(r"scripts/verify_skip\.py|verify_skip\.py decide", wf)
+    check("no workflow calls it yet (not turned on); only its test runs, in attack-tests",
+          not calls and "tests/test_verify_skip.py" in wf, calls)
     vm = (ROOT / ".github" / "workflows" / "verify-main.yml").read_text()
     check("verify-main still builds every commit (no skip step)", "skip" not in vm.lower().replace("skipped", ""))
     inputs = [ROOT / "lakefile.toml", ROOT / "lake-manifest.json", ROOT / "lean-toolchain"] + sorted((ROOT / "QPCP").rglob("*.lean")) \
