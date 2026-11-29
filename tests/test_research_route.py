@@ -16,6 +16,9 @@
      the research route skips; no permission is added; the required status is still `check`.
   4. The aggregate `check` job's shell logic, executed for every combination of results: it
      passes exactly for the allowed combinations of each route.
+  5. Hermetic fixtures (tests/hermetic_git.py): the whole file runs again with GIT_DIR,
+     GIT_WORK_TREE, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, HOME and a global config aimed at a
+     decoy repository, which must stay unchanged (REVIEW179-R2, R2-B1).
 """
 
 import importlib.util
@@ -49,8 +52,14 @@ route = load("research_route", ROOT / "scripts" / "research_route.py")
 form = load("research_form", ROOT / "scripts" / "research_form.py")
 T = load("test_research_helpers", ROOT / "tests" / "test_research.py")
 
-ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
-           GIT_COMMITTER_EMAIL="t@example.invalid", GIT_CONFIG_NOSYSTEM="1", HOME=tempfile.gettempdir())
+sys.path.insert(0, str(ROOT / "tests"))
+import hermetic_git  # noqa: E402  (shared with #194)
+
+# REVIEW179-R2 R2-B1: before any fixture, no inherited GIT_* variable, no system or global config, a
+# private HOME, and every temporary folder under one private root with a Git ceiling there; the
+# script's own git calls (in research_route) run in this process, so this is process-wide.
+hermetic_git.isolate("qpcp-research-route-")
+ENV = dict(os.environ)
 
 
 def g(repo, *args, data=None):
@@ -288,6 +297,8 @@ def main():
         import traceback
         traceback.print_exc()
         check("the test ran to completion", False, repr(e))
+    # The decoy self-check: this whole file again with GIT_DIR and friends aimed at a decoy.
+    hermetic_git.self_check(Path(__file__).resolve(), check)
     print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")
     return 1 if fails else 0
 
