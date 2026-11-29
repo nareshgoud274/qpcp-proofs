@@ -45,10 +45,19 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import verification_record as vr  # noqa: E402  (the record builder's own names and tree reader)
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 RECORD = re.compile(r"^records/([0-9a-f]{40})\.json$")
 MAX_CHAIN = 500
 REGULAR = ("000000", "100644")
+MAX_RECORD = 4 * 1024 * 1024
+RECORD_KEYS = {"format", "evidence", "run", "verifiedAt"}       # plus "display", which is optional
+EVIDENCE_KEYS = {"commit", "toolchain", "mathlib", "items"}
+ITEM_KEYS = {"kind", "id", "declaration", "path", "blob", "verdict", "statementDigest", "dependsOn",
+             "statementPath", "statementLine"}
+RUN_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+/attempts/[0-9]+$")
+STAMP = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 
 
 class NoSkip(Exception):
@@ -62,25 +71,114 @@ def git(repo, *args):
     return p.stdout
 
 
+def _strict_json(raw):
+    """JSON with no duplicate keys and no NaN or Infinity; anything else is NoSkip."""
+    def pairs(kv):
+        keys = [k for k, _ in kv]
+        if len(set(keys)) != len(keys):
+            raise NoSkip("a record repeats a key")
+        return dict(kv)
+
+    def constant(name):
+        raise NoSkip(f"a record uses the non-JSON constant {name}")
+    try:
+        return json.loads(raw.decode("utf-8", errors="strict"), object_pairs_hook=pairs, parse_constant=constant)
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise NoSkip("a record is not valid UTF-8 JSON")
+
+
+def validate_record(repo, sha, raw):
+    """The published record for <sha> (scripts/verification_record.py's build_record), checked as
+    evidence: the supported format, the exact shape, ACCEPTED items only, and the identity
+    bindings to the tree at <sha>: its toolchain, its Mathlib revision, and every contribution
+    file with its blob, no more and no fewer. Raises NoSkip; never any other exception.
+    `display` is optional display metadata and is not evidence: only its type is checked."""
+    doc = _strict_json(raw)
+    if not isinstance(doc, dict) or not (set(doc) == RECORD_KEYS or set(doc) == RECORD_KEYS | {"display"}):
+        raise NoSkip(f"the record for {sha[:7]} does not have the published shape")
+    if type(doc["format"]) is not int or doc["format"] != vr.FORMAT:
+        raise NoSkip(f"the record for {sha[:7]} has an unsupported format")
+    if "display" in doc and not isinstance(doc["display"], dict):
+        raise NoSkip(f"the record for {sha[:7]} has a malformed display")
+    run = doc["run"]
+    if not (isinstance(run, dict) and set(run) == {"url", "attempt"} and isinstance(run["url"], str)
+            and RUN_URL.match(run["url"]) and type(run["attempt"]) is int and run["attempt"] >= 1
+            and isinstance(doc["verifiedAt"], str) and STAMP.match(doc["verifiedAt"])):
+        raise NoSkip(f"the record for {sha[:7]} has malformed run provenance")
+    ev = doc["evidence"]
+    if not isinstance(ev, dict) or set(ev) != EVIDENCE_KEYS:
+        raise NoSkip(f"the record for {sha[:7]} has malformed evidence")
+    if ev["commit"] != sha:
+        raise NoSkip(f"the record for {sha[:7]} names another commit")
+    items = ev["items"]
+    if not isinstance(items, list) or not all(isinstance(i, dict) and set(i) == ITEM_KEYS for i in items):
+        raise NoSkip(f"the record for {sha[:7]} has malformed items")
+    seen = {}
+    for it in items:
+        if it["verdict"] != "ACCEPTED":
+            raise NoSkip(f"the record for {sha[:7]} has an item that is not ACCEPTED")
+        try:
+            vr.validate_item({k: it[k] for k in ITEM_KEYS - {"statementPath", "statementLine"}})
+        except (vr.Fault, TypeError, KeyError, AttributeError):
+            raise NoSkip(f"the record for {sha[:7]} has a malformed item")
+        if not (isinstance(it["statementPath"], str) and type(it["statementLine"]) is int and it["statementLine"] >= 1):
+            raise NoSkip(f"the record for {sha[:7]} has a malformed statement location")
+        if it["path"] in seen:
+            raise NoSkip(f"the record for {sha[:7]} lists a file twice")
+        seen[it["path"]] = it["blob"]
+    try:
+        tree = vr.tree_contributions(repo, sha)
+        toolchain = vr.git(repo, "show", f"{sha}:lean-toolchain").strip()
+        manifest = json.loads(vr.git(repo, "show", f"{sha}:lake-manifest.json"))
+        mathlib = next(p.get("rev") for p in manifest.get("packages", []) if p.get("name") == "mathlib")
+    except (vr.Fault, ValueError, StopIteration, AttributeError, TypeError):
+        raise NoSkip(f"the tree at {sha[:7]} cannot be read to check its record")
+    if seen != tree:
+        raise NoSkip(f"the record for {sha[:7]} does not cover exactly the contribution files at that commit")
+    if ev["toolchain"] != toolchain or ev["mathlib"] != mathlib:
+        raise NoSkip(f"the record for {sha[:7]} names another toolchain or Mathlib revision")
+
+
+def pin_ref(repo, ref):
+    """The site-data ref, resolved ONCE to an immutable commit; every read below uses that commit."""
+    if not isinstance(ref, str) or not ref or ref.startswith("-"):
+        raise NoSkip("no site-data ref")
+    out = git(repo, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").decode().strip()
+    if not HEX40.fullmatch(out):
+        raise NoSkip("the site-data ref does not name one commit")
+    return out
+
+
 def verified_commits(repo, ref="origin/site-data"):
-    """The commits with a published verification record on `ref`, each checked against its own evidence."""
-    names = git(repo, "ls-tree", "-z", "--name-only", ref, "records/").split(b"\0")
+    """The commits with a valid published verification record at ONE pinned site-data commit.
+
+    Every entry of records/ must be a regular file (mode 100644, a blob) named <sha>.json: a
+    symbolic link, an executable, a submodule, a folder or any other name gives NO SKIP for
+    the whole decision. Each record is read by its blob id and checked by validate_record.
+    Returns (pinned site-data commit, set of verified commits)."""
+    pinned = pin_ref(repo, ref)
+    listing = git(repo, "ls-tree", "-z", pinned, "--", "records").split(b"\0")
+    entries = [e for e in listing if e]
+    if len(entries) != 1 or not entries[0].endswith(b"\trecords") or not entries[0].startswith(b"040000 tree "):
+        raise NoSkip("records/ is not one folder at the pinned site-data commit")
     out = set()
-    for raw in names:
+    for raw in git(repo, "ls-tree", "-z", f"{pinned}:records").split(b"\0"):
         if not raw:
             continue
-        m = RECORD.fullmatch(raw.decode("utf-8", "replace"))
+        meta, _, name = raw.partition(b"\t")
+        parts = meta.split(b" ")
+        if len(parts) != 3 or parts[0] != b"100644" or parts[1] != b"blob":
+            raise NoSkip("an entry in records/ is not a regular file")
+        m = RECORD.fullmatch("records/" + name.decode("utf-8", "replace"))
         if not m:
             raise NoSkip("an unexpected file in records/")
-        sha = m.group(1)
-        try:
-            doc = json.loads(git(repo, "show", f"{ref}:records/{sha}.json"))
-        except ValueError:
-            raise NoSkip(f"the record for {sha[:7]} is not JSON")
-        if not isinstance(doc, dict) or doc.get("evidence", {}).get("commit") != sha:
-            raise NoSkip(f"the record for {sha[:7]} names another commit")
+        sha, blob = m.group(1), parts[2].decode("ascii", "replace")
+        size = git(repo, "cat-file", "-s", blob).strip()
+        if not size.isdigit() or int(size) > MAX_RECORD:
+            raise NoSkip(f"the record for {sha[:7]} is too large")
+        validate_record(repo, sha, git(repo, "cat-file", "blob", blob))
         out.add(sha)
-    return out
+    return pinned, out
 
 
 def first_parent_chain(repo, commit):
@@ -152,15 +250,19 @@ def decide(repo, commit, verified):
 
 
 def main(argv):
+    """Exit 0 with one JSON decision, or 1 on a usage error. A caller must treat a nonzero exit,
+    absent output or output it cannot parse as NO SKIP, never infer a skip from completion."""
     if len(argv) not in (3, 4) or argv[1] != "decide":
         print("usage: verify_skip.py decide <commit> [<site-data-ref>]")
         return 1
     try:
-        verified = verified_commits(ROOT, argv[3] if len(argv) == 4 else "origin/site-data")
+        pinned, verified = verified_commits(ROOT, argv[3] if len(argv) == 4 else "origin/site-data")
+        out = dict(decide(ROOT, argv[2], verified), siteData=pinned)
     except NoSkip as e:
-        print(json.dumps({"skip": False, "commit": argv[2], "reason": f"fail closed: {e}"}))
-        return 0
-    print(json.dumps(decide(ROOT, argv[2], verified), sort_keys=True))
+        out = {"skip": False, "commit": argv[2], "reason": f"fail closed: {e}"}
+    except Exception as e:  # any other failure is still a structured no-skip, with a bounded reason
+        out = {"skip": False, "commit": argv[2], "reason": f"fail closed: {type(e).__name__}"}
+    print(json.dumps(out, sort_keys=True))
     return 0
 
 

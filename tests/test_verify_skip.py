@@ -14,8 +14,15 @@ On real Git fixture repositories:
   - a cancelled run (no record) followed by research: the history predicate decides (no skip);
   - mode 100755, a symlink, a submodule, a non-UTF-8 name, a rename across the boundary, a
     change to research itself: not research-only;
-  - a shallow history, an unknown commit, a malformed record, a record naming another commit:
-    fail closed, no skip;
+  - a shallow history, an unknown commit: fail closed, no skip;
+  - records (R188-1, R188-2): the site-data ref is pinned to one commit; every entry of records/
+    must be a regular file named <sha>.json (a symbolic link, an executable, a folder: no skip);
+    each record must have the published format and shape, ACCEPTED items only, run provenance,
+    and the identity bindings to the tree at <sha> (toolchain, Mathlib, every contribution file
+    with its blob). Every malformed shape (the minimal {"evidence": {"commit": V}}, null or list
+    evidence, wrong types, invalid JSON, a repeated key, NaN, non-UTF-8, an unsupported format,
+    a REJECTED item, a missing or extra or changed file, another toolchain) is a NoSkip, never
+    another exception, and main() prints a structured no-skip for it;
   - the commit itself verified: nothing to skip.
 Statically: the script writes nothing and runs only read-only git commands; no workflow calls it
 yet; verify-main's publish job is still the only writer of records; no Lean module, Lake file or
@@ -50,12 +57,11 @@ spec.loader.exec_module(vs)
 # config, a private HOME, and GIT_CEILING_DIRECTORIES at the base, so that nothing in the real checkout
 # or the caller's environment can reach a fixture repository. The script's own git calls run in this
 # process, so the same scrubbed environment is installed here, process-wide, before any test runs.
-BASE = Path(tempfile.mkdtemp(prefix="qpcp-verify-skip-"))
-(BASE / "home").mkdir()
-for _k in [k for k in os.environ if k.startswith("GIT_")]:
-    del os.environ[_k]
-os.environ.update(HOME=str(BASE / "home"), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
-                  GIT_CEILING_DIRECTORIES=str(BASE), LC_ALL="C")
+sys.path.insert(0, str(ROOT / "tests"))
+import hermetic_git  # noqa: E402  (the shared helper; #194)
+
+BASE = hermetic_git.isolate("qpcp-verify-skip-")
+os.environ["LC_ALL"] = "C"
 ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
            GIT_COMMITTER_EMAIL="t@example.invalid")
 
@@ -76,6 +82,9 @@ class Repo:
         self.d = Path(tmp)
         g(self.d, "init", "-q", "-b", "main")
         self.write("QPCP/Core.lean", "def x := 1\n")
+        self.write("lean-toolchain", "leanprover/lean4:v4.36.0\n")
+        self.write("lake-manifest.json", json.dumps({"packages": [{"name": "mathlib", "rev": "f" * 40}]}))
+        self.write("QPCP/Proofs/S001.lean", "theorem x : True := trivial\n")
         self.write("research/map/a.md", "a\n")
         self.root = self.commit("root")
 
@@ -208,23 +217,156 @@ def test():
         shallow = Path(t) / "shallow"
         subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{R.d}", str(shallow)], capture_output=True, env=ENV)
         check("a shallow history: fail closed", not vs.decide(shallow, c, {V})["skip"] and "shallow" in vs.decide(shallow, c, {V})["reason"])
-        # records on a site-data branch
-        g(R.d, "checkout", "-q", "--orphan", "site-data")
-        g(R.d, "rm", "-rqf", ".")
-        (R.d / "records").mkdir()
-        (R.d / "records" / f"{V}.json").write_text(json.dumps({"evidence": {"commit": V}}))
-        R.commit("records")
-        g(R.d, "checkout", "-q", "main")
-        check("the verified set is read from records/<sha>.json", vs.verified_commits(R.d, "site-data") == {V})
-        g(R.d, "checkout", "-q", "site-data")
-        (R.d / "records" / f"{c}.json").write_text(json.dumps({"evidence": {"commit": V}}))
-        R.commit("a record naming another commit")
-        g(R.d, "checkout", "-q", "main")
+        test_records(R, V, c)
+
+
+def record_for(R, sha, **change):
+    """A record in the published shape for <sha>, from its own tree, then with `change` applied."""
+    items = [{"kind": "proof", "id": "S001", "declaration": "QPCP.Proof.S001", "path": p, "blob": b, "verdict": "ACCEPTED",
+              "statementDigest": "a" * 64, "dependsOn": ["QPCP.x"], "statementPath": "QPCP/Statements.lean",
+              "statementLine": 3} for p, b in sorted(vs.vr.tree_contributions(R.d, sha).items())]
+    doc = {"format": 1, "evidence": {"commit": sha, "toolchain": "leanprover/lean4:v4.36.0", "mathlib": "f" * 40,
+                                     "items": items},
+           "display": {"statementDefinitions": {}},
+           "run": {"url": "https://github.com/o/r/actions/runs/1/attempts/1", "attempt": 1},
+           "verifiedAt": "2026-11-29T00:00:00Z"}
+    for k, v in change.items():
+        doc = v(doc) if callable(v) else {**doc, k: v}
+    return doc
+
+
+def site_data(R, files, symlink=None, mode=None):
+    """A fresh site-data commit holding exactly `files` (name -> bytes), returned by its sha."""
+    g(R.d, "checkout", "-q", "--orphan", "sd-tmp")
+    g(R.d, "rm", "-rqf", "--ignore-unmatch", ".")
+    for p in R.d.iterdir():
+        if p.name != ".git":
+            subprocess.run(["rm", "-rf", str(p)], check=True)
+    for name, data in files.items():
+        f = R.d / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+        if mode and name == mode[0]:
+            os.chmod(f, mode[1])
+    if symlink:
+        (R.d / "records").mkdir(exist_ok=True)
+        os.symlink(symlink[1], R.d / symlink[0])
+    g(R.d, "add", "-A")
+    g(R.d, "commit", "-q", "--allow-empty", "-m", "site-data")
+    sha = g(R.d, "rev-parse", "HEAD")
+    g(R.d, "checkout", "-q", "-f", "main")
+    g(R.d, "branch", "-q", "-D", "sd-tmp")
+    return sha
+
+
+def as_json(doc):
+    return json.dumps(doc).encode()
+
+
+def test_records(R, V, c):
+    good = {f"records/{V}.json": as_json(record_for(R, V))}
+    sd = site_data(R, good)
+    pinned, got = vs.verified_commits(R.d, sd)
+    check("a record in the published shape, at a pinned site-data commit: V is verified, and the pin is returned",
+          got == {V} and pinned == sd, (pinned, got))
+    g(R.d, "branch", "-q", "-f", "site-data", sd)
+    pinned, got = vs.verified_commits(R.d, "site-data")
+    check("a ref is resolved once to its commit, and that commit is what is read", pinned == sd and got == {V}, pinned)
+    no_display = record_for(R, V)
+    del no_display["display"]
+    check("the display metadata is optional (records before #155 have none)",
+          vs.verified_commits(R.d, site_data(R, {f"records/{V}.json": as_json(no_display)}))[1] == {V})
+    ev = lambda f: (lambda d: {**d, "evidence": f(dict(d["evidence"]))})
+    item = lambda f: ev(lambda e: {**e, "items": [f(dict(e["items"][0]))] + e["items"][1:]})
+    bad = {
+        "the minimal object the old fixture used, {evidence: {commit: V}}": as_json({"evidence": {"commit": V}}),
+        "evidence null": as_json(record_for(R, V, evidence=None)),
+        "evidence a list": as_json(record_for(R, V, evidence=[])),
+        "evidence naming another commit": as_json(record_for(R, V, e=ev(lambda e: {**e, "commit": c}))),
+        "an item REJECTED": as_json(record_for(R, V, e=item(lambda i: {**i, "verdict": "REJECTED"}))),
+        "an item with a number for its blob": as_json(record_for(R, V, e=item(lambda i: {**i, "blob": 7}))),
+        "an item with an extra key": as_json(record_for(R, V, e=item(lambda i: {**i, "note": "x"}))),
+        "items not a list": as_json(record_for(R, V, e=ev(lambda e: {**e, "items": {}}))),
+        "no items, though the tree has a proof (incomplete)": as_json(record_for(R, V, e=ev(lambda e: {**e, "items": []}))),
+        "an extra item, not in the tree": as_json(record_for(R, V, e=ev(lambda e: {**e, "items": e["items"] + [
+            {**e["items"][0], "id": "S002", "declaration": "QPCP.Proof.S002", "path": "QPCP/Proofs/S002.lean"}]}))),
+        "an item whose blob is not the file at V": as_json(record_for(R, V, e=item(lambda i: {**i, "blob": "0" * 40}))),
+        "another toolchain": as_json(record_for(R, V, e=ev(lambda e: {**e, "toolchain": "leanprover/lean4:v4.0.0"}))),
+        "another Mathlib revision": as_json(record_for(R, V, e=ev(lambda e: {**e, "mathlib": "e" * 40}))),
+        "format 2": as_json(record_for(R, V, format=2)),
+        "format as a string": as_json(record_for(R, V, format="1")),
+        "format true": as_json(record_for(R, V, format=True)),
+        "no run provenance": as_json({k: v for k, v in record_for(R, V).items() if k != "run"}),
+        "run attempt 0": as_json(record_for(R, V, run={"url": "https://github.com/o/r/actions/runs/1/attempts/1", "attempt": 0})),
+        "run url elsewhere": as_json(record_for(R, V, run={"url": "https://example.invalid/x", "attempt": 1})),
+        "verifiedAt not a timestamp": as_json(record_for(R, V, verifiedAt=5)),
+        "display a list": as_json(record_for(R, V, display=[])),
+        "an unknown top-level key": as_json(record_for(R, V, extra=1)),
+        "a top-level list": b"[]",
+        "invalid JSON": b"{",
+        "a repeated key": b'{"format": 1, "format": 1}',
+        "NaN": as_json(record_for(R, V)).replace(b'"attempt": 1', b'"attempt": NaN'),
+        "non-UTF-8 bytes": b'{"format": "\xff"}',
+    }
+    for what, data in bad.items():
+        sd = site_data(R, {f"records/{V}.json": data})
         try:
-            vs.verified_commits(R.d, "site-data")
-            check("a record whose evidence names another commit: fail closed", False, "accepted")
+            vs.verified_commits(R.d, sd)
+            check(f"malformed record, {what}: no skip", False, "accepted")
         except vs.NoSkip:
-            check("a record whose evidence names another commit: fail closed", True)
+            check(f"malformed record, {what}: no skip (a NoSkip, nothing else)", True)
+        except Exception as e:  # R188-2: any other exception is itself a failure
+            check(f"malformed record, {what}: no skip (a NoSkip, nothing else)", False, repr(e))
+    layouts = {
+        "a symbolic link at records/<V>.json whose text is the minimal JSON":
+            dict(files={}, symlink=(f"records/{V}.json", json.dumps({"evidence": {"commit": V}}))),
+        "an executable record": dict(files=good, mode=(f"records/{V}.json", 0o755)),
+        "a folder inside records/": dict(files={**good, "records/sub/x.json": b"{}"}),
+        "another name in records/": dict(files={**good, "records/latest.json": b"{}"}),
+        "records/ a file, not a folder": dict(files={"records": b"{}"}),
+        "no records/ at all": dict(files={"latest.json": b"{}"}),
+    }
+    for what, kw in layouts.items():
+        sd = site_data(R, **kw)
+        try:
+            vs.verified_commits(R.d, sd)
+            check(f"site-data layout, {what}: no skip", False, "accepted")
+        except vs.NoSkip:
+            check(f"site-data layout, {what}: no skip", True)
+        except Exception as e:
+            check(f"site-data layout, {what}: no skip", False, repr(e))
+    for what, ref in (("an unknown ref", "no-such-ref"), ("an option-looking ref", "--all"), ("an empty ref", "")):
+        try:
+            vs.verified_commits(R.d, ref)
+            check(f"{what}: no skip", False, "accepted")
+        except vs.NoSkip:
+            check(f"{what}: no skip", True)
+    # main(): a structured no-skip for a malformed record, and for an unexpected exception.
+    saved_root = vs.ROOT
+    vs.ROOT = R.d
+    import io
+    import contextlib
+    try:
+        for what, ref in (("a malformed record", site_data(R, {f"records/{V}.json": b"[]"})),
+                          ("a valid record", site_data(R, good))):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = vs.main(["verify_skip.py", "decide", c, ref])
+            out = json.loads(buf.getvalue())
+            want = (not out["skip"] and "fail closed" in out["reason"]) if what == "a malformed record" else \
+                (out["skip"] and out["verified_upto"] == V and out["siteData"] == ref)
+            check(f"main() with {what}: exit 0 and one structured decision", code == 0 and want, out)
+        real = vs.verified_commits
+        vs.verified_commits = lambda *a: (_ for _ in ()).throw(RuntimeError("boom"))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = vs.main(["verify_skip.py", "decide", c, "site-data"])
+        vs.verified_commits = real
+        out = json.loads(buf.getvalue())
+        check("main() with an unexpected exception: still a structured no-skip, with a bounded reason",
+              code == 0 and out == {"skip": False, "commit": c, "reason": "fail closed: RuntimeError"}, out)
+    finally:
+        vs.ROOT = saved_root
 
 
 def test_static():
@@ -248,24 +390,9 @@ def test_static():
 
 
 def test_hermetic():
-    """Rerun this whole test with a hostile git environment pointing at a decoy repository."""
-    if os.environ.get("QPCP_VERIFY_SKIP_HOSTILE_CHILD"):
-        return
-    decoy = BASE / "decoy"
-    decoy.mkdir()
-    g(decoy, "init", "-q", "-b", "main")
-    (decoy / "f").write_text("decoy\n")
-    g(decoy, "add", "f")
-    g(decoy, "commit", "-q", "-m", "decoy")
-    before = (g(decoy, "rev-parse", "HEAD"), g(decoy, "status", "--porcelain"), (decoy / ".git" / "HEAD").read_text())
-    hostile = dict(os.environ, QPCP_VERIFY_SKIP_HOSTILE_CHILD="1", GIT_DIR=str(decoy / ".git"), GIT_WORK_TREE=str(decoy),
-                   GIT_INDEX_FILE=str(decoy / ".git" / "index"), GIT_CEILING_DIRECTORIES="/")
-    r = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())], env=hostile, capture_output=True, text=True,
-                       timeout=900)
-    after = (g(decoy, "rev-parse", "HEAD"), g(decoy, "status", "--porcelain"), (decoy / ".git" / "HEAD").read_text())
-    check("hermetic: the whole test passes under a hostile GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, and the decoy "
-          "repository they point at is unchanged", r.returncode == 0 and "passed: 0 failure(s)" in r.stdout and before == after,
-          (r.returncode, r.stdout[-300:], r.stderr[-300:], before == after))
+    """Rerun this whole test with GIT_DIR and friends aimed at a decoy (tests/hermetic_git.py): the decoy's
+    HEAD, refs, index, config, objects, status and files must be unchanged."""
+    hermetic_git.self_check(Path(__file__).resolve(), check, timeout=900)
 
 
 def main():
