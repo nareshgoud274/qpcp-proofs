@@ -711,7 +711,10 @@ def test_pilot(tmp):
 
 # ------------------------------------------------------- 8. the S031 sheet (docs/pilot)
 
-SHEET_COMMIT = "bf22b099d7696b51a05145a0653c50c3e75ba526"   # the volunteer's /out/base-commit (#167)
+# Re-recorded whenever QPCP/Statements.lean changes: the sheet command's guard stops on any change to it.
+# First the volunteer's /out/base-commit (#167, bf22b09); now founding batch 1's statements commit, where the
+# sheet's declarations are byte-identical (only new statements were appended).
+SHEET_COMMIT = "587dc37404bb47f4644c4cf4000c8eab7525d100"
 
 
 def test_sheet():
@@ -720,7 +723,7 @@ def test_sheet():
     sheet = raw.decode("utf-8")
     rec = re.search(r"(?m)^recorded at: ([0-9a-f]{40})$", sheet)
     have = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", SHEET_COMMIT + "^{commit}"], capture_output=True)
-    check("8. the sheet records the volunteer's checkout commit, which is in this checkout's history (needs a full "
+    check("8. the sheet records its commit (re-recorded when the statements change), which is in this checkout's history (needs a full "
           "clone), and is UTF-8 and at most 16 KiB", rec is not None and rec.group(1) == SHEET_COMMIT
           and have.returncode == 0 and len(raw) <= 16384 and "step: S031" in sheet, rec and rec.group(1))
     show = lambda rev, p: subprocess.run(["git", "-C", str(ROOT), "show", f"{rev}:{p}"], capture_output=True,
