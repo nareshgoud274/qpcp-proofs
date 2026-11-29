@@ -210,6 +210,8 @@ jobs:
 
       - name: A contribution is a regular file, read within its bound
         run: python3 -I tests/test_contribution_files.py
+      - name: Research records, form and state reducer (lanes addendum, #176; not wired in)
+        run: python3 -I tests/test_research.py
 
       - name: Verifier runs do not share state; replay-only accepts nothing
         run: python3 -I tests/test_verifier_runs.py
