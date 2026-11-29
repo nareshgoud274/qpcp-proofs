@@ -45,8 +45,23 @@ spec = importlib.util.spec_from_file_location("verify_skip", ROOT / "scripts" / 
 vs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vs)
 
+# Hermetic git. Every fixture lives under one private base folder, and git runs with no inherited GIT_*
+# variable (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, ...), no system or global
+# config, a private HOME, and GIT_CEILING_DIRECTORIES at the base, so that nothing in the real checkout
+# or the caller's environment can reach a fixture repository. The script's own git calls run in this
+# process, so the same scrubbed environment is installed here, process-wide, before any test runs.
+BASE = Path(tempfile.mkdtemp(prefix="qpcp-verify-skip-"))
+(BASE / "home").mkdir()
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+os.environ.update(HOME=str(BASE / "home"), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                  GIT_CEILING_DIRECTORIES=str(BASE), LC_ALL="C")
 ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
-           GIT_COMMITTER_EMAIL="t@example.invalid", GIT_CONFIG_NOSYSTEM="1", HOME=tempfile.gettempdir())
+           GIT_COMMITTER_EMAIL="t@example.invalid")
+
+
+def tmpdir():
+    return tempfile.TemporaryDirectory(dir=BASE)
 
 
 def g(d, *args, data=None):
@@ -89,7 +104,7 @@ def fresh(tmp):
 
 
 def test():
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V = fresh(t)
         R.write("research/attempt-log/a1.r1.json", "{}\n")
         c1 = R.commit("research 1")
@@ -102,7 +117,7 @@ def test():
         check("the commit itself verified: nothing to skip", not run(R, c2, {V, c2})["skip"])
         check("no verified commit: no skip", not run(R, c2, set())["skip"])
 
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V = fresh(t)
         R.write("QPCP/Core.lean", "def x := 3\n")
         R.commit("C1: core change")
@@ -111,7 +126,7 @@ def test():
         check("a core change C1, then research C2: no skip at C2", not run(R, c2, {V})["skip"], run(R, c2, {V}))
         check("... a cancelled run at C1 (no record) followed by research: no skip", not run(R, c2, {V})["skip"])
 
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V = fresh(t)
         R.write("QPCP/Core.lean", "def x := 99\n")
         R.commit("core change")
@@ -123,7 +138,7 @@ def test():
         check("a core change, its revert, then research: no skip (the endpoint diff alone shows only research)",
               not run(R, c, {V})["skip"] and endpoint == "research/map/a.md", (run(R, c, {V}), endpoint))
 
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V = fresh(t)
         g(R.d, "checkout", "-q", "-b", "side")
         R.write("QPCP/Core.lean", "def x := 5\n")
@@ -137,7 +152,7 @@ def test():
         check("a verified commit only on a merged side branch is never a baseline",
               run(R, m, {side})["skip"] is False and "no verified commit" in run(R, m, {side})["reason"], run(R, m, {side}))
 
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V_old = fresh(t)
         R.write("research/map/a.md", "f\n")
         V_new = R.commit("V_new: research, verified later")
@@ -147,7 +162,7 @@ def test():
         d2 = run(R, c, {V_new, V_old})
         check("an older success recorded late does not move V backward", d1["verified_upto"] == d2["verified_upto"] == V_new, (d1, d2))
 
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V = fresh(t)
         cases = {}
         R.write("research/x.sh", "#!/bin/sh\n", 0o755)
@@ -175,7 +190,7 @@ def test():
         for name, c in cases.items():
             check(f"not research-only: {name}", not run(R, c, {V})["skip"], run(R, c, {V}))
 
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V = fresh(t)
         for i in range(vs.MAX_CHAIN + 2):
             R.write("research/map/a.md", f"{i}\n")
@@ -184,7 +199,7 @@ def test():
         c = g(R.d, "rev-parse", "HEAD")
         check(f"a baseline beyond the chain bound ({vs.MAX_CHAIN}): no skip", not run(R, c, {V})["skip"], run(R, c, {V}))
 
-    with tempfile.TemporaryDirectory() as t:
+    with tmpdir() as t:
         R, V = fresh(t)
         R.write("research/map/a.md", "h\n")
         c = R.commit("research")
@@ -232,11 +247,33 @@ def test_static():
     check("no Lean module, Lake file or checker script names research/ (a reviewed trusted-input invariant)", not named, named)
 
 
+def test_hermetic():
+    """Rerun this whole test with a hostile git environment pointing at a decoy repository."""
+    if os.environ.get("QPCP_VERIFY_SKIP_HOSTILE_CHILD"):
+        return
+    decoy = BASE / "decoy"
+    decoy.mkdir()
+    g(decoy, "init", "-q", "-b", "main")
+    (decoy / "f").write_text("decoy\n")
+    g(decoy, "add", "f")
+    g(decoy, "commit", "-q", "-m", "decoy")
+    before = (g(decoy, "rev-parse", "HEAD"), g(decoy, "status", "--porcelain"), (decoy / ".git" / "HEAD").read_text())
+    hostile = dict(os.environ, QPCP_VERIFY_SKIP_HOSTILE_CHILD="1", GIT_DIR=str(decoy / ".git"), GIT_WORK_TREE=str(decoy),
+                   GIT_INDEX_FILE=str(decoy / ".git" / "index"), GIT_CEILING_DIRECTORIES="/")
+    r = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())], env=hostile, capture_output=True, text=True,
+                       timeout=900)
+    after = (g(decoy, "rev-parse", "HEAD"), g(decoy, "status", "--porcelain"), (decoy / ".git" / "HEAD").read_text())
+    check("hermetic: the whole test passes under a hostile GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, and the decoy "
+          "repository they point at is unchanged", r.returncode == 0 and "passed: 0 failure(s)" in r.stdout and before == after,
+          (r.returncode, r.stdout[-300:], r.stderr[-300:], before == after))
+
+
 def main():
     print("The verification-skip contract (scripts/verify_skip.py), not turned on")
     try:
         test()
         test_static()
+        test_hermetic()
     except Exception as e:
         import traceback
         traceback.print_exc()
