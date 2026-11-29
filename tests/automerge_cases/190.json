@@ -1,0 +1,147 @@
+{
+ "case": "#190",
+ "expect": {
+  "decision": "wait",
+  "why": "Tested against base 6e27d29, but #189 merged first, so main was d1fdc2f when it merged: stale-base evidence. The maintainer merged it by hand (protect-main does not require an up-to-date base); a model that requires new-base evidence waits. A rerun would not have helped: it keeps the original base."
+ },
+ "recorded": {
+  "base_sha_at_merge_time_of_api": "6e27d290724ec0f54580f9e137105b6ab6706206",
+  "check_run": {
+   "attempt": 1,
+   "id": 46246405378,
+   "jobs_in_that_attempt": [
+    "pull request: success",
+    "check: success",
+    "attack-tests: skipped"
+   ]
+  },
+  "closing_issues": [
+   64
+  ],
+  "files": [
+   {
+    "filename": "QPCP/Proofs/S033.lean",
+    "sha": "10b78c727cf51004d055278b3e0b32d2fea4edc3",
+    "status": "added"
+   }
+  ],
+  "head_sha": "17265f5e62704c3725e0aa694738a1f94cce3eda",
+  "labels": [],
+  "merge_commit_parents": [
+   "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+   "17265f5e62704c3725e0aa694738a1f94cce3eda"
+  ],
+  "pr": {
+   "created_at": "2026-11-29T09:14:20Z",
+   "merge_commit_sha": "3ecf5e3d825ccf7e7dabd83745e1099861f06ef4",
+   "merged_at": "2026-11-29T09:23:52Z",
+   "number": 190
+  },
+  "reviews": []
+ },
+ "recorded_at": "2026-11-29 (read-only, from the GitHub API and this repository)",
+ "snapshot": {
+  "claims": {
+   "complete": true,
+   "holders": {},
+   "watermark": "synthetic"
+  },
+  "evidence": {
+   "base_sha": "6e27d290724ec0f54580f9e137105b6ab6706206",
+   "head_sha": "17265f5e62704c3725e0aa694738a1f94cce3eda",
+   "jobs": {
+    "check": {
+     "attempt": 1,
+     "conclusion": "success"
+    },
+    "pull request": {
+     "attempt": 1,
+     "conclusion": "success"
+    }
+   },
+   "merge_parents": [
+    "6e27d290724ec0f54580f9e137105b6ab6706206",
+    "17265f5e62704c3725e0aa694738a1f94cce3eda"
+   ],
+   "merge_sha": "0000000000000000000000000000000000000000",
+   "merge_tree": "0000000000000000000000000000000000000000",
+   "pr_generation": "opened:2026-11-29T09:14:20Z",
+   "pr_number": 190,
+   "proof_blob": "10b78c727cf51004d055278b3e0b32d2fea4edc3",
+   "repository_id": 1469443592,
+   "run_attempt": 1,
+   "run_id": 46246405378,
+   "synthetic": true,
+   "workflow_blob": "1551ffbc588b1b744524435c7a570960b467019f",
+   "workflow_path": ".github/workflows/check.yml"
+  },
+  "main": {
+   "sha": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+   "workflow_blob": "1551ffbc588b1b744524435c7a570960b467019f"
+  },
+  "other_results": [],
+  "pr": {
+   "author_id": "84180901",
+   "author_is_maintainer": false,
+   "base_ref": "main",
+   "base_sha": "6e27d290724ec0f54580f9e137105b6ab6706206",
+   "body": "Closes #64\n",
+   "changed_files": 1,
+   "closing_issues": [
+    64
+   ],
+   "commits": [
+    {
+     "message": "Prove S033",
+     "sha": "17265f5e62704c3725e0aa694738a1f94cce3eda"
+    }
+   ],
+   "draft": false,
+   "effective_reviews": [],
+   "files": [
+    {
+     "filename": "QPCP/Proofs/S033.lean",
+     "sha": "10b78c727cf51004d055278b3e0b32d2fea4edc3",
+     "status": "added"
+    }
+   ],
+   "generation": "opened:2026-11-29T09:14:20Z",
+   "head_ref": "prove-S033",
+   "head_repo": "ApoorvaKatragadda/qpcp-proofs",
+   "head_sha": "17265f5e62704c3725e0aa694738a1f94cce3eda",
+   "labels": [],
+   "number": 190,
+   "state": "open"
+  },
+  "repository": {
+   "full_name": "nareshgoud274/qpcp-proofs",
+   "id": 1469443592
+  },
+  "schema": "qpcp-automerge-snapshot/1",
+  "steps": {
+   "S033": {
+    "disputed": false,
+    "issue": 64,
+    "retired": false,
+    "statement_at_M": true,
+    "status": "open"
+   }
+  },
+  "system": {
+   "enabled": false,
+   "health": null,
+   "issue_mapping": "synthetic",
+   "kill_switch": false,
+   "server_gate": false
+  }
+ },
+ "synthetic": [
+  "pr.state (open: the pre-merge moment)",
+  "pr.generation (no opened/reopened event id was captured)",
+  "steps.*.status, disputed, retired (as believed at the time; not captured)",
+  "steps.*.issue (no main-controlled mapping exists: taken from the closing reference)",
+  "claims (no replay watermark was captured)",
+  "evidence (no trusted evidence producer existed: merge_sha and merge_tree unknown, written as zeros)",
+  "system (today's settings)"
+ ]
+}

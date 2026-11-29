@@ -1,0 +1,157 @@
+{
+ "case": "#156",
+ "expect": {
+  "decision": "eligible",
+  "why": "Base 1c206d8 was main's tip when it merged (the merge's first parent); attempt 2 reran every job; one added proof of open S030; it closes only #61 (the body has more text, but one closing keyword)."
+ },
+ "recorded": {
+  "base_sha_at_merge_time_of_api": "1c206d8469f730961f826e255e969f7090698cfb",
+  "check_run": {
+   "attempt": 2,
+   "id": 45862336665,
+   "jobs_in_that_attempt": [
+    "pull request: success",
+    "check: success",
+    "attack-tests: skipped"
+   ]
+  },
+  "closing_issues": [
+   61
+  ],
+  "files": [
+   {
+    "filename": "QPCP/Proofs/S030.lean",
+    "sha": "fbc2c9947e65fac6cc7c6e34bd14119623b29616",
+    "status": "added"
+   }
+  ],
+  "head_sha": "688ad1e0856e200c9c182b6b4deb3704a50e0aab",
+  "labels": [],
+  "merge_commit_parents": [
+   "1c206d8469f730961f826e255e969f7090698cfb",
+   "688ad1e0856e200c9c182b6b4deb3704a50e0aab"
+  ],
+  "pr": {
+   "created_at": "2026-11-26T16:49:43Z",
+   "merge_commit_sha": "8b36c896e70c0341e781dd9d5ca569d2f8c3a4b2",
+   "merged_at": "2026-11-26T17:16:50Z",
+   "number": 156
+  },
+  "reviews": [
+   {
+    "state": "APPROVED",
+    "user": "nareshgoud274"
+   }
+  ]
+ },
+ "recorded_at": "2026-11-29 (read-only, from the GitHub API and this repository)",
+ "snapshot": {
+  "claims": {
+   "complete": true,
+   "holders": {},
+   "watermark": "synthetic"
+  },
+  "evidence": {
+   "base_sha": "1c206d8469f730961f826e255e969f7090698cfb",
+   "head_sha": "688ad1e0856e200c9c182b6b4deb3704a50e0aab",
+   "jobs": {
+    "check": {
+     "attempt": 2,
+     "conclusion": "success"
+    },
+    "pull request": {
+     "attempt": 2,
+     "conclusion": "success"
+    }
+   },
+   "merge_parents": [
+    "1c206d8469f730961f826e255e969f7090698cfb",
+    "688ad1e0856e200c9c182b6b4deb3704a50e0aab"
+   ],
+   "merge_sha": "0000000000000000000000000000000000000000",
+   "merge_tree": "0000000000000000000000000000000000000000",
+   "pr_generation": "opened:2026-11-26T16:49:43Z",
+   "pr_number": 156,
+   "proof_blob": "fbc2c9947e65fac6cc7c6e34bd14119623b29616",
+   "repository_id": 1469443592,
+   "run_attempt": 2,
+   "run_id": 45862336665,
+   "synthetic": true,
+   "workflow_blob": "b05ed3c8a09f5dfb7bb53f0bdcb992fc48759b3b",
+   "workflow_path": ".github/workflows/check.yml"
+  },
+  "main": {
+   "sha": "1c206d8469f730961f826e255e969f7090698cfb",
+   "workflow_blob": "b05ed3c8a09f5dfb7bb53f0bdcb992fc48759b3b"
+  },
+  "other_results": [],
+  "pr": {
+   "author_id": "84180901",
+   "author_is_maintainer": false,
+   "base_ref": "main",
+   "base_sha": "1c206d8469f730961f826e255e969f7090698cfb",
+   "body": "Closes #61\n\nProves that phase 1 normalization agrees with the general notion. Both definitions reduce to the same dot-product equality, so the proof is by reflexivity.\n\nValidation in a fresh Ubuntu 24.04 VM: the S060 practice source scan and Lean build passed; the S030 source scan and lake build QPCP.Proofs.S030 passed.\n\nBase commit: 1c206d8469f730961f826e255e969f7090698cfb\n",
+   "changed_files": 1,
+   "closing_issues": [
+    61
+   ],
+   "commits": [
+    {
+     "message": "Prove S030",
+     "sha": "688ad1e0856e200c9c182b6b4deb3704a50e0aab"
+    }
+   ],
+   "draft": false,
+   "effective_reviews": [
+    {
+     "state": "APPROVED",
+     "user": "nareshgoud274"
+    }
+   ],
+   "files": [
+    {
+     "filename": "QPCP/Proofs/S030.lean",
+     "sha": "fbc2c9947e65fac6cc7c6e34bd14119623b29616",
+     "status": "added"
+    }
+   ],
+   "generation": "opened:2026-11-26T16:49:43Z",
+   "head_ref": "prove-S030",
+   "head_repo": "ApoorvaKatragadda/qpcp-proofs",
+   "head_sha": "688ad1e0856e200c9c182b6b4deb3704a50e0aab",
+   "labels": [],
+   "number": 156,
+   "state": "open"
+  },
+  "repository": {
+   "full_name": "nareshgoud274/qpcp-proofs",
+   "id": 1469443592
+  },
+  "schema": "qpcp-automerge-snapshot/1",
+  "steps": {
+   "S030": {
+    "disputed": false,
+    "issue": 61,
+    "retired": false,
+    "statement_at_M": true,
+    "status": "open"
+   }
+  },
+  "system": {
+   "enabled": false,
+   "health": null,
+   "issue_mapping": "synthetic",
+   "kill_switch": false,
+   "server_gate": false
+  }
+ },
+ "synthetic": [
+  "pr.state (open: the pre-merge moment)",
+  "pr.generation (no opened/reopened event id was captured)",
+  "steps.*.status, disputed, retired (as believed at the time; not captured)",
+  "steps.*.issue (no main-controlled mapping exists: taken from the closing reference)",
+  "claims (no replay watermark was captured)",
+  "evidence (no trusted evidence producer existed: merge_sha and merge_tree unknown, written as zeros)",
+  "system (today's settings)"
+ ]
+}
