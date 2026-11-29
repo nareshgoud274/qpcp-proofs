@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The state reducer for research records: contract `qpcp-research-state/2` (lanes addendum R1; #176).
+"""The state reducer for research records: contract `qpcp-research-state/3` (lanes addendum R1; #176).
 
     research_state.reduce(envelope) -> {"states", "decisions", "holds", "reports"}
 
@@ -17,19 +17,40 @@ Principles
       record's POSITIVE effects only. An open dispute, a block, an upheld objection's loss of
       authority and a snapshot replacement's supersession stay.
   P3  Decisions are judged once, on their own prefix (the state built from strictly earlier
-      events), and kept. Later evidence can make an accepted result unusable NOW; it never
-      makes a refused decision accepted, and never silently undoes an accepted one.
+      events, with the facts AS THEY WERE at that prefix, availability included), and kept.
+      Later evidence can make an accepted result unusable NOW; it never makes a refused
+      decision accepted, and never silently undoes an accepted one. In particular, bytes that
+      are missing now never rewrite a decision taken while they were present: the decision
+      stands, and only its positive effect NOW is lost (P2).
   P4  Unpublished is nothing: an event not observed merged with these exact bytes has no effect.
 
-Envelope  {"version": 2, "events": [...], "roles": [...], "core": null | {"entries", "provenance"}}
+Envelope  {"version": 3, "events": [...], "availability": [...], "roles": [...],
+           "core": null | {"entries", "provenance"}}
   event   {"seq": int (not bool, >= 0, unique), "event_id": str, "author": decimal account id,
-           "blob": 40 hex, "published": bool, "present": bool, "record": a validated record}
+           "blob": 40 hex, "published": bool, "present": bool, "record": a validated record};
+           `present` is whether the bytes were available when the event was observed published.
+  availability  ordered changes {"seq", "event_id", "present"}: from `seq` on, the bytes of the
+           published event `event_id` are (un)available. seq shares the events' seq space (an int,
+           not bool, >= 0, unique across events and changes) and must be greater than the named
+           event's seq. An event's availability at seq s is its last change with seq <= s, else its
+           own `present`. Every judgement at a prefix uses availability at that prefix; the output
+           (now) uses the last change. Availability is a fact about bytes, never about authority.
   roles   tables {"from_seq", "provenance", "owners", "maintainers", "maintainer_owner",
            "maintainer_operated", "qualified", "acting_for", "policy", "policies"}; the table in
            effect at seq s is the last with from_seq <= s; the current table is the last.
+           Every authority-bearing field is validated by type BEFORE replay, and membership is
+           exact list or key membership, never a substring or a truthiness test:
+             from_seq int (not bool); provenance, maintainer_owner and policy non-empty strings;
+             owners an object from decimal account id to a non-empty owner string; maintainers,
+             maintainer_operated and qualified lists of distinct decimal account ids; acting_for
+             an object from decimal account id to a list of distinct decimal account ids;
+             policies a list of distinct non-empty strings containing policy.
   EnvelopeError (no state at all) on: a malformed field; a bool, negative or repeated seq; an
   event_id repeated with different content; the same record identity and blob from two authors;
-  present without published; empty, unordered or incomplete roles; a malformed core.
+  present without published; an availability change that is malformed, names no published
+  event, or does not come after it; empty, unordered or incomplete roles, or any role field of
+  the wrong type; a malformed core (entries a list of map-entry ids, provenance a non-empty
+  string).
   Duplicates (same event_id, or same identity, blob and author) are dropped as idempotent.
 
 Revisions and owners
@@ -37,17 +58,26 @@ Revisions and owners
   Revision n is accepted only from the owner, only as current + 1, never after a withdrawal.
   There is no ownership transfer. The same revision with another blob CONFLICTS: both versions
   are void from then on, and every subject either names is HELD until an accepted
-  repair-conflict, which lifts the hold and makes neither version effective.
+  repair-conflict, which lifts the hold and makes neither version effective. A repair covers
+  the versions on record when it was accepted: a later version with other bytes is a new
+  conflict, held until a new repair.
 
 Subjects (map-entry, idea-note): lifecycle redacted > missing > conflict > withdrawn >
   superseded > active. A redacted, missing or conflicted current revision shows no coverage.
   A `supersedes` is honoured whenever the two identities share an owner, whichever came first.
 
 Checks count now only if: it is the check's current revision; it names the subject's current revision and blob; its
-  author is eligible under the table at its seq AND the current table (not the owner; both
-  owners KNOWN and different; not a co-author; the owner not in acting_for[checker]; not a
-  maintainer-operated account on a maintainer-owned subject); not blocked now; its policy known;
-  it binds every subject source (ref and sha256) and exactly the subject's map_entries.
+  author is eligible under the table at its seq AND the current table; not blocked now; its
+  policy known; it binds every subject source (ref and sha256) and exactly the subject's
+  map_entries. Eligible means all of:
+    - not the owner, and both owners KNOWN and different;
+    - not a co-author; every co-author's owner KNOWN (an unknown co-author owner makes the check
+      uncountable: independence is never assumed) and different from the checker's owner;
+    - neither the owner nor any co-author in acting_for[checker];
+    - NOT a maintainer-operated account, on ANY subject, whoever owns it. Adopted policy
+      qpcp-check/0-calibration (#161): an agent the maintainer operates is internal review and
+      never counts as a check of any record. Only a new contract version can change this; no
+      roles table or policy entry can.
   Its CONFIRMED verdicts also need the check's positive effect (present, not void, redacted or
   withdrawn); its unsupported and unknown verdicts are restrictive and persist (P2).
   Per claim, current-policy verdicts win; older ones count only with "needs reassessment".
@@ -59,7 +89,11 @@ Disputes apply to the whole identity (a revision does not clear them) and close 
   AND the challenged claims are unsupported at that revision, permanently), objection-rejected
   (the dispute closes), claim-supported / claim-unsupported (the latch clears; the claim is
   covered with that outcome at that revision; claim-unsupported's restriction is permanent).
-  A clearance is undone if its resolution later loses its positive effect.
+  A clearance is undone if its resolution later loses its positive effect. A restriction is
+  not: an upheld objection's and a claim-unsupported's "unsupported at that revision" survive
+  the resolution's withdrawal, redaction, conflict or missing bytes; only the closure or the
+  clearance is undone. A resolution that becomes conflicted, void or unavailable can never
+  clear a dispute or a latch, and never undoes a permanent unsupported ruling.
 
 Admin (a maintainer at its seq): redact, withdraw, close-dispute, reopen-dispute,
   block-reviewer, unblock-reviewer, repair-conflict. Positive parts (unblock, repair, closure,
@@ -80,7 +114,9 @@ Idea notes need every map input current, active and in_snapshot (else "needs rea
 
 Readings settled against the independent oracle (tests/research_oracle.py, written from this
 contract by an agent that never saw this file; every disagreement found on random histories was
-decided from the contract, the more conservative reading winning where it is silent):
+decided from the contract, the more conservative reading winning where it is silent). Agreement
+is not correctness: the internal review of revision 2 found a blind spot both shared (current
+availability projected into historical prefixes), fixed in revision 3 by ordered availability:
   - during the forward pass the "current" roles table is the one in effect at the event judged;
   - an unblock needs a block to lift; a dispute whose subject is not yet on record still applies;
   - one reference published with two different blobs is a conflict, whichever was accepted, and
@@ -121,12 +157,50 @@ def _ref(key, n):
 
 # ------------------------------------------------------------------ the envelope
 
+def _is_int(v):
+    return type(v) is int
+
+
+def _ids(v, what):
+    """A list of distinct decimal account ids; anything else is an EnvelopeError (never a substring test)."""
+    if not isinstance(v, list) or not all(isinstance(x, str) and ACCOUNT.fullmatch(x) for x in v) \
+            or len(set(v)) != len(v):
+        raise EnvelopeError(f"a roles table's {what} is not a list of distinct account ids")
+
+
+def _nonempty(v, what):
+    if not isinstance(v, str) or not v:
+        raise EnvelopeError(f"a roles table's {what} is not a non-empty string")
+
+
+def _check_table(t):
+    if not isinstance(t, dict) or set(t) != set(ROLE_FIELDS):
+        raise EnvelopeError("a roles table has missing or unknown fields")
+    if not _is_int(t["from_seq"]):
+        raise EnvelopeError("a roles table's from_seq is not an integer")
+    for f in ("provenance", "maintainer_owner", "policy"):
+        _nonempty(t[f], f)
+    if not isinstance(t["owners"], dict) or not all(
+            isinstance(k, str) and ACCOUNT.fullmatch(k) and isinstance(v, str) and v for k, v in t["owners"].items()):
+        raise EnvelopeError("a roles table's owners is not an object from account id to owner")
+    for f in ("maintainers", "maintainer_operated", "qualified"):
+        _ids(t[f], f)
+    if not isinstance(t["acting_for"], dict) or not all(isinstance(k, str) and ACCOUNT.fullmatch(k)
+                                                        for k in t["acting_for"]):
+        raise EnvelopeError("a roles table's acting_for is not an object keyed by account id")
+    for v in t["acting_for"].values():
+        _ids(v, "acting_for")
+    if not isinstance(t["policies"], list) or not all(isinstance(x, str) and x for x in t["policies"]) \
+            or len(set(t["policies"])) != len(t["policies"]) or t["policy"] not in t["policies"]:
+        raise EnvelopeError("a roles table's policies is not a list of distinct names containing its policy")
+
+
 def _validate(env):
-    if not isinstance(env, dict) or env.get("version") != 2:
-        raise EnvelopeError("not a version 2 envelope")
-    events, roles, core = env.get("events"), env.get("roles"), env.get("core")
-    if not isinstance(events, list) or not isinstance(roles, list):
-        raise EnvelopeError("events and roles must be lists")
+    if not isinstance(env, dict) or env.get("version") != 3 or set(env) != {"version", "events", "availability", "roles", "core"}:
+        raise EnvelopeError("not a version 3 envelope")
+    events, roles, core, avail = env.get("events"), env.get("roles"), env.get("core"), env.get("availability")
+    if not isinstance(events, list) or not isinstance(roles, list) or not isinstance(avail, list):
+        raise EnvelopeError("events, availability and roles must be lists")
     seqs, by_id, by_identity, kept = set(), {}, {}, []
     for e in events:
         if not isinstance(e, dict) or set(e) != {"seq", "event_id", "author", "blob", "published", "present", "record"}:
@@ -162,34 +236,44 @@ def _validate(env):
         if prev is None:
             by_identity[ident] = e
         kept.append(e)
+    changes = {}
+    for a in avail:
+        if not isinstance(a, dict) or set(a) != {"seq", "event_id", "present"}:
+            raise EnvelopeError("an availability change has missing or unknown fields")
+        if not _is_int(a["seq"]) or a["seq"] < 0 or type(a["present"]) is not bool:
+            raise EnvelopeError("an availability change is malformed")
+        if a["seq"] in seqs:
+            raise EnvelopeError("an availability change shares a seq")
+        seqs.add(a["seq"])
+        target = by_id.get(a["event_id"]) if isinstance(a["event_id"], str) else None
+        if target is None or not target["published"]:
+            raise EnvelopeError("an availability change names no published event")
+        if a["seq"] <= target["seq"]:
+            raise EnvelopeError("an availability change does not come after its event")
+        changes.setdefault(a["event_id"], []).append((a["seq"], a["present"]))
     if not roles:
         raise EnvelopeError("no roles table")
     for t in roles:
-        if not isinstance(t, dict) or set(t) != set(ROLE_FIELDS):
-            raise EnvelopeError("a roles table has missing or unknown fields")
-        if not isinstance(t["from_seq"], int) or isinstance(t["from_seq"], bool):
-            raise EnvelopeError("a roles table's from_seq is not an integer")
-        if not isinstance(t["provenance"], str) or not t["provenance"]:
-            raise EnvelopeError("a roles table has no provenance")
-        if t["policy"] not in t["policies"]:
-            raise EnvelopeError("a roles table's policy is not among its policies")
+        _check_table(t)
     froms = [t["from_seq"] for t in roles]
     if froms[0] != 0 or froms != sorted(set(froms)):
         raise EnvelopeError("roles tables must start at from_seq 0 and be strictly ordered")
     if core is not None:
-        if not isinstance(core, dict) or set(core) != {"entries", "provenance"} or not core["provenance"] \
+        if not isinstance(core, dict) or set(core) != {"entries", "provenance"} \
+                or not isinstance(core["provenance"], str) or not core["provenance"] \
                 or not isinstance(core["entries"], list) \
                 or not all(isinstance(x, str) and x.startswith("map-entry/") and "/" not in x[10:] and ".r" not in x
                            for x in core["entries"]):
             raise EnvelopeError("a malformed core")
-    return sorted(kept, key=lambda e: e["seq"]), roles, core
+    return sorted(kept, key=lambda e: e["seq"]), roles, core, {k: sorted(v) for k, v in changes.items()}
 
 
 # ------------------------------------------------------------------ the reducer
 
 class _State:
-    def __init__(self, roles, core):
+    def __init__(self, roles, core, changes=None):
         self.roles, self.core = roles, core
+        self.changes = changes or {}  # event_id -> [(seq, present)], ordered
         self.idents = {}          # (type, id) -> {"owner", "revs": {n: event}, "current", "withdrawn"}
         self.void = set()         # (type, id, n) of conflicted revisions
         self.conflicts = {}       # conflicted ref -> {"subjects": set, "accounts": set, "repairs": [event]}
@@ -221,6 +305,15 @@ class _State:
         return self.roles[-1] if self.cursor is None else self.table(self.cursor)
 
     # ---- effects
+    def available(self, e):
+        """Whether e's bytes are available at the prefix being judged (now, for the output): its last
+        availability change at or before that seq, else its own `present` (P3: never a later fact)."""
+        state = e["present"]
+        for seq, present in self.changes.get(e["event_id"], ()):
+            if self.cursor is None or seq <= self.cursor:
+                state = present
+        return state
+
     def ident_of(self, ref):
         k, rid, n = split_ref(ref)
         return (k, rid), n
@@ -235,7 +328,7 @@ class _State:
         r = e["record"]
         key = (r["type"], r["id"])
         i = self.idents.get(key)
-        return (e["present"] and _ref(key, r["revision"]) not in self.redacted and i is not None
+        return (self.available(e) and _ref(key, r["revision"]) not in self.redacted and i is not None
                 and not i["withdrawn"] and (key[0], key[1], r["revision"]) not in self.void
                 and i["revs"].get(r["revision"]) is e)
 
@@ -274,7 +367,7 @@ class _State:
         ref = _ref(key, n)
         if ref in self.redacted:
             return "redacted"
-        if not e["present"]:
+        if not self.available(e):
             return "missing"
         if (key[0], key[1], n) in self.void:
             return "conflict"
@@ -303,14 +396,24 @@ class _State:
         i = self.idents[subj_key]
         owner = i["owner"]
         subj = i["revs"][i["current"]]["record"]
-        if checker == owner or checker in subj.get("coauthors", ()):
+        coauthors = list(subj.get("coauthors", ()))
+        # Adopted qpcp-check/0-calibration (#161): an agent the maintainer operates is internal
+        # review and never counts as a check of ANY record, whoever owns the subject.
+        if checker in t["maintainer_operated"]:
+            return False
+        if checker == owner or checker in coauthors:
             return False
         oc, os_ = t["owners"].get(checker), t["owners"].get(owner)
         if oc is None or os_ is None or oc == os_:
             return False
-        if owner in t["acting_for"].get(checker, ()):
-            return False
-        if os_ == t["maintainer_owner"] and checker in t["maintainer_operated"]:
+        # A co-author through another account of the same owner; an unknown co-author owner makes the
+        # check uncountable (independence is never assumed).
+        for ca in coauthors:
+            oca = t["owners"].get(ca)
+            if oca is None or oca == oc:
+                return False
+        acting = t["acting_for"].get(checker, [])
+        if owner in acting or any(ca in acting for ca in coauthors):
             return False
         return True
 
@@ -477,7 +580,13 @@ class _State:
     def conflict(self, ref, versions):
         key, n = self.ident_of(ref)
         self.void.add((key[0], key[1], n))
-        c = self.conflicts.setdefault(ref, {"subjects": set(), "accounts": set(), "repairs": []})
+        c = self.conflicts.setdefault(ref, {"subjects": set(), "accounts": set(), "repairs": [], "blobs": set()})
+        new = {v["blob"] for v in versions} - c["blobs"]
+        if new and c["blobs"] and any(self.positive(x) for x in c["repairs"]):
+            # A repair covers only the versions on record when it was made: a version with other bytes
+            # published after it is a new conflict, held until a new repair.
+            c["repairs"] = []
+        c["blobs"] |= {v["blob"] for v in versions}
         for v in versions:
             s, a = self.named_subjects(v)
             c["subjects"] |= s
@@ -574,7 +683,7 @@ class _State:
         r = e["record"]
         if e["author"] not in self.table(e["seq"])["qualified"]:
             return self.decide(e, False, "not from an identified qualified person")
-        if not e["present"]:
+        if not self.available(e):
             return self.decide(e, False, "its bytes are not present")
         if "dispute" in r:
             d = self.disputes.get(r["dispute"])
@@ -742,8 +851,8 @@ class _State:
 
 
 def reduce(envelope):
-    events, roles, core = _validate(envelope)
-    s = _State(roles, core)
+    events, roles, core, changes = _validate(envelope)
+    s = _State(roles, core, changes)
     for e in events:
         if not e["published"]:
             s.reports.append(f"seq {e['seq']}: unpublished, no effect")

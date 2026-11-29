@@ -3,7 +3,7 @@
 
     python3 -I tests/test_research_state.py
 
-Its contract is the module docstring of scripts/research_state.py (qpcp-research-state/2).
+Its contract is the module docstring of scripts/research_state.py (qpcp-research-state/3).
 
   1. Fixed traces: every R1 trace of the addendum (R1-1 to R1-15), the internal review of
      #179 (S1, both S2 cases, S3: the histories that gave wrong answers at f24ca30), and more.
@@ -72,19 +72,27 @@ CORE = {"entries": ["map-entry/m1"], "provenance": "the test core"}
 class Env:
     def __init__(self):
         self.events = []
+        self.availability = []
+        self.next = 0             # one seq space for events and availability changes
         self.roles = [copy.deepcopy(TABLE0)]
         self.core = None
 
     def add(self, author, r, blob=None, published=True, present=True):
         T.valid(r)
         blob = blob or ("%040x" % (len(self.events) + 1))
-        self.events.append({"seq": len(self.events), "event_id": f"e{len(self.events)}", "author": author,
+        self.events.append({"seq": self.next, "event_id": f"e{len(self.events)}", "author": author,
                             "blob": blob, "published": published, "present": present and published, "record": r})
+        self.next += 1
         return blob
 
+    def avail(self, index, present):
+        """From now on (the next seq), event number `index`'s bytes are (un)available: an ordered fact."""
+        self.availability.append({"seq": self.next, "event_id": self.events[index]["event_id"], "present": present})
+        self.next += 1
+
     def envelope(self):
-        return {"version": 2, "events": copy.deepcopy(self.events), "roles": copy.deepcopy(self.roles),
-                "core": copy.deepcopy(self.core)}
+        return {"version": 3, "events": copy.deepcopy(self.events), "availability": copy.deepcopy(self.availability),
+                "roles": copy.deepcopy(self.roles), "core": copy.deepcopy(self.core)}
 
     def out(self, mod=None):
         return (mod or state).reduce(self.envelope())
@@ -369,6 +377,183 @@ def test_traces(mod=None):
         check("1. the envelope is refused: the same record and blob from two authors", e.__class__.__name__ == "EnvelopeError", e)
 
 
+def test_review_r2(mod=None):
+    """The internal review of revision 2 (REVIEW179-R2): R2-S4 to R2-S7, each as found, and around it."""
+    S = lambda L, sid: L.st(sid, mod)
+    refuse = lambda L: (lambda: (mod or state).reduce(L.envelope()))
+
+    def two_entries():
+        L = Env()
+        b1 = L.add("201", map_entry("m1"))
+        L.add("301", check_rec("km1", "map-entry/m1.r1", b1, {"C1": "confirmed", "C2": "confirmed"}))
+        b2 = L.add("201", map_entry("m2"))
+        L.add("301", check_rec("km2", "map-entry/m2.r1", b2, {"C1": "confirmed", "C2": "confirmed"}))   # event 3
+        L.add("900", rec("snapshot", "s1", action="add", entry="map-entry/m1.r1", reason="r"))           # event 4
+        L.add("900", rec("snapshot", "s2", action="replace", entry="map-entry/m2.r1",
+                         replaces="map-entry/m1.r1", reason="r"))                                        # event 5
+        return L
+
+    # R2-S4: bytes missing NOW never rewrite a decision taken while they were present.
+    L = two_entries()
+    o = L.out(mod)
+    check("R2-S4 baseline: m2 replaces m1; m1 superseded, m2 in the snapshot",
+          [d["accepted"] for d in o["decisions"]] == [True, True] and o["states"]["map-entry/m1"]["lifecycle"] == "superseded"
+          and o["states"]["map-entry/m2"]["in_snapshot"], o["decisions"])
+    L.avail(3, False)                       # m2's confirming check goes missing, after the replacement
+    o = L.out(mod)
+    m1, m2 = o["states"]["map-entry/m1"], o["states"]["map-entry/m2"]
+    check("R2-S4 m2's confirming check goes missing later: the replacement stays accepted and m1 stays superseded "
+          "(no restore); m2 is no longer in the snapshot",
+          [d["accepted"] for d in o["decisions"]] == [True, True] and m1["lifecycle"] == "superseded"
+          and not m1["in_snapshot"] and not m2["in_snapshot"] and m2["coverage"] == "none", (o["decisions"], m1, m2))
+    L.avail(3, True)
+    check("R2-S4 ... and when those bytes are back, m2 is in the snapshot again, with nothing re-decided",
+          S(L, "map-entry/m2")["in_snapshot"] and len(L.out(mod)["decisions"]) == 2, S(L, "map-entry/m2"))
+    L = two_entries()
+    L.avail(5, False)                       # the admitting (replacing) snapshot record goes missing
+    o = L.out(mod)
+    check("R2-S4 the replacing snapshot record's bytes go missing: m2 is not a member now, and m1's supersession stays",
+          not o["states"]["map-entry/m2"]["snapshot_member"] and o["states"]["map-entry/m1"]["lifecycle"] == "superseded"
+          and [d["accepted"] for d in o["decisions"]] == [True, True], o["states"])
+    L = two_entries()
+    L.events[3]["present"] = False          # missing FROM publication: then the replacement was never ready
+    o = L.out(mod)
+    check("R2-S4 contrast: a check whose bytes were missing when published never made m2 ready: the replacement "
+          "is refused at its own prefix, and m1 stays", [d["accepted"] for d in o["decisions"]] == [True, False]
+          and o["states"]["map-entry/m1"]["in_snapshot"], o["decisions"])
+
+    L, mb, nb = confirmed()
+    L.add("201", dispute("d1", "idea-note/n1.r1", nb))
+    L.add("777", resolution("z1", "objection-upheld", "dispute/d1.r1"))
+    s = S(L, "idea-note/n1")
+    check("R2-S4 an upheld objection: closed, and C1 unsupported", not s["disputed"] and s["outcome"] == "unsupported", s)
+    L.avail(len(L.events) - 1, False)       # the resolution's bytes go missing
+    s = S(L, "idea-note/n1")
+    check("R2-S4 ... its bytes go missing later: the closure is undone (disputed again), and the permanent "
+          "'unsupported' survives", s["disputed"] and s["outcome"] == "unsupported" and not s["builder_eligible"], s)
+
+    # Found by the v3 oracle comparison: a version with other bytes after a repair is a new conflict.
+    L = Env()
+    L.add("101", note("n2"))
+    L.add("101", note("n2"), blob="%040x" % 999)
+    L.add("900", rec("admin", "r1", action="repair-conflict", subject="idea-note/n2.r1", reason="checked"))
+    check("a repaired conflict: the hold is lifted", not S(L, "idea-note/n2")["hold"], S(L, "idea-note/n2"))
+    L.add("101", note("n2"), blob="%040x" % 998)
+    s = S(L, "idea-note/n2")
+    check("... a third version with other bytes after the repair: held again until a new repair", s["hold"], s)
+    L.add("900", rec("admin", "r2", action="repair-conflict", subject="idea-note/n2.r1", reason="checked again"))
+    check("... and a new repair lifts it", not S(L, "idea-note/n2")["hold"], S(L, "idea-note/n2"))
+
+    # R2-S5: a maintainer-operated account never counts, whoever owns the subject.
+    L = Env()
+    mb = L.add("201", map_entry("m1"))
+    L.add("901", check_rec("km1", "map-entry/m1.r1", mb, {"C1": "confirmed", "C2": "confirmed"}))
+    L.add("900", rec("snapshot", "s1", action="add", entry="map-entry/m1.r1", reason="r"))
+    nb = L.add("101", note("n1", maps=["map-entry/m1.r1"]))
+    L.add("901", check_rec("kn1", "idea-note/n1.r1", nb, {"C1": "confirmed"}, maps=["map-entry/m1.r1"]))
+    L.core = copy.deepcopy(CORE)
+    o = L.out(mod)
+    check("R2-S5 the maintainer-operated 901 checks Bob's map entry and Alice's note: no coverage, the snapshot "
+          "refuses the entry, the note is not builder-eligible",
+          o["states"]["map-entry/m1"]["coverage"] == "none" and not o["states"]["map-entry/m1"]["in_snapshot"]
+          and o["states"]["idea-note/n1"]["coverage"] == "none" and not o["states"]["idea-note/n1"]["builder_eligible"],
+          o["states"])
+
+    # R2-S6: a known co-author checks through another account of the same owner.
+    L = Env()
+    nb = L.add("101", note("n1", coauthors=["302"]))
+    L.add("301", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
+    check("R2-S6 co-author 302 is carol's; carol's 301 checks: no coverage", S(L, "idea-note/n1")["coverage"] == "none",
+          S(L, "idea-note/n1"))
+    L = Env()
+    nb = L.add("101", note("n1", coauthors=["401"]))
+    L.add("301", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
+    check("R2-S6 a co-author whose owner is unknown: the check is not counted (independence is not assumed)",
+          S(L, "idea-note/n1")["coverage"] == "none", S(L, "idea-note/n1"))
+    L = Env()
+    L.roles[0]["acting_for"] = {"301": ["201"]}
+    nb = L.add("101", note("n1", coauthors=["201"]))
+    L.add("301", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
+    check("R2-S6 a checker acting for a co-author: not counted", S(L, "idea-note/n1")["coverage"] == "none",
+          S(L, "idea-note/n1"))
+    L = Env()
+    nb = L.add("101", note("n1", coauthors=["201"]))
+    L.add("301", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}))
+    check("R2-S6 control: a co-author with a known, different owner leaves carol's check counted",
+          S(L, "idea-note/n1")["coverage"] == "complete", S(L, "idea-note/n1"))
+
+    # R2-S7: malformed authority tables fail closed, before replay.
+    bad_tables = {
+        "qualified a string containing the account": ("qualified", "17770"),
+        "maintainers a string": ("maintainers", "900"),
+        "maintainer_operated not distinct": ("maintainer_operated", ["901", "901"]),
+        "maintainer_operated with a number": ("maintainer_operated", [901]),
+        "owners a list": ("owners", ["101"]),
+        "an owner that is not a string": ("owners", {"101": 1}),
+        "an owner key that is not an account id": ("owners", {"x": "alice"}),
+        "acting_for a list value that is a string": ("acting_for", {"201": "101"}),
+        "acting_for a list": ("acting_for", []),
+        "policies a string": ("policies", "qpcp-check/0-calibration"),
+        "policy not in policies": ("policy", "other"),
+        "an empty maintainer_owner": ("maintainer_owner", ""),
+        "a boolean from_seq": ("from_seq", False),
+        "an empty provenance": ("provenance", ""),
+    }
+    for why, (field, value) in bad_tables.items():
+        L, mb, nb = confirmed()
+        L.roles[0][field] = value
+        try:
+            refuse(L)()
+            check(f"R2-S7 refused before replay: {why}", False, "accepted")
+        except Exception as e:
+            check(f"R2-S7 refused before replay: {why}", e.__class__.__name__ == "EnvelopeError", repr(e))
+    L, mb, nb = confirmed()
+    L.add("201", dispute("d1", "idea-note/n1.r1", nb))
+    L.roles[0]["qualified"] = "17770"
+    L.add("777", resolution("z1", "objection-rejected", "dispute/d1.r1"))
+    try:
+        refuse(L)()
+        check("R2-S7 the review's case: 'qualified' as the string 17770, then 777 rejects an objection: refused", False,
+              "accepted")
+    except Exception as e:
+        check("R2-S7 the review's case: 'qualified' as the string 17770, then 777 rejects an objection: refused",
+              e.__class__.__name__ == "EnvelopeError", repr(e))
+    bad_core = {"provenance": 5, "entries": ["map-entry/m1"]}
+    L, mb, nb = confirmed()
+    L.core = bad_core
+    try:
+        refuse(L)()
+        check("R2-S7 a core whose provenance is not a string: refused", False, "accepted")
+    except Exception as e:
+        check("R2-S7 a core whose provenance is not a string: refused", e.__class__.__name__ == "EnvelopeError", repr(e))
+    bad_avail = {
+        "names no event": {"event_id": "nope"},
+        "comes before its event": {"seq": 0},
+        "a boolean seq": {"seq": True},
+        "present not a boolean": {"present": 0},
+        "an extra field": {"why": "x"},
+        "shares a seq with an event": {"seq": 1},
+    }
+    for why, change in bad_avail.items():
+        L, mb, nb = confirmed()
+        L.avail(1, False)
+        L.availability[-1].update(change)
+        try:
+            refuse(L)()
+            check(f"availability change refused: {why}", False, "accepted")
+        except Exception as e:
+            check(f"availability change refused: {why}", e.__class__.__name__ == "EnvelopeError", repr(e))
+    L, mb, nb = confirmed()
+    env = L.envelope()
+    env["version"] = 2
+    try:
+        (mod or state).reduce(env)
+        check("a version 2 envelope is refused (no silent reading under the old contract)", False, "accepted")
+    except Exception as e:
+        check("a version 2 envelope is refused (no silent reading under the old contract)",
+              e.__class__.__name__ == "EnvelopeError", repr(e))
+
+
 # ------------------------------------------------------------------ 2. the oracle and its traces
 
 ORACLE_PATH = ROOT / "tests" / "research_oracle.py"
@@ -479,7 +664,7 @@ def random_env(rng, n):
     for i in range(n):
         op = rng.choice(["map", "map", "note", "note", "revise", "check", "check", "check", "check", "dispute",
                          "resolution", "resolution", "withdraw", "admin", "snapshot", "snapshot", "snapshot", "conflict",
-                         "duplicate", "check", "snapshot"])
+                         "duplicate", "check", "snapshot", "availability", "availability"])
         pub = rng.random() > 0.08
         pres = pub and rng.random() > 0.06
         try:
@@ -599,6 +784,10 @@ def random_env(rng, n):
                         r["title"] = "a different title"
                 L.add(e["author"], r, blob="%040x" % (10 ** 6 + i), published=pub, present=pres)
                 records.append(L.events[-1])
+            elif op == "availability" and any(e["published"] for e in L.events):
+                # an ordered change: a published event's bytes go missing, or come back (R2-S4)
+                j = pick([k for k, e in enumerate(L.events) if e["published"]])
+                L.avail(j, rng.random() < 0.3)
             elif op == "duplicate" and L.events:
                 e = copy.deepcopy(pick(L.events))
                 L.events.append(e)          # the same delivery again: same event_id, same seq
@@ -614,8 +803,12 @@ def prefixes(env):
         if e["event_id"] not in seen:
             seen.add(e["event_id"])
             uniq.append(e)
+    changes = env.get("availability", [])
     for i in range(len(uniq) + 1):
-        yield i, uniq[i - 1] if i else None, dict(env, events=copy.deepcopy(uniq[:i]))
+        # The prefix holds the availability changes made before the next event: facts as they were then.
+        cut = uniq[i]["seq"] if i < len(uniq) else None
+        kept = [a for a in changes if cut is None or a["seq"] < cut]
+        yield i, uniq[i - 1] if i else None, dict(env, events=copy.deepcopy(uniq[:i]), availability=copy.deepcopy(kept))
 
 
 def not_expressible(*outs):
@@ -703,8 +896,11 @@ def properties(mod, env, oracle=None):
         if not not_expressible(a_, b_) and not any(x["event_id"] == e["event_id"] for x in gone["events"]) \
                 and summary(a_)[0] != summary(b_)[0]:
             bad.append(("an unpublished event is not the same as no event", j))
+        # The only version at its reference: a check with a second version (other bytes) is void and held in
+        # the full history, so removing one of the pair removes a conflict, not a positive check.
         first_version = not any((x["record"]["type"], x["record"]["id"], x["record"]["revision"]) ==
-                                (r["type"], r["id"], r["revision"]) and x["seq"] < e["seq"] for x in env["events"])
+                                (r["type"], r["id"], r["revision"]) and x["event_id"] != e["event_id"]
+                                for x in env["events"])
         if r["type"] == "check" and first_version and all(v["outcome"] == "confirmed" for v in r["verdicts"]):
             fewer = run(mod, gone)
             if not not_expressible(fewer) and not eligible(fewer) <= eligible(final):
@@ -738,6 +934,57 @@ def minimise(mod, env, oracle, name):
                 env, changed = trial, True
                 break
     return env
+
+
+MALFORMED_ROLES = [
+    ("qualified", "17770"), ("qualified", ["777", "777"]), ("qualified", [777]), ("maintainers", "900"),
+    ("maintainers", None), ("maintainer_operated", "901"), ("owners", ["101"]), ("owners", {"101": ""}),
+    ("owners", {"101": 1}), ("owners", {"abc": "alice"}), ("acting_for", {"201": "101"}), ("acting_for", []),
+    ("acting_for", {"201": [101]}), ("policies", POLICY), ("policies", [POLICY, POLICY]), ("policy", ""),
+    ("policy", 1), ("maintainer_owner", ""), ("maintainer_owner", ["maint"]), ("provenance", 0), ("from_seq", True),
+]
+
+
+def malformed_env(rng, base):
+    """A well-shaped history made malformed in one authority-bearing or availability field (R2-S7)."""
+    env = copy.deepcopy(base)
+    kind = rng.choice(["roles", "roles", "roles", "core", "availability", "version"])
+    if kind == "roles":
+        field, value = rng.choice(MALFORMED_ROLES)
+        rng.choice(env["roles"])[field] = copy.deepcopy(value)
+    elif kind == "core":
+        env["core"] = rng.choice([{"entries": ["map-entry/m1"], "provenance": 5}, {"entries": "map-entry/m1", "provenance": "p"},
+                                  {"entries": ["map-entry/m1"], "provenance": ""}, {"entries": ["idea-note/n1"], "provenance": "p"}])
+    elif kind == "availability":
+        e = rng.choice(env["events"]) if env["events"] else None
+        env["availability"] = env["availability"] + [rng.choice([
+            {"seq": 10 ** 6, "event_id": "nope", "present": False},
+            {"seq": e["seq"] if e else 0, "event_id": e["event_id"] if e else "x", "present": False},
+            {"seq": True, "event_id": e["event_id"] if e else "x", "present": False},
+            {"seq": 10 ** 6, "event_id": e["event_id"] if e else "x", "present": "no"},
+            {"seq": 10 ** 6, "event_id": e["event_id"] if e else "x"},
+        ])]
+    else:
+        env["version"] = rng.choice([2, "3", None])
+    return env
+
+
+def test_malformed(mod=None, oracle=None, n=120, seed=20261130):
+    """Malformed envelopes in the comparison: the reducer and the oracle must both refuse each one."""
+    mod = mod or state
+    rng = random.Random(seed)
+    wrong = []
+    for trial in range(n):
+        env = malformed_env(rng, random_env(rng, rng.randint(1, 12)).envelope())
+        a = run(mod, env)
+        b = run(oracle, env) if oracle is not None else None
+        a_ok = isinstance(a, Exception) and a.__class__.__name__ == "EnvelopeError"
+        b_ok = oracle is None or (isinstance(b, Exception) and b.__class__.__name__ == "EnvelopeError")
+        if not (a_ok and b_ok):
+            wrong.append((trial, repr(a)[:120], repr(b)[:120], json.dumps(env)[:600]))
+    check(f"3. {n} malformed envelopes (role types, core, availability, version): the reducer"
+          + (" and the independent oracle" if oracle is not None else "") + " refuse every one", not wrong, wrong[:2])
+    return wrong
 
 
 def test_random(mod=None, oracle=None, n=160, seed=20261129, quiet=False):
@@ -811,7 +1058,12 @@ MUTATIONS = [
     ("disagreements are not latched", "self.latches.setdefault((skey, n, claim), [])", "pass"),
     ("unknown ownership counts as different ownership", "if oc is None or os_ is None or oc == os_:", "if oc == os_ and oc is not None:"),
     ("resolutions need no qualified person", 'if e["author"] not in self.table(e["seq"])["qualified"]:', "if False:"),
-    ("missing bytes keep positive effects", 'return (e["present"] and', "return (True and"),
+    ("missing bytes keep positive effects", "return (self.available(e) and", "return (True and"),
+    ("availability is read at the prefix, not now (R2-S4)", "if self.cursor is None or seq <= self.cursor:", "if True:"),
+    ("a maintainer-operated checker counts on a subject the maintainer does not own (R2-S5)",
+     'if checker in t["maintainer_operated"]:\n            return False', 'if False:\n            return False'),
+    ("a co-author through another account of the same owner (R2-S6)", "if oca is None or oca == oc:", "if False:"),
+    ("authority tables used without type validation (R2-S7)", "        _check_table(t)", "        pass"),
     ("a non-owner may revise", 'elif e["author"] != i["owner"]:', "elif False:"),
     ("old-policy checks need no reassessment", 'reasons = [f"claim {c} checked only under an older policy" for c in old_policy]', "reasons = []"),
     ("a withdrawn dispute closes", "def dispute_open(self, d):", "def dispute_open(self, d):\n        if not self.positive(d['event']): return False"),
@@ -837,6 +1089,7 @@ def test_mutations(oracle):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 test_traces(mod)
+                test_review_r2(mod)
                 test_oracle_traces(mod)
             caught = fails > before
         except Exception:
@@ -854,10 +1107,12 @@ def main():
     print("Research records: the state reducer (scripts/research_state.py)")
     try:
         test_traces()
+        test_review_r2()
         oracle = load("research_oracle", ORACLE_PATH) if ORACLE_PATH.exists() else None
         check("2. the independent oracle is present", oracle is not None, ORACLE_PATH)
         test_oracle_traces()
         test_random(oracle=oracle)
+        test_malformed(oracle=oracle)
         test_determinism()
         test_mutations(oracle)
     except Exception as e:  # a crash is a failure, never a skip

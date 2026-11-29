@@ -138,7 +138,7 @@ class Trace:
         return self.add(author, rec, published, present)
 
     def envelope(self, roles=None, core=("map-entry/m1",)):
-        return {"version": 2, "events": copy.deepcopy(self.events), "roles": roles or [table()],
+        return {"version": 3, "events": copy.deepcopy(self.events), "availability": [], "roles": roles or [table()],
                 "core": None if core is None else {"entries": list(core), "provenance": "trace core"}}
 
 

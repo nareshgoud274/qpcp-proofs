@@ -1,19 +1,53 @@
-"""An independent reference oracle for the research state contract `qpcp-research-state/2`.
+"""An independent reference oracle for the research state contract `qpcp-research-state/3`.
 
     oracle(envelope) -> {"states", "decisions", "holds", "reports"}
 
-Shape: no forward pass. A View(k) is the state of the first k events (in seq order), computed
-from scratch by queries over that prefix. Four per-event historical facts are memoised, and each
-is judged on the View of strictly earlier events (the latch fact on the View that includes the
-check itself), with "now" pinned to that event's seq:
+Shape: no forward pass. A View(k, now) is the state of the first k events (in seq order),
+computed from scratch by queries over that prefix, with the roles table and the byte
+availability AS OF seq `now`. Five per-event / per-change historical facts are memoised, each
+judged on the View of strictly earlier events (the latch facts on the View that includes the
+check or the availability change itself), with "now" pinned to that event's or change's seq:
 
-    accepted(j)    is event j an accepted revision of its identity          (section 2)
-    withdrawal(j)  is withdrawal event j accepted                           (section 6)
-    decision(j)    the decision of an admin, snapshot or resolution event   (sections 5, 7, 9)
-    latches(j)     the disagreements latched when check event j is usable   (section 5)
+    accepted(j)        is event j an accepted revision of its identity          (section 2)
+    withdrawal(j)      is withdrawal event j accepted                           (section 6)
+    decision(j)        the decision of an admin, snapshot or resolution event   (sections 5, 7, 9)
+    latches(j)         the disagreements latched when check event j is usable   (section 5)
+    change_latches(c)  the disagreements latched when availability change c makes a check
+                       usable                                                   (section 5)
 
-The final state is View(all events). `present` is a fact of the envelope and applies in every
-view, historical ones included (AMBIGUITIES.md A1).
+The final state is View(all events, now = None: the last roles table and the last change).
+
+Availability (v3). An event's `present` is whether its bytes were available when it was observed
+published. The envelope's ordered `availability` changes {"seq", "event_id", "present"} override
+it from their seq on: the availability of event e at seq s is its last change with seq <= s,
+else its own `present`. Every View answers availability at its own `now`, so every memoised
+historical judgement uses availability AS OF ITS PREFIX, never the final value; only the final
+View uses the last change. Bytes missing now never rewrite a decision taken while they were
+present (P3); they only remove the record's positive effect now (P2).
+
+Readings (where the contract is silent, the more conservative one):
+  R1  The availability list may come in any order; it is applied in seq order (as the events
+      are). An unordered list is not an EnvelopeError (the error list does not name it).
+  R2  Repeated identical availability changes are not dropped as duplicates: any repeated seq
+      across events and changes is an EnvelopeError. A no-op change (same value) is allowed.
+  R3  A change naming a published event that was dropped as an identity duplicate (same
+      identity, blob and author) applies to the kept event: same bytes, same availability. It
+      must still come after the named event's seq.
+  R4  A check whose verdicts start to count (or whose confirmed verdicts start to count) at an
+      availability change (its own bytes returning, or those of a record it depends on, such as
+      an unblock) latches its subject's disagreements then, as at its own publication. Latching
+      is restrictive, so latching there is the conservative reading. The view "just before" a
+      change uses the same roles table as the change, so only availability is compared there.
+      Latching at other events (an unblock, a roles-table switch) is unchanged from v2: only at
+      the check's own publication.
+  R5  A resolution whose bytes were unavailable at any change since its publication (up to the
+      View's now) never clears again, even if the bytes return: "can never clear a dispute or a
+      latch". Its permanent unsupported ruling stays. The "already cleared" test of a later
+      resolution uses the same rule, so a replacement resolution can be accepted. R5 applies to
+      resolutions only: a check's, admin's or snapshot record's positive effect returns with
+      its bytes (availability now is the last change).
+  R6  A co-author list that is not a list of decimal account ids makes the check uncountable.
+  R7  Extra keys in a roles table are ignored; the listed keys are all required and typed.
 
 Python 3 standard library only; pure (no I/O, clock, randomness or environment).
 """
@@ -88,6 +122,18 @@ def _check_event(e):
         raise EnvelopeError("record lacks type/id/revision")
 
 
+def _is_decimal(v):
+    return isinstance(v, str) and DECIMAL.fullmatch(v) is not None
+
+
+def _is_nonempty_str(v):
+    return isinstance(v, str) and v != ""
+
+
+def _is_distinct_ids(v):
+    return isinstance(v, list) and all(_is_decimal(x) for x in v) and len(set(v)) == len(v)
+
+
 def _check_table(t):
     if not isinstance(t, dict):
         raise EnvelopeError("a roles table is not an object")
@@ -96,36 +142,56 @@ def _check_table(t):
             raise EnvelopeError(f"a roles table lacks {k}")
     if not _is_int(t["from_seq"]) or t["from_seq"] < 0:
         raise EnvelopeError("from_seq is not a non-negative int")
-    if not isinstance(t["provenance"], str) or not t["provenance"]:
-        raise EnvelopeError("a roles table's provenance is empty")
-    if not isinstance(t["owners"], dict) or not all(isinstance(a, str) and isinstance(o, str)
+    for k in ("provenance", "maintainer_owner", "policy"):
+        if not _is_nonempty_str(t[k]):
+            raise EnvelopeError(f"a roles table's {k} is not a non-empty string")
+    if not isinstance(t["owners"], dict) or not all(_is_decimal(a) and _is_nonempty_str(o)
                                                      for a, o in t["owners"].items()):
-        raise EnvelopeError("owners is not a map of strings")
-    for k in ("maintainers", "maintainer_operated", "qualified", "policies"):
-        if not _is_str_list(t[k]):
-            raise EnvelopeError(f"{k} is not a list of strings")
-    if not isinstance(t["maintainer_owner"], str) or not isinstance(t["policy"], str):
-        raise EnvelopeError("maintainer_owner/policy is not a string")
-    if not isinstance(t["acting_for"], dict) or not all(isinstance(a, str) and _is_str_list(v)
+        raise EnvelopeError("owners is not a map from decimal account id to a non-empty owner string")
+    for k in ("maintainers", "maintainer_operated", "qualified"):
+        if not _is_distinct_ids(t[k]):
+            raise EnvelopeError(f"{k} is not a list of distinct decimal account ids")
+    if not isinstance(t["acting_for"], dict) or not all(_is_decimal(a) and _is_distinct_ids(v)
                                                          for a, v in t["acting_for"].items()):
-        raise EnvelopeError("acting_for is not a map of account lists")
-    if t["policy"] not in t["policies"]:
+        raise EnvelopeError("acting_for is not a map from decimal account id to distinct account ids")
+    pol = t["policies"]
+    if not isinstance(pol, list) or not all(_is_nonempty_str(x) for x in pol) or len(set(pol)) != len(pol):
+        raise EnvelopeError("policies is not a list of distinct non-empty strings")
+    if t["policy"] not in pol:
         raise EnvelopeError("policy is not in policies")
 
 
-def validate_envelope(env):
-    """(events sorted by seq with duplicates dropped, roles tables, core, reports)."""
+def _check_change(c):
+    if not isinstance(c, dict):
+        raise EnvelopeError("an availability change is not an object")
+    for k in ("seq", "event_id", "present"):
+        if k not in c:
+            raise EnvelopeError(f"an availability change lacks {k}")
+    if not _is_int(c["seq"]) or c["seq"] < 0:
+        raise EnvelopeError("an availability change's seq is not a non-negative int")
+    if not isinstance(c["event_id"], str):
+        raise EnvelopeError("an availability change's event_id is not a string")
+    if type(c["present"]) is not bool:
+        raise EnvelopeError("an availability change's present is not a bool")
+
+
+def _validate(env):
+    """(kept events sorted by seq, roles, core, reports, availability changes), where each change
+    is (seq, event_id of the kept event, present), sorted by seq."""
     if not isinstance(env, dict):
         raise EnvelopeError("the envelope is not an object")
-    for k in ("version", "events", "roles", "core"):
+    for k in ("version", "events", "availability", "roles", "core"):
         if k not in env:
             raise EnvelopeError(f"the envelope lacks {k}")
-    if not _is_int(env["version"]) or env["version"] != 2:
-        raise EnvelopeError("version is not 2")
-    if not isinstance(env["events"], list) or not isinstance(env["roles"], list):
-        raise EnvelopeError("events/roles is not a list")
+    if not _is_int(env["version"]) or env["version"] != 3:
+        raise EnvelopeError("version is not 3")
+    if not isinstance(env["events"], list) or not isinstance(env["roles"], list) \
+            or not isinstance(env["availability"], list):
+        raise EnvelopeError("events/availability/roles is not a list")
     for e in env["events"]:
         _check_event(e)
+    for c in env["availability"]:
+        _check_change(c)
     roles = env["roles"]
     if not roles:
         raise EnvelopeError("roles is empty")
@@ -137,7 +203,7 @@ def validate_envelope(env):
     if len(set(seqs)) != len(seqs):
         raise EnvelopeError("two roles tables share a from_seq")
     if seqs != sorted(seqs):
-        raise EnvelopeError("roles tables are not in from_seq order")          # A4
+        raise EnvelopeError("roles tables are not in from_seq order")
     core = env["core"]
     if core is not None:
         if not isinstance(core, dict) or "entries" not in core or "provenance" not in core:
@@ -145,11 +211,11 @@ def validate_envelope(env):
         if not isinstance(core["entries"], list) or not all(isinstance(x, str) and CORE_ENTRY.fullmatch(x)
                                                              for x in core["entries"]):
             raise EnvelopeError("core entries are not map-entry/<id> strings")
-        if not isinstance(core["provenance"], str) or not core["provenance"]:
-            raise EnvelopeError("core provenance is empty")
+        if not _is_nonempty_str(core["provenance"]):
+            raise EnvelopeError("core provenance is not a non-empty string")
 
     reports = []
-    # Identical deliveries of one event_id collapse first (A3), then seq must be unique.
+    # Identical deliveries of one event_id collapse first, then seq must be unique.
     by_id = {}
     for e in env["events"]:
         prev = by_id.get(e["event_id"])
@@ -165,6 +231,7 @@ def validate_envelope(env):
     # Same record identity and blob: one author only; a second delivery is a duplicate.
     seen = {}
     kept = []
+    alias = {}                                   # event_id -> event_id of the kept event (R3)
     for e in events:
         r = e["record"]
         k = (r["type"], r["id"], r["revision"], e["blob"])
@@ -173,12 +240,40 @@ def validate_envelope(env):
             if first["author"] != e["author"]:
                 raise EnvelopeError("one record identity and blob with two authors (inconsistent provenance)")
             if first["record"] != r:
-                raise EnvelopeError("one record identity and blob with two different records")   # A5
+                raise EnvelopeError("one record identity and blob with two different records")
             reports.append(f"duplicate delivery of {r['type']}/{r['id']}.r{r['revision']} (seq {e['seq']}) dropped")
+            alias[e["event_id"]] = first["event_id"]
             continue
         seen[k] = e
         kept.append(e)
-    return kept, roles, core, reports
+        alias[e["event_id"]] = e["event_id"]
+
+    # Availability changes: seq unique across events and changes, naming a published event,
+    # strictly after it.
+    used = {e["seq"] for e in events}
+    changes = []
+    for c in sorted(env["availability"], key=lambda c: c["seq"]):     # R1
+        if c["seq"] in used:
+            raise EnvelopeError(f"availability change seq {c['seq']} repeats a seq")      # R2
+        used.add(c["seq"])
+        named = by_id.get(c["event_id"])
+        if named is None or not named["published"]:
+            raise EnvelopeError(f"availability change at seq {c['seq']} names no published event")
+        if c["seq"] <= named["seq"]:
+            raise EnvelopeError(f"availability change at seq {c['seq']} does not come after its event")
+        changes.append((c["seq"], alias[c["event_id"]], c["present"]))
+    return kept, roles, core, reports, changes
+
+
+def validate_envelope(env):
+    """(events sorted by seq with duplicates dropped, roles tables, core, reports). The
+    availability changes are validated too; `validate_availability` returns them."""
+    return _validate(env)[:4]
+
+
+def validate_availability(env):
+    """The validated availability changes [(seq, event_id of the kept event, present)] in seq order."""
+    return _validate(env)[4]
 
 
 # ====================================================================== the oracle
@@ -196,11 +291,17 @@ def _memo(f):
 
 
 class Oracle:
-    def __init__(self, events, roles, core):
+    def __init__(self, events, roles, core, availability=()):
+        """availability: validated changes [(seq, event_id, present)] (validate_availability)."""
         self.E = events
         self.N = len(events)
         self.roles = roles
         self.core = core
+        index = {e["event_id"]: j for j, e in enumerate(events)}
+        self.changes = sorted((s, index[eid], p) for s, eid, p in availability)
+        self.avail = {}                                   # event index -> [(seq, present)] in seq order
+        for s, j, p in self.changes:
+            self.avail.setdefault(j, []).append((s, p))
 
     # ---------------------------------------------------------------- helpers on events
     def rec(self, j):
@@ -227,16 +328,32 @@ class Oracle:
                 t = x
         return t
 
+    def present_at(self, j, s):
+        """Availability of event j's bytes at seq s (None: now, the last change)."""
+        p = self.E[j]["present"]
+        for cs, cp in self.avail.get(j, ()):
+            if s is None or cs <= s:
+                p = cp
+        return p
+
+    def ever_lost(self, j, s):
+        """Were event j's bytes made unavailable by any change with seq <= s (None: any)?"""
+        return any(not cp and (s is None or cs <= s) for cs, cp in self.avail.get(j, ()))
+
+    def events_before(self, s):
+        return sum(1 for e in self.E if e["seq"] < s)
+
     @_memo
-    def view(self, k, live, now_seq):
-        return View(self, k, live, now_seq)
+    def view(self, k, now_seq, avail_seq="same"):
+        return View(self, k, now_seq, now_seq if avail_seq == "same" else avail_seq)
 
     def hist(self, j):
-        """The historical view used to judge event j: strictly earlier events, now = seq of j."""
-        return self.view(j, True, self.seq(j))
+        """The historical view used to judge event j: strictly earlier events, now = seq of j
+        (roles table and availability as of that seq)."""
+        return self.view(j, self.seq(j))
 
     def final(self):
-        return self.view(self.N, True, None)
+        return self.view(self.N, None)
 
     # ---------------------------------------------------------------- section 2: revision acceptance
     @_memo
@@ -304,7 +421,7 @@ class Oracle:
         if t == "resolution":
             if a not in T["qualified"]:
                 return False, "author is not qualified"
-            if not self.E[j]["present"]:
+            if not V.present(j):
                 return False, "the resolution is not present (section 5: published and present)"
             return V.judge_resolution(r)
         raise AssertionError(t)
@@ -314,17 +431,35 @@ class Oracle:
     def latches(self, j):
         if self.rec(j)["type"] != "check" or not self.accepted(j)[0]:
             return frozenset()
-        V = self.view(j + 1, True, self.seq(j))
+        V = self.view(j + 1, self.seq(j))
         J = self.ident(j)
         if V.cur_index(J) != j or V.check_counts(J) is None:
             return frozenset()
-        S = ident_of_ref(self.rec(j)["subject"]["ref"])
+        return self._disagreements(V, self.rec(j))
+
+    def _disagreements(self, V, check_rec):
+        S = ident_of_ref(check_rec["subject"]["ref"])
         n = V.cur_rev(S)
         out = set()
         for c in V.claim_ids(S):
             outs, _ = V.counted(S, c)
             if len(set(outs)) >= 2:
                 out.add((S, n, c))
+        return frozenset(out)
+
+    @_memo
+    def change_latches(self, ci):
+        """Disagreements latched at availability change ci (R4): every check whose verdicts count
+        more just after the change than just before it (None -> 'negative' or 'all', or
+        'negative' -> 'all') latches its subject's disagreements, as at its own publication."""
+        s = self.changes[ci][0]
+        k = self.events_before(s)
+        after, before = self.view(k, s), self.view(k, s, s - 1)
+        out = set()
+        for J in after.identities():
+            rank = {None: 0, "negative": 1, "all": 2}
+            if J[0] == "check" and rank[after.check_counts(J)] > rank[before.check_counts(J)]:
+                out |= self._disagreements(after, self.rec(after.cur_index(J)))
         return frozenset(out)
 
     # ---------------------------------------------------------------- output
@@ -362,13 +497,23 @@ class Oracle:
 class View:
     """The state of the first k events, built from scratch on query.
 
-    live: apply `present: false` (always True; kept as a parameter only to make the reading
-    explicit, A1). now_seq: the seq whose roles table is current (None: the last table)."""
+    now_seq: the seq whose roles table is current (None: the last table). avail_seq: the seq at
+    which byte availability is read (None: the last change); it equals now_seq except in the
+    view "just before" an availability change."""
 
-    def __init__(self, O, k, live, now_seq):
-        self.O, self.k, self.live = O, k, live
+    def __init__(self, O, k, now_seq, avail_seq):
+        self.O, self.k = O, k
+        self.now_seq, self.avail_seq = now_seq, avail_seq
         self.table = O.roles[-1] if now_seq is None else O.table_at(now_seq)
         self._memo = {}
+
+    def present(self, j):
+        """Are event j's bytes available as of this view (P3: availability at the prefix)?"""
+        return self.O.present_at(j, self.avail_seq)
+
+    def changes_in(self):
+        """Indices of the availability changes that this view has seen."""
+        return [ci for ci, (s, _, _) in enumerate(self.O.changes) if self.avail_seq is None or s <= self.avail_seq]
 
     def memo(self, name, *args):
         return self._memo.get((name,) + args)
@@ -529,7 +674,7 @@ class View:
     def effective(self, j):
         """Does accepted event j keep its positive effect in this view?"""
         e = self.O.E[j]
-        if not e["published"] or (self.live and not e["present"]):
+        if not e["published"] or not self.present(j):
             return False
         return not (self.conflicted(j) or self.redacted(self.O.ref(j)) or self.withdrawn(self.O.ident(j)))
 
@@ -574,7 +719,7 @@ class View:
         j = self.cur_index(I)
         if self.redacted(self.O.ref(j)):
             return "redacted"
-        if self.live and self.O.E[j]["published"] and not self.O.E[j]["present"]:
+        if self.O.E[j]["published"] and not self.present(j):
             return "missing"
         if self.conflicted(j):
             return "conflict"
@@ -592,15 +737,22 @@ class View:
 
     def eligible(self, T, checker, subj_owner, subj_rec):
         owners = T["owners"]
+        # Never a maintainer-operated account, on ANY subject (qpcp-check/0-calibration).
+        if checker in T["maintainer_operated"]:
+            return False
         if checker == subj_owner:
             return False
         if checker not in owners or subj_owner not in owners or owners[checker] == owners[subj_owner]:
             return False
-        if checker in subj_rec.get("coauthors", []):
-            return False
-        if subj_owner in T["acting_for"].get(checker, []):
-            return False
-        if owners[subj_owner] == T["maintainer_owner"] and checker in T["maintainer_operated"]:
+        coauthors = subj_rec.get("coauthors", [])
+        if not isinstance(coauthors, list) or not all(_is_decimal(x) for x in coauthors):
+            return False                                                       # R6
+        for x in coauthors:
+            # Not a co-author; every co-author's owner KNOWN and different from the checker's.
+            if x == checker or x not in owners or owners[x] == owners[checker]:
+                return False
+        acting = T["acting_for"].get(checker, [])
+        if subj_owner in acting or any(x in acting for x in coauthors):
             return False
         return True
 
@@ -684,7 +836,13 @@ class View:
 
     # ---------------------------------------------------------------- section 5: disputes and latches
     def latched(self, S, n, c):
-        return any((S, n, c) in self.O.latches(j) for j in self.idx())
+        return any((S, n, c) in self.O.latches(j) for j in self.idx()) or \
+            any((S, n, c) in self.O.change_latches(ci) for ci in self.changes_in())
+
+    def clears(self, r):
+        """Can accepted resolution r clear a dispute or a latch in this view? It needs its
+        positive effect now, and bytes never lost since publication (R5)."""
+        return self.effective(r) and not self.O.ever_lost(r, self.avail_seq)
 
     def resolutions(self, accepted_only=True):
         return [r for r in self.idx() if self.O.rec(r)["type"] == "resolution"
@@ -694,7 +852,7 @@ class View:
         ref = f"{S[0]}/{S[1]}.r{n}"
         for r in self.resolutions():
             d = self.O.rec(r).get("disagreement")
-            if d and d["subject"]["ref"] == ref and d["claim"] == c and self.effective(r):
+            if d and d["subject"]["ref"] == ref and d["claim"] == c and self.clears(r):
                 return True
         return False
 
@@ -718,7 +876,7 @@ class View:
                 kind = "open"
             else:
                 continue
-            if self.O.decision(j)[0] and self.effective(j):
+            if self.O.decision(j)[0] and (self.clears(j) if r["type"] == "resolution" else self.effective(j)):
                 state = kind
         return self._set("ds", (D,), state)
 
@@ -752,7 +910,7 @@ class View:
         for r in self.resolutions():
             rec = self.O.rec(r)
             if rec["decision"] == "claim-supported" and rec["disagreement"]["subject"]["ref"] == ref \
-                    and rec["disagreement"]["claim"] == c and self.effective(r):
+                    and rec["disagreement"]["claim"] == c and self.clears(r):
                 return True
         return False
 
@@ -765,7 +923,7 @@ class View:
         s = self.cur_index(S)
         claims = self.claim_ids(S)
         void = self.redacted(self.O.ref(s)) or self.conflicted(s) or \
-            (self.live and not self.O.E[s]["present"])                         # A11
+            not self.present(s)
         n = self.O.rev(s)
         outs, open_claims, policy = [], [], []
         for c_ in claims:
@@ -1001,11 +1159,11 @@ class View:
 
 
 def oracle(envelope):
-    events, roles, core, reports = validate_envelope(envelope)
+    events, roles, core, reports, changes = _validate(envelope)
     old = sys.getrecursionlimit()
     sys.setrecursionlimit(max(old, 20000))
     try:
-        out = Oracle(events, roles, core).output()
+        out = Oracle(events, roles, core, changes).output()
     finally:
         sys.setrecursionlimit(old)
     out["reports"] = reports + out["reports"]
