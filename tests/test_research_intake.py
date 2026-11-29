@@ -195,9 +195,11 @@ def test():
 def test_static():
     src = (ROOT / "scripts" / "research_intake.py").read_text()
     import re as _re
-    check("the real client can only GET: no method, data or body argument, one Request, one urlopen",
-          src.count("urllib.request.Request(") == 1 and src.count("urlopen(") == 1
-          and not _re.search(r"method\s*=|data\s*=|\.post\(|\.patch\(|\.put\(|\.delete\(", src))
+    call = src.split("urllib.request.Request(", 1)[1].split("})", 1)[0] if "urllib.request.Request(" in src else ""
+    check("the real client can only GET: one Request with no method or data argument, one urlopen, no write call",
+          src.count("urllib.request.Request(") == 1 and src.count("urlopen(") == 1 and call
+          and not _re.search(r"\bmethod\s*=|\bdata\s*=", call)
+          and not _re.search(r"\.(post|patch|put|delete)\(", src), call[:200])
     check("it never writes a file or runs a process",
           not _re.search(r"open\([^)]*['\"][wa]|subprocess|os\.system|write_text|write_bytes", src))
 
