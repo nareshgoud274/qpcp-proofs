@@ -214,6 +214,8 @@
       }
       return {
         id: s.id, title: s.title, section: s.section, difficulty: s.difficulty, deps: s.deps || [],
+        // steps.json's admission as written; the admission commit is only in the feed.
+        admission: s.admission && s.admission.record ? { kind: s.admission.kind, class: s.admission.class, record: s.admission.record } : null,
         status: status, who: who, when: when,
         disputed: !s.retired && has("disputed"), replacedBy: s.replaced_by || "",
         url: issue ? issue.html_url : repoUrl + "/issues",
@@ -308,6 +310,37 @@
 
   function stepUrl(id) { return "step.html?id=" + encodeURIComponent(id); }
 
+  /* A maintainer-admitted step's standing, from its current status: it never
+     says "unproved" once a verified proof exists, and a formal proof is never
+     presented as a specialist's review. Steps without an admission: "". */
+  function admissionLine(s) {
+    if (!s || !s.admission) return "";
+    var st = {
+      open: "unproved", claimed: "unproved", pending: "a result is on main, pending verification",
+      proved: "proved, checked by Lean (a formal verification only)", refuted: "refuted, checked by Lean",
+      unknown: "verification status unavailable", retired: "retired after a report"
+    }[s.status] || "unproved";
+    return "Maintainer-admitted statement; " + st + "; " +
+      (s.reviewed ? "reviewed by a human specialist" : "not reviewed by a specialist") + ".";
+  }
+
+  var ADMISSION_KIND = { exercise: "exercise", "library-application": "library application or corollary",
+    "program-target": "program target" };
+  var ADMISSION_CLASS = { definitional: "(i) definitional compatibility check", lemma: "(ii) genuine lemma",
+    "program-step": "(iii) a step toward a program objective" };
+
+  /* "Admitted founding steps: 4 exercises, 2 library applications or corollaries,
+     2 program targets; 60 earlier steps unclassified." Empty without the counts. */
+  function admissionCounts(count) {
+    var a = count && count.admitted;
+    if (!a) return "";
+    var n = function (k, one, many) { var v = a[k] || 0; return v + " " + (v === 1 ? one : many); };
+    return "Admitted founding steps, counted apart: " + n("exercise", "exercise", "exercises") + ", " +
+      n("library-application", "library application or corollary", "library applications or corollaries") + ", " +
+      n("program-target", "program target", "program targets") + "; " +
+      (count.unclassified || 0) + " earlier founding steps unclassified. The proved count is a count of formal statements.";
+  }
+
   function fail(node) {
     if (node) node.textContent = "Could not load live data from GitHub right now. The repository's issues show the current state.";
   }
@@ -317,6 +350,8 @@
     el: el, link: link, getJson: getJson, getPaged: getPaged, ago: ago, stepOf: stepOf, stepUrl: stepUrl,
     loadCore: loadCore, loadReports: loadReports, loadReleases: loadReleases, stamp: stamp, chrome: chrome, fail: fail,
     verificationLine: verificationLine,
+    admissionLine: admissionLine, admissionCounts: admissionCounts,
+    admissionKind: ADMISSION_KIND, admissionClass: ADMISSION_CLASS,
     // For tests/test_site_fallback.py: the builder the pages use when the feed is unavailable.
     _buildFromApi: build,
     _enforceVerified: enforceVerified

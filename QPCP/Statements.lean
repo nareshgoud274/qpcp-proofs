@@ -318,4 +318,60 @@ def S060 : Prop :=
   groundEnergyOn (QPCP.Promise.boolHamiltonian QPCP.Promise.testA).toOp /
     (QPCP.Promise.boolHamiltonian QPCP.Promise.testA).numTerms = 1 / 3
 
+/-! ## Founding batch 1 (admitted 2026-11-29)
+
+Maintainer-admitted statements; unproved; not reviewed by a specialist. Each
+has an admission record, `admissions/<id>.md`, with its elaborated form,
+hypotheses, degenerate cases, relationship to existing steps and to the pinned
+Mathlib, and its class. Ids are those of the founding-steps proposal; ids of
+candidates not in this batch are left unused, never reassigned. -/
+
+/-- Energy scales with real multiples, on any finite index type (S015 is the
+qubit case). -/
+def S061 : Prop :=
+  ∀ (ι : Type) [Fintype ι] (c : ℝ) (A : Matrix ι ι ℂ) (ψ : ι → ℂ),
+    energyOn ((c : ℂ) • A) ψ = c * energyOn A ψ
+
+/-- Each computational basis vector is normalized, on any finite index type
+(S013 is the qubit case). -/
+def S063 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (i : ι), IsStateOn (Pi.single i (1 : ℂ))
+
+/-- The energy of the `i`-th basis vector is the real part of the `i`-th
+diagonal entry, for any operator (S026 is the qubit diagonal case). -/
+def S064 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) (i : ι),
+    energyOn A (Pi.single i (1 : ℂ)) = (A i i).re
+
+/-- Complex multiples of an operator on a set of qudits act on that set (S005
+is the qubit case). -/
+def S080 : Prop :=
+  ∀ (q n : ℕ) (S : Finset (Fin n)) (c : ℂ) (A : QOp q n), QActsOn S A → QActsOn S (c • A)
+
+/-- The adjoint of an operator on a set of qudits acts on that set (S007 is the
+qubit case). -/
+def S081 : Prop :=
+  ∀ (q n : ℕ) (S : Finset (Fin n)) (A : QOp q n), QActsOn S A → QActsOn S A.conjTranspose
+
+/-- The diagonal operator of a real cost that depends only on the qudits in `S`
+acts on `S`, with no bound on the cost (S029 is the qubit case; S055 needs
+values in `[0, 1]`). -/
+def S086 : Prop :=
+  ∀ (q n : ℕ) (S : Finset (Fin n)) (f : QConfig q n → ℝ),
+    (∀ x y : QConfig q n, qrestrict S x = qrestrict S y → f x = f y) →
+    QActsOn S (Matrix.diagonal fun x => (f x : ℂ))
+
+/-- A list of Boolean constraints is a no-instance at relative threshold `b`
+exactly when every assignment violates at least `b` times the number of
+constraints (counts and length read as real numbers). -/
+def S098 : Prop :=
+  ∀ (n k : ℕ) (cs : List (QPCP.Promise.BoolConstraint n k)) (b : ℝ),
+    RelNo (QPCP.Promise.boolHamiltonian cs) b ↔
+      ∀ x : QConfig 2 n, b * (cs.length : ℝ) ≤ (QPCP.Promise.violationCount cs x : ℝ)
+
+/-- The terms of any two Boolean constraints commute. A corollary of
+`QPCP.Promise.boolTermDiagonal` and Mathlib's `Matrix.commute_diagonal`. -/
+def S104 : Prop :=
+  ∀ (n k : ℕ) (c d : QPCP.Promise.BoolConstraint n k), Commute c.term.op d.term.op
+
 end QPCP.Statement

@@ -442,7 +442,40 @@ Fields of a `steps.json` entry:
   `difficulty`, `deps` and `background` (each with the step's current
   status), the active `claim`, and, for an open or claimed step, a
   `submission` card built from the step's own issue number (#117);
-- `retired` and `replaced_by` (optional): see "Handling reports" below.
+- `retired` and `replaced_by` (optional): see "Handling reports" below;
+- `admission` (required from S061 on): `{"kind", "class", "record"}`, see
+  "Admitting founding steps" below.
+
+### Admitting founding steps
+
+From S061 on, every founding step is a maintainer-admitted statement with an
+admission record at `admissions/<id>.md` (`tests/test_admissions.py` checks
+both). The record gives the stable id; the statement as written and as
+elaborated (`#print` with explicit types, coercions and instances), and what was
+inspected in it; the plain sentence; the hypotheses and the empty or zero cases;
+the narrower scope; the relationship to existing steps and to the pinned
+Mathlib, with the searches run (a failed search is not a proof of absence); the
+intended use; the reviewer's class; and why it is a separately counted step. No
+proof text, ever.
+
+- `class`: the review's classification, verbatim: `definitional` (i), `lemma`
+  (ii) or `program-step` (iii).
+- `kind`: how the site counts it, exactly one of `exercise`,
+  `library-application` (including corollaries) or `program-target`. The site
+  shows the three counts apart, and S001 to S060, which predate admission
+  records, as unclassified, never as program targets by default.
+- The site's line for an admitted step follows its status: "Maintainer-admitted
+  statement; unproved; not reviewed by a specialist" while open, never
+  "unproved" once a proof is verified, and a formal proof is never called a
+  specialist's review. The admission commit is the commit that added the record.
+- Ids are those of the proposal and are never reused: a candidate that is not
+  admitted leaves a gap. Statements and their `steps.json` entries, `program`,
+  `difficulty`, `exercise`, `deps` (only what a proof certainly uses) and
+  `background` (worth reading first) change together, in one maintainer pull
+  request, and only after the human maintainer approves the batch.
+- Issues come from `python3 scripts/create_issues.py` after the merge, never
+  before (an issue invites claims on a statement that is not on main), and not
+  through the contributed `L<issue>` proposal route.
 
 ## Upgrading Lean and Mathlib
 

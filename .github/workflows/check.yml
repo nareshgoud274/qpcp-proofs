@@ -222,6 +222,9 @@ jobs:
       - name: The site reports verified results only (records, pending, fallback, programs)
         run: python3 -I tests/test_verification_record.py
 
+      - name: Admitted founding steps (records, counts by kind, the standing line)
+        run: python3 -I tests/test_admissions.py
+
       - name: The verification index (history, backfill, retries, order, one commit)
         run: python3 -I tests/test_verification_index.py
 

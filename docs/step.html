@@ -68,7 +68,7 @@
     document.getElementById("verdict").textContent = verdict;
     document.getElementById("title").textContent = id + ": " + s.title;
     document.getElementById("summary").textContent = (s.section ? s.section + ". " : "") +
-      (s.reviewed ? "Reviewed by a human specialist." : "Not reviewed by a human.");
+      (s.admission ? Q.admissionLine(s) : (s.reviewed ? "Reviewed by a human specialist." : "Not reviewed by a human."));
     note.textContent = Q.verificationLine(d.verification) + " " + Q.stamp(d.generatedAt);
 
     var v = s.verified;
@@ -111,6 +111,16 @@
     if (fv) table.appendChild(row("Earlier verification", [el("span", { text:
       "Was verified at " + fv.commit.slice(0, 12) + " (" + fv.path + ", Git blob " + fv.blob.slice(0, 12) + "), but that exact file is no longer on main, so the step is not " + fv.status + " now. " }),
       fv.recordUrl ? Q.link(fv.recordUrl, "pinned record") : Q.link(Q.siteData + fv.record, "record")]));
+    var a = s.admission;
+    if (a) {
+      table.appendChild(row("Admission", [el("span", { text: Q.admissionLine(s) + " " }),
+        Q.link(Q.repoUrl + "/blob/" + (a.commit || "main") + "/" + a.record, "admission record"),
+        el("div", { class: "muted", text: "The record gives the elaborated statement, its hypotheses and empty or zero cases, its relationship to existing steps and to the pinned Mathlib (what was searched), and why it is counted separately." })]));
+      table.appendChild(row("Class", [el("span", { text: (Q.admissionClass[a.class] || a.class) +
+        "; counted as " + (Q.admissionKind[a.kind] || a.kind) + "." })]));
+      table.appendChild(row("Provenance", [el("span", { text: "Proposed by the maintainer's agent, reviewed by an internal agent review (not external validation), admitted by the human maintainer. Admission commit: " }),
+        a.commit ? Q.link(Q.repoUrl + "/commit/" + a.commit, a.commit.slice(0, 12)) : el("span", { class: "muted", text: "not known yet" })]));
+    }
     if (s.difficulty) table.appendChild(row("Difficulty", [el("span", { text: s.difficulty + " of 3" + (s.exercise ? " (a first-contribution exercise)" : "") })]));
     function depList(list) {
       if (!list || !list.length) return [el("span", { class: "muted", text: "none" })];
