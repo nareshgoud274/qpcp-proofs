@@ -11,10 +11,10 @@
    "id": "S001",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S001.lean",
    "verified": [
@@ -113,6 +113,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -127,10 +133,10 @@
    "id": "S002",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S002.lean",
    "verified": [
@@ -229,6 +235,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -243,10 +255,10 @@
    "id": "S003",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S003.lean",
    "verified": [
@@ -345,6 +357,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -359,10 +377,10 @@
    "id": "S004",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S004.lean",
    "verified": [
@@ -461,6 +479,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -475,10 +499,10 @@
    "id": "S005",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S005.lean",
    "verified": [
@@ -577,6 +601,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -591,10 +621,10 @@
    "id": "S006",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S006.lean",
    "verified": [
@@ -693,6 +723,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -707,10 +743,10 @@
    "id": "S007",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S007.lean",
    "verified": [
@@ -809,6 +845,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -823,10 +865,10 @@
    "id": "S008",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S008.lean",
    "verified": [
@@ -925,6 +967,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -939,10 +987,10 @@
    "id": "S009",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S009.lean",
    "verified": [
@@ -1041,6 +1089,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1055,10 +1109,10 @@
    "id": "S010",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S010.lean",
    "verified": [
@@ -1157,6 +1211,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1171,10 +1231,10 @@
    "id": "S011",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S011.lean",
    "verified": [
@@ -1273,6 +1333,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1287,10 +1353,10 @@
    "id": "S012",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S012.lean",
    "verified": [
@@ -1389,6 +1455,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1403,10 +1475,10 @@
    "id": "S013",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S013.lean",
    "verified": [
@@ -1505,6 +1577,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1519,10 +1597,10 @@
    "id": "S014",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S014.lean",
    "verified": [
@@ -1621,6 +1699,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1635,10 +1719,10 @@
    "id": "S015",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S015.lean",
    "verified": [
@@ -1737,6 +1821,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1751,10 +1841,10 @@
    "id": "S016",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S016.lean",
    "verified": [
@@ -1853,6 +1943,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1867,10 +1963,10 @@
    "id": "S017",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S017.lean",
    "verified": [
@@ -1969,6 +2065,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -1983,10 +2085,10 @@
    "id": "S018",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S018.lean",
    "verified": [
@@ -2085,6 +2187,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2099,10 +2207,10 @@
    "id": "S019",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S019.lean",
    "verified": [
@@ -2201,6 +2309,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2215,10 +2329,10 @@
    "id": "S020",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S020.lean",
    "verified": [
@@ -2317,6 +2431,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2331,10 +2451,10 @@
    "id": "S021",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S021.lean",
    "verified": [
@@ -2433,6 +2553,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2447,10 +2573,10 @@
    "id": "S022",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S022.lean",
    "verified": [
@@ -2549,6 +2675,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2563,10 +2695,10 @@
    "id": "S023",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S023.lean",
    "verified": [
@@ -2665,6 +2797,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2679,10 +2817,10 @@
    "id": "S024",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S024.lean",
    "verified": [
@@ -2781,6 +2919,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2795,10 +2939,10 @@
    "id": "S025",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S025.lean",
    "verified": [
@@ -2897,6 +3041,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -2911,10 +3061,10 @@
    "id": "S026",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S026.lean",
    "verified": [
@@ -3013,6 +3163,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3027,10 +3183,10 @@
    "id": "S027",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S027.lean",
    "verified": [
@@ -3129,6 +3285,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3143,10 +3305,10 @@
    "id": "S028",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S028.lean",
    "verified": [
@@ -3245,6 +3407,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3259,10 +3427,10 @@
    "id": "S029",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S029.lean",
    "verified": [
@@ -3361,6 +3529,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3375,10 +3549,10 @@
    "id": "S030",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S030.lean",
    "verified": [
@@ -3459,6 +3633,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3473,10 +3653,10 @@
    "id": "S031",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S031.lean",
    "verified": [
@@ -3485,6 +3665,38 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
+    }
+   ]
+  },
+  "proof:S032:e65476dea9d05afa19a1a51360315b0ed27e9407": {
+   "blob": "e65476dea9d05afa19a1a51360315b0ed27e9407",
+   "first": {
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
+   },
+   "id": "S032",
+   "kind": "proof",
+   "last": {
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
+   },
+   "path": "QPCP/Proofs/S032.lean",
+   "verified": [
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3499,10 +3711,10 @@
    "id": "S058",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S058.lean",
    "verified": [
@@ -3601,6 +3813,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3615,10 +3833,10 @@
    "id": "S059",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S059.lean",
    "verified": [
@@ -3717,6 +3935,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   },
@@ -3731,10 +3955,10 @@
    "id": "S060",
    "kind": "proof",
    "last": {
-    "commit": "6e27d290724ec0f54580f9e137105b6ab6706206",
-    "position": 203,
-    "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
-    "verifiedAt": "2026-11-29T08:43:48Z"
+    "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+    "position": 205,
+    "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+    "verifiedAt": "2026-11-29T09:34:36Z"
    },
    "path": "QPCP/Proofs/S060.lean",
    "verified": [
@@ -3833,6 +4057,12 @@
      "position": 203,
      "record": "records/6e27d290724ec0f54580f9e137105b6ab6706206.json",
      "verifiedAt": "2026-11-29T08:43:48Z"
+    },
+    {
+     "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+     "position": 205,
+     "record": "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json",
+     "verifiedAt": "2026-11-29T09:34:36Z"
     }
    ]
   }
@@ -3898,6 +4128,10 @@
   "records/bf22b099d7696b51a05145a0653c50c3e75ba526.json": {
    "commit": "bf22b099d7696b51a05145a0653c50c3e75ba526",
    "position": 173
+  },
+  "records/d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d.json": {
+   "commit": "d1fdc2f13ffc4d0d0c68eaa7d82e725556cb4e3d",
+   "position": 205
   },
   "records/fc57dd2c814eeb2140e2fe39e0cfe82eb10c2936.json": {
    "commit": "fc57dd2c814eeb2140e2fe39e0cfe82eb10c2936",
