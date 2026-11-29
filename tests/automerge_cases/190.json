@@ -41,9 +41,13 @@
  },
  "recorded_at": "2026-11-29 (read-only, from the GitHub API and this repository)",
  "snapshot": {
+  "captured_at": "2026-11-29T09:22:52Z",
   "claims": {
    "complete": true,
+   "expires_at": "2026-11-29T10:22:52Z",
    "holders": {},
+   "observed_at": "2026-11-29T09:22:52Z",
+   "provenance": "synthetic",
    "watermark": "synthetic"
   },
   "evidence": {
@@ -90,6 +94,7 @@
    "closing_issues": [
     64
    ],
+   "closing_issues_complete": true,
    "commits": [
     {
      "message": "Prove S033",
@@ -110,6 +115,7 @@
    "head_repo": "ApoorvaKatragadda/qpcp-proofs",
    "head_sha": "17265f5e62704c3725e0aa694738a1f94cce3eda",
    "labels": [],
+   "listing_complete": true,
    "number": 190,
    "state": "open"
   },
@@ -117,7 +123,7 @@
    "full_name": "nareshgoud274/qpcp-proofs",
    "id": 1469443592
   },
-  "schema": "qpcp-automerge-snapshot/1",
+  "schema": "qpcp-automerge-snapshot/2",
   "steps": {
    "S033": {
     "disputed": false,
@@ -136,12 +142,14 @@
   }
  },
  "synthetic": [
+  "captured_at (one minute before the recorded merge time)",
   "pr.state (open: the pre-merge moment)",
   "pr.generation (no opened/reopened event id was captured)",
   "steps.*.status, disputed, retired (as believed at the time; not captured)",
   "steps.*.issue (no main-controlled mapping exists: taken from the closing reference)",
-  "claims (no replay watermark was captured)",
+  "claims (no replay watermark was captured: watermark, provenance, observed_at and expires_at are synthetic)",
   "evidence (no trusted evidence producer existed: merge_sha and merge_tree unknown, written as zeros)",
-  "system (today's settings)"
+  "system (today's settings)",
+  "pr.listing_complete, pr.closing_issues_complete (the recorded lists were complete; no capture of manual links was made)"
  ]
 }

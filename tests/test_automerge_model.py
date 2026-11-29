@@ -17,6 +17,19 @@
      no health record, no main-controlled issue mapping). Turning one on alone changes nothing.
   4. Statically: the model reads nothing and writes nothing (no network, file, process or
      GitHub call), and automerge.yml is still a forced dry run with read-only permissions.
+  5. Review 195's probes (M1, M2): each reproduced counterexample now waits, or is never
+     would-merge.
+  6. Directed malformed and unknown-state cases (M1, M2), one field at a time, each MISSING,
+     WRONG-TYPED and CONTRADICTORY where that form exists, applied to a hypothetical
+     everything-on snapshot that is would-merge: identity, generation, listings, the claims
+     watermark, observation time and expiry (stale cases included), step status and issue,
+     closing-issue completeness, and every activation and evidence flag and integer. A case
+     field must make it "wait"; an activation or evidence field must stop "would-merge". Each case
+     is kept as a permanent fixture in tests/automerge_cases/malformed/ (written once with
+     --write-fixtures, never rewritten): every fixture file is checked, and every table entry
+     must have its fixture, byte-identical to the mutation.
+  7. The shadow's snapshot conforms to the schema, waits, and its output says it reads first
+     pages only and is not a complete view.
 """
 
 import copy
@@ -130,7 +143,7 @@ def refutation_of(v):
 
 
 def claims_incomplete(s):
-    s["claims"] = {"complete": False, "watermark": "stale", "holders": {}}
+    s["claims"]["complete"] = False
 
 
 def claimed_by_other(s):
@@ -289,13 +302,306 @@ def test_static():
     check("4. automerge.yml: the shadow report runs read-only", "python3 scripts/automerge_shadow.py" in wf)
 
 
+ALL_ON = None
+
+
+def all_on():
+    """#187 with every activation condition on: a hypothetical future in which it is would-merge."""
+    t = copy.deepcopy(CASES["187"]["snapshot"])
+    t["system"] = {"enabled": True, "kill_switch": False, "server_gate": True, "issue_mapping": "main-controlled",
+                   "health": {"state": "ok", "last_refresh": "succeeded"}}
+    t["evidence"]["synthetic"] = False
+    t["evidence"]["producer"] = "trusted-producer"
+    return t
+
+
+def test_review_probes():
+    base = CASES["187"]["snapshot"]
+
+    def run(f):
+        s = copy.deepcopy(base)
+        f(s)
+        return model.decide(s)
+
+    def gen_null(s):
+        s["pr"]["generation"] = None
+        s["evidence"]["pr_generation"] = None
+
+    for name, f in [("missing lifecycle identities that agree (both null)", gen_null),
+                    ("claims complete with no watermark",
+                     lambda s: s["claims"].update(complete=True, watermark=None, holders={})),
+                    ("an unknown settled-step status", lambda s: s["steps"]["S031"].update(status="unknown")),
+                    ("closing-link completeness omitted", lambda s: s["pr"].pop("closing_issues_complete"))]:
+        d = run(f)
+        check(f"5. M1 probe, {name}: wait, with a reason", d["decision"] == "wait" and not d["eligible_if_enabled"]
+              and d["case_reasons"], (d["decision"], d["case_reasons"]))
+
+    def strings(s):
+        s["system"] = {"enabled": "false", "kill_switch": False, "server_gate": "false",
+                       "issue_mapping": "main-controlled", "health": {"state": "ok", "last_refresh": "succeeded"}}
+        s["evidence"]["synthetic"] = False
+        s["evidence"]["producer"] = "trusted-producer"
+    d = run(strings)
+    check("5. M2 probe, the strings \"false\" as enabled and server_gate: never would-merge",
+          d["decision"] != "would-merge" and d["activation_reasons"], d)
+
+
+def _set(path, value):
+    def f(s):
+        *parent, last = path
+        o = s
+        for k in parent:
+            o = o[k]
+        o[last] = value
+    return f
+
+
+def _del(path):
+    def f(s):
+        *parent, last = path
+        o = s
+        for k in parent:
+            o = o[k]
+        del o[last]
+    return f
+
+
+def _both(*fs):
+    def f(s):
+        for g in fs:
+            g(s)
+    return f
+
+
+P, E, C, Y, ST = ("pr",), ("evidence",), ("claims",), ("system",), ("steps", "S031")
+W = "wait"          # a case field: the decision must be wait
+N = "no-merge"      # an activation or evidence field: never would-merge, with an activation reason
+MALFORMED = [
+    # identity
+    ("repository.id", "missing", _del(("repository", "id")), W),
+    ("repository.id", "wrong-typed", _set(("repository", "id"), "1469443592"), W),
+    ("repository.id", "wrong-typed (a boolean)", _set(("repository", "id"), True), W),
+    ("repository.id", "contradictory", _set(E + ("repository_id",), 1), W),
+    ("pr.number", "missing", _del(P + ("number",)), W),
+    ("pr.number", "wrong-typed (a boolean)", _set(P + ("number",), True), W),
+    ("pr.number", "out of range", _set(P + ("number",), 0), W),
+    ("pr.number", "contradictory", _set(E + ("pr_number",), 186), W),
+    ("pr.head_sha", "missing", _del(P + ("head_sha",)), W),
+    ("pr.head_sha", "wrong-typed (short)", _set(P + ("head_sha",), "0fb8291"), W),
+    ("pr.head_sha", "contradictory (not the last commit)", _set(P + ("commits",), [{"sha": "7" * 40, "message": "x"}]), W),
+    ("pr.head_sha", "contradictory (evidence)", _set(E + ("head_sha",), "8" * 40), W),
+    ("pr.listing_complete", "missing", _del(P + ("listing_complete",)), W),
+    ("pr.listing_complete", "wrong-typed", _set(P + ("listing_complete",), "true"), W),
+    ("pr.listing_complete", "unknown (false)", _set(P + ("listing_complete",), False), W),
+    # generation
+    ("pr.generation", "missing", _del(P + ("generation",)), W),
+    ("pr.generation", "unknown (null)", _set(P + ("generation",), None), W),
+    ("pr.generation", "unknown in both (null, null)", _both(_set(P + ("generation",), None),
+                                                          _set(E + ("pr_generation",), None)), W),
+    ("pr.generation", "wrong-typed", _set(P + ("generation",), 1), W),
+    ("pr.generation", "wrong form", _set(P + ("generation",), "synchronize:x"), W),
+    ("pr.generation", "contradictory", _set(E + ("pr_generation",), "reopened:2026-11-29T09:00:00Z"), W),
+    ("evidence.pr_generation", "missing", _del(E + ("pr_generation",)), W),
+    # the claims watermark, observation time and expiry
+    ("claims.complete", "missing", _del(C + ("complete",)), W),
+    ("claims.complete", "wrong-typed (a string)", _set(C + ("complete",), "true"), W),
+    ("claims.complete", "wrong-typed (1)", _set(C + ("complete",), 1), W),
+    ("claims.watermark", "missing", _del(C + ("watermark",)), W),
+    ("claims.watermark", "unknown (null)", _set(C + ("watermark",), None), W),
+    ("claims.watermark", "empty", _set(C + ("watermark",), ""), W),
+    ("claims.watermark", "wrong-typed", _set(C + ("watermark",), 5), W),
+    ("claims.provenance", "missing", _del(C + ("provenance",)), W),
+    ("claims.provenance", "unknown (null)", _set(C + ("provenance",), None), W),
+    ("claims.observed_at", "missing", _del(C + ("observed_at",)), W),
+    ("claims.observed_at", "unknown (null)", _set(C + ("observed_at",), None), W),
+    ("claims.observed_at", "wrong form", _set(C + ("observed_at",), "2026-11-29 08:30"), W),
+    ("claims.observed_at", "contradictory (after captured_at)", _set(C + ("observed_at",), "2026-11-29T09:00:00Z"), W),
+    ("claims.expires_at", "unknown (null)", _set(C + ("expires_at",), None), W),
+    ("claims.expires_at", "stale (expired before captured_at)", _set(C + ("expires_at",), "2026-11-29T08:30:00Z"), W),
+    ("claims.expires_at", "stale (expires exactly at captured_at)", _set(C + ("expires_at",), "2026-11-29T08:30:59Z"), W),
+    ("claims.holders", "wrong-typed", _set(C + ("holders",), {"S031": "84180901"}), W),
+    ("captured_at", "missing", _del(("captured_at",)), W),
+    ("captured_at", "wrong form", _set(("captured_at",), 1764405059), W),
+    # step status and issue
+    ("steps.S031", "missing", _del(ST), W),
+    ("steps.S031.status", "missing", _del(ST + ("status",)), W),
+    ("steps.S031.status", "unknown", _set(ST + ("status",), "unknown"), W),
+    ("steps.S031.status", "pending", _set(ST + ("status",), "pending"), W),
+    ("steps.S031.status", "wrong-typed (null)", _set(ST + ("status",), None), W),
+    ("steps.S031.status", "not an allowed value", _set(ST + ("status",), "Open"), W),
+    ("steps.S031.status", "contradictory (proved, no statement at M)",
+     _both(_set(ST + ("status",), "proved"), _set(ST + ("statement_at_M",), False)), W),
+    ("steps.S031.statement_at_M", "wrong-typed", _set(ST + ("statement_at_M",), 1), W),
+    ("steps.S031.disputed", "wrong-typed", _set(ST + ("disputed",), "false"), W),
+    ("steps.S031.retired", "missing", _del(ST + ("retired",)), W),
+    ("steps.S031.issue", "unknown (null)", _set(ST + ("issue",), None), W),
+    ("steps.S031.issue", "wrong-typed", _set(ST + ("issue",), "62"), W),
+    # closing-issue completeness
+    ("pr.closing_issues_complete", "missing", _del(P + ("closing_issues_complete",)), W),
+    ("pr.closing_issues_complete", "unknown (false)", _set(P + ("closing_issues_complete",), False), W),
+    ("pr.closing_issues_complete", "wrong-typed (a string)", _set(P + ("closing_issues_complete",), "true"), W),
+    ("pr.closing_issues_complete", "wrong-typed (1)", _set(P + ("closing_issues_complete",), 1), W),
+    ("pr.closing_issues_complete", "contradictory (the body closes #62, the complete list is empty)",
+     _set(P + ("closing_issues",), []), W),
+    ("pr.closing_issues", "wrong-typed", _set(P + ("closing_issues",), ["62"]), W),
+    # other case fields, strictly typed
+    ("pr.draft", "wrong-typed", _set(P + ("draft",), 0), W),
+    ("pr.author_is_maintainer", "wrong-typed", _set(P + ("author_is_maintainer",), "false"), W),
+    ("pr.changed_files", "wrong-typed (a boolean)", _set(P + ("changed_files",), True), W),
+    ("other_results[0].verified", "wrong-typed", _set(("other_results",),
+                                                     [{"pr": 998, "step": "S031", "kind": "refutation", "verified": "no"}]), W),
+    ("snapshot", "an unknown top-level key", _set(("note",), "x"), W),
+    ("pr", "an unknown key", _set(P + ("auto_merge",), True), W),
+    ("schema", "the old schema id", _set(("schema",), "qpcp-automerge-snapshot/1"), W),
+    # activation flags (M2): strict booleans
+    ("system.enabled", "missing", _del(Y + ("enabled",)), N),
+    ("system.enabled", "wrong-typed (\"true\")", _set(Y + ("enabled",), "true"), N),
+    ("system.enabled", "wrong-typed (\"false\")", _set(Y + ("enabled",), "false"), N),
+    ("system.enabled", "wrong-typed (1)", _set(Y + ("enabled",), 1), N),
+    ("system.enabled", "off (false)", _set(Y + ("enabled",), False), N),
+    ("system.kill_switch", "missing", _del(Y + ("kill_switch",)), N),
+    ("system.kill_switch", "unknown (null)", _set(Y + ("kill_switch",), None), N),
+    ("system.kill_switch", "wrong-typed (0)", _set(Y + ("kill_switch",), 0), N),
+    ("system.kill_switch", "wrong-typed (\"false\")", _set(Y + ("kill_switch",), "false"), N),
+    ("system.kill_switch", "on (true)", _set(Y + ("kill_switch",), True), N),
+    ("system.server_gate", "wrong-typed (\"true\")", _set(Y + ("server_gate",), "true"), N),
+    ("system.server_gate", "wrong-typed (1)", _set(Y + ("server_gate",), 1), N),
+    ("system.server_gate", "missing", _del(Y + ("server_gate",)), N),
+    ("system.issue_mapping", "wrong-typed", _set(Y + ("issue_mapping",), True), N),
+    ("system.issue_mapping", "unknown (null)", _set(Y + ("issue_mapping",), None), N),
+    ("system.health", "wrong-typed (a string)", _set(Y + ("health",), "ok"), N),
+    ("system.health", "unknown (null)", _set(Y + ("health",), None), N),
+    ("system.health.last_refresh", "missing", _del(Y + ("health", "last_refresh")), N),
+    ("system.health.state", "not ok", _set(Y + ("health", "state"), "ambiguous send"), N),
+    ("system", "an unknown key", _set(Y + ("force",), True), N),
+    # evidence fields (M2): strict booleans and validated integers
+    ("evidence.synthetic", "missing", _del(E + ("synthetic",)), N),
+    ("evidence.synthetic", "wrong-typed (\"false\")", _set(E + ("synthetic",), "false"), N),
+    ("evidence.synthetic", "wrong-typed (0)", _set(E + ("synthetic",), 0), N),
+    ("evidence.synthetic", "contradictory (synthetic, from the trusted producer)", _set(E + ("synthetic",), True), N),
+    ("evidence.producer", "missing", _del(E + ("producer",)), N),
+    ("evidence.producer", "wrong-typed", _set(E + ("producer",), 1), N),
+    ("evidence.run_id", "missing", _del(E + ("run_id",)), N),
+    ("evidence.run_id", "wrong-typed (a boolean)", _set(E + ("run_id",), True), N),
+    ("evidence.run_id", "wrong-typed (a string)", _set(E + ("run_id",), "46242222792"), N),
+    ("evidence.run_id", "out of range (0)", _set(E + ("run_id",), 0), N),
+    ("evidence.run_id", "out of range (negative)", _set(E + ("run_id",), -1), N),
+    ("evidence.run_attempt", "wrong-typed (a boolean)", _set(E + ("run_attempt",), True), N),
+    ("evidence.run_attempt", "wrong-typed (a float)", _set(E + ("run_attempt",), 1.0), N),
+    ("evidence.run_attempt", "out of range (0)", _set(E + ("run_attempt",), 0), N),
+    ("evidence.run_attempt", "contradictory (the jobs ran in attempt 1)", _set(E + ("run_attempt",), 2), W),
+    ("evidence.jobs.check.attempt", "wrong-typed (a string)", _set(E + ("jobs", "check", "attempt"), "1"), N),
+    ("evidence.jobs.check.attempt", "wrong-typed (a boolean)", _set(E + ("jobs", "check", "attempt"), True), N),
+    ("evidence.jobs.check", "missing", _del(E + ("jobs", "check")), W),
+    ("evidence.merge_sha", "wrong-typed", _set(E + ("merge_sha",), None), N),
+    ("evidence.merge_parents", "wrong-typed", _set(E + ("merge_parents",), "94a965a 0fb8291"), N),
+    ("evidence", "an unknown key", _set(E + ("verified",), True), N),
+]
+
+MALFORMED_DIR = ROOT / "tests" / "automerge_cases" / "malformed"
+
+
+def _slug(field, form):
+    return re.sub(r"[^a-z0-9]+", "-", f"{field} {form}".lower()).strip("-")[:90]
+
+
+def _fixture(field, form, f, want):
+    s = all_on()
+    f(s)
+    return {"field": field, "form": form, "expect": want, "base": "#187 with every activation condition on",
+            "snapshot": s}
+
+
+def write_fixtures():
+    MALFORMED_DIR.mkdir(exist_ok=True)
+    made = 0
+    for i, (field, form, f, want) in enumerate(MALFORMED):
+        p = MALFORMED_DIR / f"{_slug(field, form)}.json"
+        if not p.exists():                      # permanent: never rewritten once recorded
+            p.write_text(json.dumps(_fixture(field, form, f, want), indent=1, sort_keys=True) + "\n")
+            made += 1
+    print(f"{made} new fixture(s) in {MALFORMED_DIR.relative_to(ROOT)}")
+
+
+def _judge(d, want):
+    if want == W:
+        return d["decision"] == "wait" and not d["eligible_if_enabled"] and bool(d["case_reasons"])
+    return d["decision"] != "would-merge" and bool(d["activation_reasons"])
+
+
+def test_malformed():
+    d = model.decide(all_on())
+    check("6. the everything-on base is would-merge (so each case below is a real counterexample)",
+          d["decision"] == "would-merge", d)
+    check("6. the everything-on base conforms to the schema", model.schema_errors(all_on()) == [],
+          model.schema_errors(all_on()))
+    for field, form, f, want in MALFORMED:
+        p = MALFORMED_DIR / f"{_slug(field, form)}.json"
+        rec = json.loads(p.read_text()) if p.exists() else None
+        check(f"6. {field}, {form}: fixture kept, identical to the mutation",
+              rec == _fixture(field, form, f, want), p.name)
+    files = sorted(MALFORMED_DIR.glob("*.json"))
+    check(f"6. {len(files)} permanent fixtures, at least one per table entry",
+          len(files) >= len(MALFORMED) and len({_slug(a, b) for a, b, _, _ in MALFORMED}) == len(MALFORMED),
+          (len(files), len(MALFORMED)))
+    for p in files:
+        rec = json.loads(p.read_text())
+        d = model.decide(rec["snapshot"])
+        check(f"6. fixture {p.stem}: {rec['expect']}", _judge(d, rec["expect"]),
+              (d["decision"], d["case_reasons"][:3], d["activation_reasons"][:3]))
+
+
+def test_shadow():
+    spec = importlib.util.spec_from_file_location("automerge_shadow", ROOT / "scripts" / "automerge_shadow.py")
+    sh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sh)
+    rec = CASES["187"]["recorded"]
+    repo = "nareshgoud274/qpcp-proofs"
+    responses = {
+        f"/repos/{repo}/pulls/187": {"state": "open", "draft": False, "changed_files": 1, "body": "Closes #62\n",
+                                     "labels": [], "author_association": "NONE", "user": {"id": 84180901},
+                                     "base": {"ref": "main", "sha": rec["base_sha_at_merge_time_of_api"],
+                                              "repo": {"id": 1469443592, "full_name": repo}},
+                                     "head": {"sha": rec["head_sha"], "ref": "prove-S031",
+                                              "repo": {"full_name": "ApoorvaKatragadda/qpcp-proofs"}}},
+        f"/repos/{repo}/pulls/187/files?per_page=100": rec["files"],
+        f"/repos/{repo}/pulls/187/commits?per_page=100": [{"sha": rec["head_sha"], "commit": {"message": "Prove S031"}}],
+        f"/repos/{repo}/pulls/187/reviews?per_page=100": [],
+        f"/repos/{repo}/contents/.github/workflows/check.yml?ref={'a' * 40}": {"sha": "b" * 40},
+    }
+    real = sh.get
+    sh.get = lambda path, token: responses[path]
+    try:
+        snap = sh.snapshot(repo, 187, "t", "a" * 40, [{"id": "S031"}], "def S031 : Prop", {"steps": [
+            {"id": "S031", "status": "open"}]}, "2026-11-30T00:00:00Z")
+    finally:
+        sh.get = real
+    check("7. the shadow's snapshot conforms to the schema", model.schema_errors(snap) == [], model.schema_errors(snap))
+    d = model.decide(snap)
+    check("7. ... and waits, with the unknown generation, claims and evidence among its reasons",
+          d["decision"] == "wait" and any("generation is unknown" in r for r in d["case_reasons"])
+          and any("claims" in r for r in d["case_reasons"]), d["case_reasons"])
+    check("7. a full first page of files is not a complete listing",
+          "len(x) < PAGE" in (ROOT / "scripts" / "automerge_shadow.py").read_text())
+    src = (ROOT / "scripts" / "automerge_shadow.py").read_text()
+    check("7. the shadow's output says it reads first pages only and is not a complete view",
+          "first pages only, not a complete view" in sh.LIMITS and "print(f\"Shadow report, read-only: {LIMITS}.\")" in src
+          and '"complete_view": False' in src)
+
+
 def main():
+    if sys.argv[1:] == ["--write-fixtures"]:
+        write_fixtures()
+        return 0
     print("The automatic-merge decision model (read-only; not a merger)")
     try:
         test_known()
         test_adversarial()
         test_not_vacuous()
         test_static()
+        test_review_probes()
+        test_malformed()
+        test_shadow()
     except Exception as e:
         import traceback
         traceback.print_exc()
