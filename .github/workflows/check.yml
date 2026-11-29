@@ -213,6 +213,9 @@ jobs:
       - name: A contribution is a regular file, read within its bound
         run: python3 -I tests/test_contribution_files.py
 
+      - name: The verification-skip contract (#176; not turned on)
+        run: python3 -I tests/test_verify_skip.py
+
       - name: Verifier runs do not share state; replay-only accepts nothing
         run: python3 -I tests/test_verifier_runs.py
 
