@@ -55,14 +55,22 @@ STEP = re.compile(r"^S\d{3,6}$")
 PATH = re.compile(r"^QPCP/(Proofs|Refutations)/(S\d{3,6})\.lean$")
 LEMMA = re.compile(r"^QPCP/Lemmas/L\d{1,9}\.lean$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
-CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)", re.I)
+# A closing keyword, then an issue reference in any form GitHub links: #n, owner/repo#n, or an issue URL.
+CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s+"
+                     r"(?:https?://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)|(?:([\w.-]+/[\w.-]+))?#(\d+))", re.I)
 HOLD_LABELS = ("disputed", "needs-maintainer")
 EXPECTED_JOBS = ("pull request", "check")
 WORKFLOW = ".github/workflows/check.yml"
 
 
-def _closing(text):
-    return {int(n) for n in CLOSING.findall(text or "")}
+def _closing(text, repo):
+    """Every issue a closing keyword in `text` names: ("here", n) for this repository, ("other", ref)
+    for another repository's issue (which a merge here may still close: always manual)."""
+    out = set()
+    for url_repo, url_n, ref_repo, ref_n in CLOSING.findall(text or ""):
+        where, n = (url_repo, url_n) if url_n else (ref_repo, ref_n)
+        out.add(("here", int(n)) if not where or where.lower() == repo.lower() else ("other", f"{where}#{n}"))
+    return out
 
 
 def decide(s):
@@ -146,10 +154,11 @@ def _decide(s, out, case, activation):
     issue = st.get("issue") if st else None
     if pr.get("closing_issues_complete") is False:
         wait.append("the effective closing issues (manual links included) could not be read")
-    closes = set(pr["closing_issues"]) | _closing(pr["body"])
-    if issue is None or closes != {issue}:
-        manual.append(f"the issues it would close are {sorted(closes)}, not exactly {sid}'s issue #{issue}")
-    keyed = [c["sha"][:7] for c in pr["commits"] if _closing(c["message"])]
+    repo = s["repository"]["full_name"]
+    closes = {("here", n) for n in pr["closing_issues"]} | _closing(pr["body"], repo)
+    if issue is None or closes != {("here", issue)}:
+        manual.append(f"the issues it would close are {sorted(map(str, closes))}, not exactly {sid}'s issue #{issue}")
+    keyed = [c["sha"][:7] for c in pr["commits"] if _closing(c["message"], repo)]
     if keyed:
         manual.append(f"a commit message carries a closing keyword ({', '.join(keyed)})")
 

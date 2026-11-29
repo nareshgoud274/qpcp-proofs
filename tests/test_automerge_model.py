@@ -207,6 +207,11 @@ ADVERSARIAL = [
     ("the body was edited to close nothing (a late edit seen at the read)",
      lambda s: (body("A proof.")(s), linked([])(s)), "manual"),
     ("a manually linked closing issue as well", linked([62, 7]), "manual"),
+    ("the body closes another issue by URL", body("Closes #62\nFixes https://github.com/nareshgoud274/qpcp-proofs/issues/5"), "manual"),
+    ("the body closes the step's issue by URL only", body("Closes https://github.com/nareshgoud274/qpcp-proofs/issues/62"), "eligible"),
+    ("the body names #62 of another repository", body("Closes other/repo#62"), "manual"),
+    ("a commit message closes an issue by URL", lambda s: s["pr"]["commits"].append(
+        {"sha": "6" * 40, "message": "Resolves https://github.com/x/y/issues/1"}), "manual"),
     ("a commit message carries a closing keyword", commit_keyword, "manual"),
     ("a partial rerun mixing attempts", partial_rerun, "wait"),
     ("an expected job failed", failed_job, "wait"),

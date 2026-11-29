@@ -66,7 +66,7 @@ jobs:
       - name: Shadow report of the decision model (read-only)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/automerge_shadow.py || true
+        run: python3 scripts/automerge_shadow.py
 
       # Merges made with the workflow token do not trigger push workflows, so
       # dispatch the ones a merge should start (workflow_dispatch is allowed
