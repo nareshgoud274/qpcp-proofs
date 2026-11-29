@@ -102,8 +102,12 @@ attempted=0   # set just before this run asks for a guest under its own, fresh n
 guest_state() {
   case "$mode" in
     docker)
-      if look=$(docker container inspect "$name" 2>&1 >/dev/null); then echo present
-      else case "$look" in *"No such container"*|*"No such object"*) echo absent ;; *) echo unknown ;; esac; fi ;;
+      # From the exit status and the listed names, never from the CLI's (English) error text:
+      # a listing that succeeds names the guest exactly (present) or does not (absent); a
+      # listing that fails is unknown.
+      if names=$(docker ps -a --filter "name=$name" --format '{{.Names}}' 2>/dev/null); then
+        if printf '%s\n' "$names" | grep -qx "$name"; then echo present; else echo absent; fi
+      else echo unknown; fi ;;
     lima)
       if list=$("$LIMACTL" list --quiet 2>/dev/null); then
         if printf '%s\n' "$list" | grep -qx "$name"; then echo present; else echo absent; fi
