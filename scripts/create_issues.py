@@ -37,6 +37,9 @@ def main():
         extra = ""
         if s.get("exercise") is True:
             extra += "- First-contribution exercise: short, and a good way to learn the workflow\n"
+        if s.get("admission"):
+            extra += ("- Maintainer-admitted statement; unproved; not reviewed by a specialist. "
+                      f"Admission record: `{s['admission']['record']}`\n")
         if s.get("background"):
             extra += f"- Suggested background (not needed by the proof): {', '.join(s['background'])}\n"
         body = (

@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Maintainer-admitted founding steps (MAINTAINERS.md, "Admitting founding steps").
+
+  1. Every step from S061 on has an admission; S001-S060 have none. Each
+     admission names a known kind and class and its record at exactly
+     admissions/<id>.md, a regular file.
+  2. Each record carries the standing line, its stable id, the statement
+     exactly as QPCP/Statements.lean has it, the class and count kind of
+     steps.json, the Mathlib pin of lake-manifest.json, and every required
+     section; it contains no proof.
+  3. Statements and steps agree: every `def Sxxx : Prop` has one steps.json
+     entry and every entry one definition; ids are unique and in order, so a
+     dropped candidate leaves a gap and no id is reused.
+  4. admission_of refuses malformed admissions: unknown kind or class, a record
+     at another path, a missing record, a record that is a symbolic link.
+  5. The feed counts admitted steps by kind, apart from each other and from the
+     unclassified earlier steps; retired steps and lemmas are in neither, and a
+     step carries its admission and admission commit.
+  6. The site's line follows the status: "unproved" while open or claimed,
+     never once proved; a formal proof is not called a specialist's review.
+     The counts line names the three kinds and the unclassified steps.
+  7. create_issues.py puts the standing line and the record in a new issue.
+"""
+
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_status as bs  # noqa: E402
+
+LINE = "Maintainer-admitted statement; unproved; not reviewed by a specialist."
+SECTIONS = ["## Provenance", "## Statement", "## Plain sentence", "## Hypotheses", "## Empty and zero cases",
+            "## Narrower scope", "## Relationship to existing steps", "## Relationship to the pinned Mathlib",
+            "## Intended use", "## Why it is a separately counted step", "## Not established"]
+CLASS_TEXT = {"definitional": "(i) definitional", "lemma": "(ii) genuine lemma", "program-step": "(iii) a specific step"}
+KIND_TEXT = {"exercise": "exercise", "library-application": "library application or corollary",
+             "program-target": "program target"}
+
+failures = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        failures.append(name)
+        if detail:
+            print("     ", str(detail)[:600])
+
+
+steps = json.loads((ROOT / "steps.json").read_text())
+src = (ROOT / "QPCP" / "Statements.lean").read_text()
+pin = next(p["rev"] for p in json.loads((ROOT / "lake-manifest.json").read_text())["packages"] if p["name"] == "mathlib")
+
+# 1.
+admitted = [s for s in steps if "admission" in s]
+check("1. every step from S061 on has an admission, and none before",
+      all(("admission" in s) == (int(s["id"][1:]) >= 61) for s in steps), [s["id"] for s in admitted])
+valid = {s["id"]: bs.admission_of(s, ROOT) for s in admitted}
+check("1. each admission is well formed, with its record at admissions/<id>.md",
+      all(valid.values()), [k for k, v in valid.items() if not v])
+
+# 2.
+for s in admitted:
+    sid, a = s["id"], s["admission"]
+    rec = (ROOT / a["record"]).read_text() if (ROOT / a["record"]).is_file() else ""
+    body = re.search(rf"^def {sid} : Prop :=\n(.*?)(?=\n\n|\nend )", src, re.S | re.M)
+    problems = []
+    if LINE not in rec:
+        problems.append("standing line")
+    if f"| Stable id | `{sid}`" not in rec:
+        problems.append("stable id")
+    if not body or f"def {sid} : Prop :=\n{body.group(1).rstrip()}\n```" not in rec:
+        problems.append("statement differs from QPCP/Statements.lean")
+    if f"| Class (reviewer) | {CLASS_TEXT[a['class']]}" not in rec:
+        problems.append("class")
+    if f"| Counted as | {KIND_TEXT[a['kind']]} |" not in rec:
+        problems.append("kind")
+    if pin not in rec:
+        problems.append("Mathlib pin")
+    problems += [h for h in SECTIONS if h not in rec]
+    if re.search(r"\btheorem\s+QPCP\.Proof|:=\s*by\b|^\s*(simp|rw|exact|intro|apply)\b", rec, re.M):
+        problems.append("proof text")
+    check(f"2. {sid}'s record is complete and matches the statement", not problems, problems)
+
+# 3.
+defs = re.findall(r"^def (S\d{3}) : Prop", src, re.M)
+ids = [s["id"] for s in steps]
+check("3. Statements.lean and steps.json name the same steps, in the same order", defs == ids,
+      sorted(set(defs) ^ set(ids)))
+check("3. ids are unique and increasing (a dropped candidate leaves a gap; no id is reused)",
+      len(set(ids)) == len(ids) and [int(i[1:]) for i in ids] == sorted(int(i[1:]) for i in ids))
+
+# 4.
+with tempfile.TemporaryDirectory() as t:
+    root = Path(t)
+    (root / "admissions").mkdir()
+    (root / "admissions" / "S900061.md").write_text("x")
+    (root / "elsewhere.md").write_text("x")
+    (root / "admissions" / "S900062.md").symlink_to(root / "elsewhere.md")
+
+    def adm(sid="S900061", **kw):
+        a = {"kind": "exercise", "class": "lemma", "record": f"admissions/{sid}.md"}
+        a.update(kw)
+        return bs.admission_of({"id": sid, "admission": a}, root)
+
+    check("4. a well-formed admission is accepted", adm() == {"kind": "exercise", "class": "lemma",
+                                                              "record": "admissions/S900061.md"}, adm())
+    check("4. unknown kind, unknown class, other path, missing record, symbolic link: all refused",
+          [adm(kind="target"), adm(**{"class": "ii"}), adm(record="elsewhere.md"), adm("S900063"), adm("S900062"),
+           bs.admission_of({"id": "S900061", "admission": "exercise"}, root)] == [None] * 6)
+
+# 5.
+tree = {"steps": [{"id": i, "title": i, "section": "S", "difficulty": 1, "deps": [], "program": "foundations"}
+                  for i in ("S001", "S002", "S003")] +
+                 [{"id": "S900061", "title": "a", "section": "S", "difficulty": 1, "deps": [], "program": "foundations"},
+                  {"id": "S900062", "title": "b", "section": "S", "difficulty": 1, "deps": [], "program": "foundations",
+                   "retired": True},
+                  {"id": "S900063", "title": "c", "section": "S", "difficulty": 2, "deps": [], "program": "foundations"}],
+        "admissions": {"S900061": {"kind": "exercise", "class": "lemma", "record": "admissions/S900061.md",
+                                   "commit": "a" * 40},
+                       "S900062": {"kind": "exercise", "class": "lemma", "record": "admissions/S900062.md",
+                                   "commit": "b" * 40},
+                       "S900063": {"kind": "program-target", "class": "program-step",
+                                   "record": "admissions/S900063.md", "commit": "c" * 40}},
+        "programs": [{"id": "foundations", "title": "Foundations", "open": True}], "retired": set(),
+        "barriers": [], "lemmas": [{"id": "L7", "program": "foundations", "title": "x"}],
+        "proofs": {}, "refutations": {}, "commit": "d" * 40}
+doc = bs.assemble(tree, [], [], [], [], record={"commit": "d" * 40, "results": []})
+c = doc["count"]
+check("5. admitted steps counted by kind, apart from the unclassified earlier steps",
+      c["admitted"] == {"exercise": 1, "library-application": 0, "program-target": 1} and c["unclassified"] == 3,
+      (c.get("admitted"), c.get("unclassified")))
+by = {s["id"]: s for s in doc["steps"]}
+check("5. a step carries its admission and admission commit; an earlier step and a lemma carry none",
+      by["S900063"]["admission"]["commit"] == "c" * 40 and by["S900063"]["admission"]["kind"] == "program-target"
+      and by["S001"]["admission"] is None and by["L7"]["admission"] is None, by["S900063"])
+
+# 6.
+def run_js(expr):
+    site = (ROOT / "docs" / "assets" / "site.js").read_text()
+    if shutil.which("node"):
+        r = subprocess.run(["node", "-e", "var window = {};\n" + site + "\nconsole.log(" + expr + ");"],
+                           capture_output=True, text=True, timeout=60)
+    else:
+        r = subprocess.run(["osascript", "-l", "JavaScript", "-e", "var window = {};\n" + site + "\n" + expr + ";"],
+                           capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise RuntimeError(r.stderr)
+    return json.loads(r.stdout)
+
+
+a = '{admission: {kind: "exercise", "class": "lemma", record: "admissions/S061.md"}'
+lines = run_js("JSON.stringify([" + ", ".join(
+    f"window.QPCP.admissionLine({a}, status: {json.dumps(st)}, reviewed: {rv}}})"
+    for st, rv in (("open", "false"), ("claimed", "false"), ("proved", "false"), ("pending", "false"),
+                   ("proved", "true"))) + ", window.QPCP.admissionLine({status: 'open'}), "
+    "window.QPCP.admissionCounts({admitted: {exercise: 4, 'library-application': 2, 'program-target': 2}, unclassified: 60})])")
+check("6. open and claimed: the exact standing line", lines[0] == LINE and lines[1] == LINE, lines[:2])
+check("6. proved: never 'unproved', a formal verification only, still not a specialist's review",
+      "unproved" not in lines[2] and "formal verification only" in lines[2]
+      and "not reviewed by a specialist" in lines[2], lines[2])
+check("6. pending says pending; a human specialist's review is named only when recorded",
+      "pending verification" in lines[3] and "unproved" not in lines[3]
+      and lines[4].endswith("reviewed by a human specialist."), lines[3:5])
+check("6. a step without an admission has no line", lines[5] == "", lines[5])
+check("6. the counts line: 4 exercises, 2 library applications or corollaries, 2 program targets, 60 unclassified",
+      "4 exercises" in lines[6] and "2 library applications or corollaries" in lines[6]
+      and "2 program targets" in lines[6] and "60 earlier founding steps unclassified" in lines[6], lines[6])
+
+# 7.
+spec = importlib.util.spec_from_file_location("create_issues", ROOT / "scripts" / "create_issues.py")
+ci = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ci)
+made = []
+
+
+def fake_gh(*args):
+    if args[:2] == ("issue", "list"):
+        return json.dumps([{"title": f"{s['id']}: x"} for s in steps if s["id"] != "S098"])
+    made.append(args)
+    return ""
+
+
+ci.gh, ci.time.sleep = fake_gh, (lambda s: None)
+ci.main()
+body = made[0][made[0].index("--body") + 1] if made else ""
+check("7. a new issue carries the standing line and its admission record",
+      len(made) == 1 and LINE in body and "admissions/S098.md" in body and made[0][3].startswith("S098:"), made)
+
+print()
+print(f"{len(failures)} failed" if failures else "all passed")
+sys.exit(1 if failures else 0)

@@ -98,7 +98,8 @@
       d.count.proved + " proved, " + (d.count.refuted || 0) + " refuted, " +
       (d.count.proposals || 0) + " proposed and awaiting statement review, " +
       (d.count.disputed || 0) + " under report. " +
-      (d.count.humanReviewed || 0) + " reviewed by a human specialist.";
+      (d.count.humanReviewed || 0) + " reviewed by a human specialist." +
+      (Q.admissionCounts(d.count) ? " " + Q.admissionCounts(d.count) : "");
     document.getElementById("n-claimed").textContent = d.count.claimed;
     document.getElementById("n-open").textContent = d.count.open;
     var nPeople = Object.keys(d.people).length;

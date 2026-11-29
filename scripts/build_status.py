@@ -181,6 +181,28 @@ def previous_credits(status):
     return out
 
 
+ADMISSION_KINDS = ("exercise", "library-application", "program-target")
+ADMISSION_CLASSES = ("definitional", "lemma", "program-step")
+
+
+def admission_of(step, root):
+    """A founding step's admission (MAINTAINERS.md), or None if it has none or a malformed one.
+
+    Valid only with a known kind and class and a record at exactly
+    admissions/<id>.md that exists as a regular file (not a link). Steps
+    S001-S060 predate admission records and have none: they are unclassified,
+    never counted as program targets by default."""
+    a = step.get("admission")
+    if not isinstance(a, dict):
+        return None
+    path = f"admissions/{step.get('id')}.md"
+    f = root / path
+    if (a.get("kind") not in ADMISSION_KINDS or a.get("class") not in ADMISSION_CLASSES
+            or a.get("record") != path or f.is_symlink() or not f.is_file()):
+        return None
+    return {"kind": a["kind"], "class": a["class"], "record": path}
+
+
 def read_tree(root=ROOT):
     """Everything the status needs from the working tree."""
     def load(name, default):
@@ -197,8 +219,15 @@ def read_tree(root=ROOT):
             "program": program.group(1) if program else "",
             "title": plain.group(1) if plain else path.stem,
         })
+    steps = load("steps.json", [])
+    admissions = {s["id"]: a for s in steps for a in [admission_of(s, root)] if a}
+    # The admission commit: the commit on HEAD's history that added the record.
+    admitted = added_commits(root, [a["record"] for a in admissions.values()])
+    for a in admissions.values():
+        a["commit"] = admitted.get(a["record"], "")
     return {
-        "steps": load("steps.json", []),
+        "steps": steps,
+        "admissions": admissions,
         "programs": load("programs.json", []),
         "retired": set(load("retired.json", [])),
         "reviewers": load("reviewers.json", []),
@@ -363,12 +392,13 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         "exercise": s.get("exercise") is True,
         "difficulty": s.get("difficulty"), "deps": list(s.get("deps", [])),
         "background": list(s.get("background", [])),
+        "admission": tree.get("admissions", {}).get(s["id"]),
     } for s in tree["steps"]]
     rows += [{
         "id": l["id"], "title": l["title"], "program": l["program"],
         "section": program_title.get(l["program"], l["program"] or "Other"),
         "retired": False, "replacedBy": "", "exercise": False,
-        "difficulty": None, "deps": [], "background": [],
+        "difficulty": None, "deps": [], "background": [], "admission": None,
     } for l in tree["lemmas"]]
 
     people = {}
@@ -378,7 +408,10 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
             people.setdefault(who, {"proved": [], "refuted": [], "stated": []})[kind].append(sid)
 
     count = {"proved": 0, "refuted": 0, "pending": 0, "claimed": 0, "open": 0, "retired": 0, "disputed": 0,
-             "humanReviewed": 0}
+             "humanReviewed": 0,
+             # Admitted founding steps by kind, counted apart (a step is in exactly one);
+             # founding steps without an admission record are "unclassified".
+             "admitted": {k: 0 for k in ADMISSION_KINDS}, "unclassified": 0}
     per_program, out_steps = {}, []
     for r in rows:
         sid = r["id"]
@@ -439,6 +472,11 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         if reviewed:
             count["humanReviewed"] += 1
         count[status] += 1
+        if sid.startswith("S") and status != "retired":
+            if r["admission"]:
+                count["admitted"][r["admission"]["kind"]] += 1
+            else:
+                count["unclassified"] += 1
         if disputed:
             count["disputed"] += 1
         tally = per_program.setdefault(r["program"], {"proved": 0, "refuted": 0, "pending": 0, "claimed": 0, "open": 0, "retired": 0})
@@ -448,6 +486,8 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
             "status": status, "who": who, "when": when, "disputed": disputed, "reviewed": reviewed,
             "replacedBy": r["replacedBy"], "statedBy": stated["who"] if stated else "",
             "exercise": r["exercise"], "difficulty": r["difficulty"],
+            # Maintainer admission (admissions/<id>.md): kind, class, record and the commit that added it.
+            "admission": r["admission"],
             # Filled in below, once every step's status is known.
             "deps": r["deps"], "background": r["background"],
             "claim": claim,
