@@ -46,6 +46,8 @@ def isolate(prefix="qpcp-test-"):
         return BASE
     for k in [k for k in os.environ if k.startswith("GIT_")]:
         del os.environ[k]
+    # The Lean toolchain stays where it was installed: elan finds it through ELAN_HOME, not the new HOME.
+    os.environ.setdefault("ELAN_HOME", str(Path.home() / ".elan"))
     BASE = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
     home, tmp = BASE / "home", BASE / "tmp"
     home.mkdir()
