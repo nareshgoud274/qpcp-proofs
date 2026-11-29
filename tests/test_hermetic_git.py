@@ -44,10 +44,14 @@ if not hermetic_git.is_child():
     check("1. no inherited GIT_* variable survives except the helper's own",
           {k for k in os.environ if k.startswith("GIT_")} <=
           {"GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_CEILING_DIRECTORIES", "GIT_TERMINAL_PROMPT",
+           "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1",
            *hermetic_git.IDENTITY}, sorted(k for k in os.environ if k.startswith("GIT_")))
     check("1. private HOME and temporary root, with the ceiling there",
           os.environ["HOME"].startswith(str(base)) and tempfile.gettempdir().startswith(str(base))
           and os.environ["GIT_CEILING_DIRECTORIES"] == str(base) and os.environ["GIT_CONFIG_GLOBAL"] == os.devnull, "")
+    check("1. background auto-gc and maintenance are off (they race a fixture's commits)",
+          subprocess.run(["git", "config", "gc.auto"], capture_output=True, text=True).stdout.strip() == "0"
+          and subprocess.run(["git", "config", "maintenance.auto"], capture_output=True, text=True).stdout.strip() == "false", "")
     hermetic_git.self_check(Path(__file__).resolve(), check)
     # 3. the same file, leaky, must be caught.
     os.environ["QPCP_HERMETIC_TEST_LEAKY"] = "1"

@@ -14,7 +14,8 @@ writing commits into a decoy repository through exactly those variables.
   * makes one private root and puts every temporary folder under it
     (tempfile.tempdir), with GIT_CEILING_DIRECTORIES at that root, so no
     fixture can discover a repository above it;
-  * sets a fixed identity and turns off prompts.
+  * sets a fixed identity, turns off prompts, and turns off background auto-gc and
+    maintenance, which otherwise pack a fixture's objects concurrently with the test.
 
 `self_check(script, check)` is the decoy self-check: it reruns the whole test
 script in a child whose environment points GIT_DIR, GIT_WORK_TREE,
@@ -54,6 +55,11 @@ def isolate(prefix="qpcp-test-"):
     tmp.mkdir()
     os.environ.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), GIT_CONFIG_NOSYSTEM="1",
                       GIT_CONFIG_GLOBAL=os.devnull, GIT_CEILING_DIRECTORIES=str(BASE), GIT_TERMINAL_PROMPT="0",
+                      # No background auto-gc or maintenance: after a few hundred fixture commits, git
+                      # packs objects in a detached process while the test goes on committing and then
+                      # deletes the folder ("bad tree object HEAD", "Directory not empty: objects").
+                      GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="gc.auto", GIT_CONFIG_VALUE_0="0",
+                      GIT_CONFIG_KEY_1="maintenance.auto", GIT_CONFIG_VALUE_1="false",
                       **IDENTITY)
     tempfile.tempdir = str(tmp)
     atexit.register(shutil.rmtree, BASE, True)
