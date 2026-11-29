@@ -43,6 +43,11 @@
 # and the tests/merged/ fixtures are rewritten from S030/S031 to them in the
 # copy only. No Lean file on main changes.
 set -uo pipefail
+# Hermetic Git (as tests/hermetic_git.py): no inherited GIT_* variable (GIT_DIR, GIT_WORK_TREE,
+# GIT_INDEX_FILE, ...) can redirect the disposable copy's init and commit, and no system or global
+# config applies. HOME is kept: the toolchain and the sandbox tools live under it.
+for _v in $(compgen -e | grep '^GIT_' || true); do unset "$_v"; done
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 cd "$(dirname "$0")/.."
 MODE="${1:-sandbox}"
 

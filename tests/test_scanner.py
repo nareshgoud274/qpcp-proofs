@@ -24,6 +24,12 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+import hermetic_git  # noqa: E402
+
+# Before any fixture: no inherited GIT_* variable, no system or global config, a private HOME,
+# and every temporary folder under one private root with a Git ceiling (tests/hermetic_git.py).
+hermetic_git.isolate()
 
 
 def scan(kind, ident, path):
@@ -143,6 +149,11 @@ def record_scan_cases():
     good = 'python3 scripts/check.py scan-all "$BASE_SHA"' in wf and "\n            python3 scripts/check.py scan-all\n" not in wf
     fails += not good
     print(f"  {'ok  ' if good else 'FAIL'}  check.yml runs scan-all with the pull request's base on maintainer pull requests")
+    def check(desc, okay, detail=""):
+        nonlocal fails
+        fails += not okay
+        print(f"  {'ok  ' if okay else 'FAIL'}  {desc}" + ("" if okay else f": {str(detail)[:600]}"))
+    hermetic_git.self_check(Path(__file__).resolve(), check)
     return fails
 
 

@@ -21,6 +21,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+import hermetic_git  # noqa: E402
+
+# Before any fixture: no inherited GIT_* variable, no system or global config, a private HOME,
+# and every temporary folder under one private root with a Git ceiling (tests/hermetic_git.py).
+hermetic_git.isolate()
 fails = 0
 
 
@@ -101,5 +107,6 @@ with tempfile.TemporaryDirectory() as d:
     out = r.stdout + r.stderr
     check("the gate rejects it and prints the file names safely", r.returncode == 1 and safe(out), out)
 
+hermetic_git.self_check(Path(__file__).resolve(), check)
 print(f"failed {fails}")
 sys.exit(1 if fails else 0)

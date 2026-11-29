@@ -35,6 +35,12 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+import hermetic_git  # noqa: E402
+
+# Before any fixture: no inherited GIT_* variable, no system or global config, a private HOME,
+# and every temporary folder under one private root with a Git ceiling (tests/hermetic_git.py).
+hermetic_git.isolate()
 fails = 0
 GIT_ID = ["-c", "user.name=qpcp-test", "-c", "user.email=qpcp-test@example.invalid", "-c", "commit.gpgsign=false"]
 
@@ -292,6 +298,8 @@ def main():
         check("crashed", False, f"{type(e).__name__}: {e}")
     finally:
         shutil.rmtree(base, ignore_errors=True)
+    # The decoy self-check: this whole file again with GIT_DIR and friends aimed at a decoy repository.
+    hermetic_git.self_check(Path(__file__).resolve(), check)
     print(f"failed {fails}")
     return 1 if fails else 0
 

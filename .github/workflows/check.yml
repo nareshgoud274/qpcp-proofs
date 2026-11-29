@@ -216,6 +216,9 @@ jobs:
       - name: Verifier runs do not share state; replay-only accepts nothing
         run: python3 -I tests/test_verifier_runs.py
 
+      - name: Hermetic Git for test fixtures (the shared helper catches a leaky fixture)
+        run: python3 -I tests/test_hermetic_git.py
+
       - name: The site reports verified results only (records, pending, fallback, programs)
         run: python3 -I tests/test_verification_record.py
 
