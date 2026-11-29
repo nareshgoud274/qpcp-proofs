@@ -199,6 +199,9 @@ jobs:
       - name: Actions and elan are pinned
         run: python3 -I tests/test_pins.py
 
+      - name: The research-intake validator, report-only, against a stand-in API (#176, PR C)
+        run: python3 -I tests/test_research_intake.py
+
       - name: Untrusted input reaches processes only through the sandbox
         run: python3 -I tests/test_sandbox_static.py
 
@@ -216,9 +219,6 @@ jobs:
           python3 -I tests/test_research.py
           python3 -I tests/test_research_state.py
           python3 -I tests/test_research_latch.py
-
-      - name: The research-intake validator, report-only, against a stand-in API (#176, PR C)
-        run: python3 -I tests/test_research_intake.py
 
       - name: Verifier runs do not share state; replay-only accepts nothing
         run: python3 -I tests/test_verifier_runs.py
