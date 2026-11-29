@@ -1,4 +1,6 @@
-"""An independent reference oracle for the research state contract `qpcp-research-state/3`.
+"""An independent reference oracle for the research state contract `qpcp-research-state/3`
+(with clarifications v3.1 and v3.2: an availability change has exactly seq, event_id
+and present; any other field is an EnvelopeError).
 
     oracle(envelope) -> {"states", "decisions", "holds", "reports"}
 
@@ -30,24 +32,29 @@ Readings (where the contract is silent, the more conservative one):
       are). An unordered list is not an EnvelopeError (the error list does not name it).
   R2  Repeated identical availability changes are not dropped as duplicates: any repeated seq
       across events and changes is an EnvelopeError. A no-op change (same value) is allowed.
-  R3  A change naming a published event that was dropped as an identity duplicate (same
-      identity, blob and author) applies to the kept event: same bytes, same availability. It
-      must still come after the named event's seq.
-  R4  A check whose verdicts start to count (or whose confirmed verdicts start to count) at an
+  R3  (stated in v3.1) A change naming a published event that was dropped as an identity
+      duplicate (same identity, blob and author) applies to the kept event: same bytes, same
+      availability. It must still come after the named event's seq. Of such duplicates the kept
+      one is the earliest PUBLISHED delivery (the earliest delivery if none is published).
+  R4  (stated in v3.1) A check whose verdicts start to count (or whose confirmed verdicts start to count) at an
       availability change (its own bytes returning, or those of a record it depends on, such as
       an unblock) latches its subject's disagreements then, as at its own publication. Latching
       is restrictive, so latching there is the conservative reading. The view "just before" a
       change uses the same roles table as the change, so only availability is compared there.
       Latching at other events (an unblock, a roles-table switch) is unchanged from v2: only at
       the check's own publication.
-  R5  A resolution whose bytes were unavailable at any change since its publication (up to the
+  R5  (stated in v3.1) A resolution whose bytes were unavailable at any change since its publication (up to the
       View's now) never clears again, even if the bytes return: "can never clear a dispute or a
       latch". Its permanent unsupported ruling stays. The "already cleared" test of a later
       resolution uses the same rule, so a replacement resolution can be accepted. R5 applies to
       resolutions only: a check's, admin's or snapshot record's positive effect returns with
       its bytes (availability now is the last change).
   R6  A co-author list that is not a list of decimal account ids makes the check uncountable.
-  R7  Extra keys in a roles table are ignored; the listed keys are all required and typed.
+  R7  (reversed by v3.1) A roles table with an unknown field is an EnvelopeError; the listed
+      keys are all required and typed.
+  R8  (v3.1) A repair covers the versions on record when it was accepted: a repair-conflict
+      lifts only the conflicts whose versions both precede it; a later version with other
+      bytes is a new conflict, held until a new repair.
 
 Python 3 standard library only; pure (no I/O, clock, randomness or environment).
 """
@@ -140,6 +147,9 @@ def _check_table(t):
     for k in TABLE_KEYS:
         if k not in t:
             raise EnvelopeError(f"a roles table lacks {k}")
+    for k in t:
+        if k not in TABLE_KEYS:
+            raise EnvelopeError(f"a roles table has an unknown field {k!r}")
     if not _is_int(t["from_seq"]) or t["from_seq"] < 0:
         raise EnvelopeError("from_seq is not a non-negative int")
     for k in ("provenance", "maintainer_owner", "policy"):
@@ -167,6 +177,8 @@ def _check_change(c):
     for k in ("seq", "event_id", "present"):
         if k not in c:
             raise EnvelopeError(f"an availability change lacks {k}")
+    if set(c) != {"seq", "event_id", "present"}:
+        raise EnvelopeError("an availability change has a field other than seq, event_id and present")
     if not _is_int(c["seq"]) or c["seq"] < 0:
         raise EnvelopeError("an availability change's seq is not a non-negative int")
     if not isinstance(c["event_id"], str):
@@ -229,24 +241,33 @@ def _validate(env):
     if len({e["seq"] for e in events}) != len(events):
         raise EnvelopeError("two events share a seq")
     # Same record identity and blob: one author only; a second delivery is a duplicate.
-    seen = {}
+    # Of such duplicates the PUBLISHED delivery is kept (the earliest published one; if none is
+    # published, the earliest): an unpublished delivery never shadows a published one (P4).
+    groups = {}
+    for e in events:
+        r = e["record"]
+        k = (r["type"], r["id"], r["revision"], e["blob"])
+        g = groups.setdefault(k, [])
+        if g:
+            if g[0]["author"] != e["author"]:
+                raise EnvelopeError("one record identity and blob with two authors (inconsistent provenance)")
+            if g[0]["record"] != r:
+                raise EnvelopeError("one record identity and blob with two different records")
+        g.append(e)
+    keep = {}
+    for k, g in groups.items():
+        pub = [e for e in g if e["published"]]
+        keep[k] = (pub or g)[0]
     kept = []
     alias = {}                                   # event_id -> event_id of the kept event (R3)
     for e in events:
         r = e["record"]
         k = (r["type"], r["id"], r["revision"], e["blob"])
-        if k in seen:
-            first = seen[k]
-            if first["author"] != e["author"]:
-                raise EnvelopeError("one record identity and blob with two authors (inconsistent provenance)")
-            if first["record"] != r:
-                raise EnvelopeError("one record identity and blob with two different records")
+        alias[e["event_id"]] = keep[k]["event_id"]
+        if keep[k] is e:
+            kept.append(e)
+        else:
             reports.append(f"duplicate delivery of {r['type']}/{r['id']}.r{r['revision']} (seq {e['seq']}) dropped")
-            alias[e["event_id"]] = first["event_id"]
-            continue
-        seen[k] = e
-        kept.append(e)
-        alias[e["event_id"]] = e["event_id"]
 
     # Availability changes: seq unique across events and changes, naming a published event,
     # strictly after it.

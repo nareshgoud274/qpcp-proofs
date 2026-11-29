@@ -47,11 +47,16 @@ Envelope  {"version": 3, "events": [...], "availability": [...], "roles": [...],
              policies a list of distinct non-empty strings containing policy.
   EnvelopeError (no state at all) on: a malformed field; a bool, negative or repeated seq; an
   event_id repeated with different content; the same record identity and blob from two authors;
-  present without published; an availability change that is malformed, names no published
-  event, or does not come after it; empty, unordered or incomplete roles, or any role field of
+  present without published; an availability change that is malformed (any field other than
+  exactly seq, event_id and present included), names no published event, or does not come
+  after it; empty, unordered or incomplete roles, or any role field of
   the wrong type; a malformed core (entries a list of map-entry ids, provenance a non-empty
   string).
-  Duplicates (same event_id, or same identity, blob and author) are dropped as idempotent.
+  Duplicates (same event_id, or same identity, blob and author) are dropped as idempotent; of
+  such duplicates the PUBLISHED delivery is the one kept (an unpublished delivery never shadows a
+  published one: P4), and an availability change naming a dropped duplicate applies to the kept
+  event with the same bytes (availability is a fact about the bytes). A roles table with an
+  unknown field is an EnvelopeError (no unknown authority field is ever ignored).
 
 Revisions and owners
   The owner of (type, id) is the author of its first published revision, which must be r1.
@@ -84,7 +89,8 @@ Checks count now only if: it is the check's current revision; it names the subje
 
 Disputes apply to the whole identity (a revision does not clear them) and close only by an
   accepted resolution or an admin closure; a withdrawn, redacted or missing dispute stays open.
-  A disagreement between counted verdicts is LATCHED when a check becomes usable, and stays.
+  A disagreement between counted verdicts is LATCHED when a check becomes usable, and stays:
+  at the check's publication, and at an availability change that makes its verdicts count.
   Resolutions (qualified at their seq) name their object: objection-upheld (the dispute closes
   AND the challenged claims are unsupported at that revision, permanently), objection-rejected
   (the dispute closes), claim-supported / claim-unsupported (the latch clears; the claim is
@@ -93,7 +99,8 @@ Disputes apply to the whole identity (a revision does not clear them) and close 
   not: an upheld objection's and a claim-unsupported's "unsupported at that revision" survive
   the resolution's withdrawal, redaction, conflict or missing bytes; only the closure or the
   clearance is undone. A resolution that becomes conflicted, void or unavailable can never
-  clear a dispute or a latch, and never undoes a permanent unsupported ruling.
+  clear a dispute or a latch again, even if its bytes come back (a replacement resolution may
+  then be accepted), and never undoes a permanent unsupported ruling.
 
 Admin (a maintainer at its seq): redact, withdraw, close-dispute, reopen-dispute,
   block-reviewer, unblock-reviewer, repair-conflict. Positive parts (unblock, repair, closure,
@@ -236,6 +243,13 @@ def _validate(env):
         if prev is None:
             by_identity[ident] = e
         kept.append(e)
+    # Availability is a fact about the bytes: a change naming a duplicate delivery applies to the
+    # earliest PUBLISHED delivery of the same identity and blob, the one the pass accepts.
+    canon = {}
+    for e in sorted(kept, key=lambda e: e["seq"]):
+        r = e["record"]
+        if e["published"]:
+            canon.setdefault((r["type"], r["id"], r["revision"], e["blob"]), e)
     changes = {}
     for a in avail:
         if not isinstance(a, dict) or set(a) != {"seq", "event_id", "present"}:
@@ -250,7 +264,9 @@ def _validate(env):
             raise EnvelopeError("an availability change names no published event")
         if a["seq"] <= target["seq"]:
             raise EnvelopeError("an availability change does not come after its event")
-        changes.setdefault(a["event_id"], []).append((a["seq"], a["present"]))
+        tr = target["record"]
+        owner = canon[(tr["type"], tr["id"], tr["revision"], target["blob"])]
+        changes.setdefault(owner["event_id"], []).append((a["seq"], a["present"]))
     if not roles:
         raise EnvelopeError("no roles table")
     for t in roles:
@@ -265,7 +281,8 @@ def _validate(env):
                 or not all(isinstance(x, str) and x.startswith("map-entry/") and "/" not in x[10:] and ".r" not in x
                            for x in core["entries"]):
             raise EnvelopeError("a malformed core")
-    return sorted(kept, key=lambda e: e["seq"]), roles, core, {k: sorted(v) for k, v in changes.items()}
+    return (sorted(kept, key=lambda e: e["seq"]), roles, core, {k: sorted(v) for k, v in changes.items()},
+            sorted(a["seq"] for a in avail))
 
 
 # ------------------------------------------------------------------ the reducer
@@ -274,6 +291,7 @@ class _State:
     def __init__(self, roles, core, changes=None):
         self.roles, self.core = roles, core
         self.changes = changes or {}  # event_id -> [(seq, present)], ordered
+        self.avail_cursor = None      # while latching at a change: the seq just before it
         self.idents = {}          # (type, id) -> {"owner", "revs": {n: event}, "current", "withdrawn"}
         self.void = set()         # (type, id, n) of conflicted revisions
         self.conflicts = {}       # conflicted ref -> {"subjects": set, "accounts": set, "repairs": [event]}
@@ -309,10 +327,23 @@ class _State:
         """Whether e's bytes are available at the prefix being judged (now, for the output): its last
         availability change at or before that seq, else its own `present` (P3: never a later fact)."""
         state = e["present"]
+        at = self.avail_cursor if self.avail_cursor is not None else self.cursor
         for seq, present in self.changes.get(e["event_id"], ()):
-            if self.cursor is None or seq <= self.cursor:
+            if at is None or seq <= at:
                 state = present
         return state
+
+    def ever_lost(self, e):
+        """Whether e's bytes were unavailable at any time up to the prefix being judged."""
+        if not e["present"]:
+            return True
+        return any(not present and (self.cursor is None or seq <= self.cursor)
+                   for seq, present in self.changes.get(e["event_id"], ()))
+
+    def clears(self, e):
+        """A resolution clears a dispute or a latch only while it keeps its positive effect AND its
+        bytes were never lost: one that lost them never clears again, even when they come back."""
+        return self.positive(e) and not (e["record"]["type"] == "resolution" and self.ever_lost(e))
 
     def ident_of(self, ref):
         k, rid, n = split_ref(ref)
@@ -350,11 +381,11 @@ class _State:
 
     def dispute_open(self, d):
         last_reopen = max((x["seq"] for x in d["reopens"] if self.positive(x)), default=-1)
-        return not any(self.positive(x) and x["seq"] > last_reopen for _, x in d["closures"])
+        return not any(self.clears(x) and x["seq"] > last_reopen for _, x in d["closures"])
 
     def closed_admin_only(self, d):
         last_reopen = max((x["seq"] for x in d["reopens"] if self.positive(x)), default=-1)
-        live = [kind for kind, x in d["closures"] if self.positive(x) and x["seq"] > last_reopen]
+        live = [kind for kind, x in d["closures"] if self.clears(x) and x["seq"] > last_reopen]
         return bool(live) and "resolution" not in live
 
     # ---- subjects
@@ -489,7 +520,7 @@ class _State:
             if any(kind == "unsupported" for kind, _ in rulings):
                 counted[claim] = {"unsupported"}
                 old_policy = [c for c in old_policy if c != claim]
-            elif any(kind == "confirmed" and self.positive(e) for kind, e in rulings):
+            elif any(kind == "confirmed" and self.clears(e) for kind, e in rulings):
                 counted[claim] = {"confirmed"}
                 old_policy = [c for c in old_policy if c != claim]
         open_claims = [c for c in required if c not in counted]
@@ -501,7 +532,7 @@ class _State:
             outcome = "unsupported" if "unsupported" in outs else ("unknown" if "unknown" in outs else "confirmed")
         disputes = [d for d in self.disputes.values() if d["key"] == key]
         latched = [lk for lk, clears in self.latches.items()
-                   if lk[0] == key and lk[1] == n and not any(self.positive(x) for x in clears)]
+                   if lk[0] == key and lk[1] == n and not any(self.clears(x) for x in clears)]
         disputed = any(self.dispute_open(d) for d in disputes) or bool(latched)
         closed_admin = any(not self.dispute_open(d) and self.closed_admin_only(d) for d in disputes)
         reasons = [f"claim {c} checked only under an older policy" for c in old_policy]
@@ -670,6 +701,22 @@ class _State:
             if len(outs) > 1:
                 self.latches.setdefault((skey, n, claim), [])
 
+    def latch_at_change(self, seq):
+        """A check whose verdicts start to count at this availability change latches its subject's
+        disagreements, as at its publication. "Just before" is availability at seq - 1, with the
+        roles table at the change."""
+        for key in [k for k in self.idents if k[0] in SUBJECT_TYPES]:
+            self.avail_cursor = seq - 1
+            before = {id(c): self.positive(c) for c in self.usable_checks(key, restrictive=True)}
+            self.avail_cursor = None
+            after = {id(c): self.positive(c) for c in self.usable_checks(key, restrictive=True)}
+            if any(k not in before or (pos and not before[k]) for k, pos in after.items()):
+                n, _ = self.current(key)
+                counted, _ = self.counted(key)
+                for claim, outs in counted.items():
+                    if len(outs) > 1:
+                        self.latches.setdefault((key, n, claim), [])
+
     def on_dispute(self, e):
         r = e["record"]
         skey, sn = self.ident_of(r["subject"]["ref"])
@@ -697,7 +744,7 @@ class _State:
         dis = r["disagreement"]
         skey, sn = self.ident_of(dis["subject"]["ref"])
         lk = (skey, sn, dis["claim"])
-        if lk not in self.latches or any(self.positive(x) for x in self.latches[lk]) \
+        if lk not in self.latches or any(self.clears(x) for x in self.latches[lk]) \
                 or self.idents[skey]["revs"].get(sn, {}).get("blob") != dis["subject"]["blob"]:
             return self.decide(e, False, "no uncleared disagreement for that claim and blob")
         self.latches[lk].append(e)
@@ -851,13 +898,17 @@ class _State:
 
 
 def reduce(envelope):
-    events, roles, core, changes = _validate(envelope)
+    events, roles, core, changes, change_seqs = _validate(envelope)
     s = _State(roles, core, changes)
-    for e in events:
+    timeline = sorted([(e["seq"], 0, e) for e in events] + [(c, 1, None) for c in change_seqs], key=lambda x: x[0])
+    for seq, is_change, e in timeline:
+        s.cursor = seq
+        if is_change:
+            s.latch_at_change(seq)
+            continue
         if not e["published"]:
             s.reports.append(f"seq {e['seq']}: unpublished, no effect")
             continue
-        s.cursor = e["seq"]
         s.step(e)
     s.cursor = None
     return s.output()

@@ -444,6 +444,53 @@ def test_review_r2(mod=None):
     L.add("900", rec("admin", "r2", action="repair-conflict", subject="idea-note/n2.r1", reason="checked again"))
     check("... and a new repair lifts it", not S(L, "idea-note/n2")["hold"], S(L, "idea-note/n2"))
 
+    # Directed cases from the v3 oracle's own readings (random histories rarely reach them), settled
+    # from the contract text.
+    L, mb, nb = confirmed()
+    L.add("201", dispute("d1", "idea-note/n1.r1", nb))
+    L.add("777", resolution("z1", "objection-rejected", "dispute/d1.r1"))
+    j = len(L.events) - 1
+    L.avail(j, False)
+    L.avail(j, True)
+    check("v3 reading R5: a rejecting resolution whose bytes went missing and came back never clears again",
+          S(L, "idea-note/n1")["disputed"], S(L, "idea-note/n1"))
+    L.add("777", resolution("z2", "objection-rejected", "dispute/d1.r1"))
+    check("v3 reading R5 ... a replacement resolution can then be accepted and clears it",
+          not S(L, "idea-note/n1")["disputed"], S(L, "idea-note/n1"))
+    L = Env()
+    nb = L.add("101", note("n1"))
+    L.add("201", check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"}), present=False)
+    j = len(L.events) - 1
+    L.add("301", check_rec("k2", "idea-note/n1.r1", nb, {"C1": "unsupported"}))
+    L.avail(j, True)
+    check("v3 reading R4: a confirming check whose bytes arrive after an unsupported one latches the disagreement",
+          S(L, "idea-note/n1")["disputed"], S(L, "idea-note/n1"))
+    L.avail(j, False)
+    check("v3 reading R4 ... and the latch stays when those bytes go again", S(L, "idea-note/n1")["disputed"], S(L, "idea-note/n1"))
+    L, mb, nb = confirmed()
+    dup = copy.deepcopy(L.events[4])
+    dup.update(seq=L.next, event_id="dup")
+    L.next += 1
+    L.events.append(dup)
+    L.availability.append({"seq": L.next, "event_id": "dup", "present": False})
+    L.next += 1
+    check("v3 reading R3: an availability change naming a duplicate delivery applies to the same bytes",
+          S(L, "idea-note/n1")["coverage"] == "none", S(L, "idea-note/n1"))
+    L = Env()
+    nb = L.add("101", note("n1"))
+    r = check_rec("k1", "idea-note/n1.r1", nb, {"C1": "confirmed"})
+    L.add("201", r, blob="%040x" % 777, published=False)
+    L.add("201", copy.deepcopy(r), blob="%040x" % 777)
+    check("contract: an unpublished delivery never shadows a later published delivery of the same bytes (P4)",
+          S(L, "idea-note/n1")["coverage"] == "complete", S(L, "idea-note/n1"))
+    L, mb, nb = confirmed()
+    L.roles[0]["extra"] = 1
+    try:
+        refuse(L)()
+        check("contract: a roles table with an unknown field is refused", False, "accepted")
+    except Exception as e:
+        check("contract: a roles table with an unknown field is refused", e.__class__.__name__ == "EnvelopeError", repr(e))
+
     # R2-S5: a maintainer-operated account never counts, whoever owns the subject.
     L = Env()
     mb = L.add("201", map_entry("m1"))
@@ -1059,7 +1106,10 @@ MUTATIONS = [
     ("unknown ownership counts as different ownership", "if oc is None or os_ is None or oc == os_:", "if oc == os_ and oc is not None:"),
     ("resolutions need no qualified person", 'if e["author"] not in self.table(e["seq"])["qualified"]:', "if False:"),
     ("missing bytes keep positive effects", "return (self.available(e) and", "return (True and"),
-    ("availability is read at the prefix, not now (R2-S4)", "if self.cursor is None or seq <= self.cursor:", "if True:"),
+    ("availability is read at the prefix, not now (R2-S4)", "if at is None or seq <= at:", "if True:"),
+    ("a resolution that lost its bytes clears again when they return (R5)",
+     'return self.positive(e) and not (e["record"]["type"] == "resolution" and self.ever_lost(e))', "return self.positive(e)"),
+    ("no latch when a check's bytes arrive later (R4)", "            s.latch_at_change(seq)\n", ""),
     ("a maintainer-operated checker counts on a subject the maintainer does not own (R2-S5)",
      'if checker in t["maintainer_operated"]:\n            return False', 'if False:\n            return False'),
     ("a co-author through another account of the same owner (R2-S6)", "if oca is None or oca == oc:", "if False:"),
@@ -1111,6 +1161,19 @@ def main():
         oracle = load("research_oracle", ORACLE_PATH) if ORACLE_PATH.exists() else None
         check("2. the independent oracle is present", oracle is not None, ORACLE_PATH)
         test_oracle_traces()
+        if oracle is not None:
+            # The oracle must pass the same fixed traces (R2 and the directed v3 readings) on its own.
+            class OracleAsReducer:
+                reduce = staticmethod(oracle.oracle)
+            import io
+            import contextlib
+            global fails
+            before, buf = fails, io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                test_review_r2(OracleAsReducer)
+            bad = [l for l in buf.getvalue().splitlines() if "FAIL" in l]
+            fails = before
+            check("2. the independent oracle passes every R2 and directed fixed trace", not bad, bad[:3])
         test_random(oracle=oracle)
         test_malformed(oracle=oracle)
         test_determinism()
