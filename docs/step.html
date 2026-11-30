@@ -68,7 +68,8 @@
     document.getElementById("verdict").textContent = verdict;
     document.getElementById("title").textContent = id + ": " + s.title;
     document.getElementById("summary").textContent = (s.section ? s.section + ". " : "") +
-      (s.admission ? Q.admissionLine(s) : (s.reviewed ? "Reviewed by a human specialist." : "Not reviewed by a human."));
+      (s.admission ? Q.admissionLine(s) : (s.reviewed ? "Reviewed by a human specialist." : "Not reviewed by a human.")) +
+      (Q.labelLine(s) ? " " + Q.labelLine(s) : "");
     note.textContent = Q.verificationLine(d.verification) + " " + Q.stamp(d.generatedAt);
 
     var v = s.verified;
@@ -121,6 +122,7 @@
       table.appendChild(row("Provenance", [el("span", { text: "Proposed by the maintainer's agent, reviewed by an internal agent review (not external validation), admitted by the human maintainer. Admission commit: " }),
         a.commit ? Q.link(Q.repoUrl + "/commit/" + a.commit, a.commit.slice(0, 12)) : el("span", { class: "muted", text: "not known yet" })]));
     }
+    if (Q.labelLine(s)) table.appendChild(row("Label", [el("span", { text: Q.labelLine(s) })]));
     if (s.difficulty) table.appendChild(row("Difficulty", [el("span", { text: s.difficulty + " of 3" + (s.exercise ? " (a first-contribution exercise)" : "") })]));
     function depList(list) {
       if (!list || !list.length) return [el("span", { class: "muted", text: "none" })];

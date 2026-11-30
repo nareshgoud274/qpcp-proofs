@@ -473,6 +473,12 @@ proof text, ever.
   `difficulty`, `exercise`, `deps` (only what a proof certainly uses) and
   `background` (worth reading first) change together, in one maintainer pull
   request, and only after the human maintainer approves the batch.
+- `label` (optional, display only): `definitional` marks a definitional
+  compatibility exercise, a step stating that a phase 1 notion agrees with its
+  general form, which holds essentially by unfolding definitions (S030 to S033,
+  #192). It keeps the exercise designation; the site says so on the step page
+  and counts these steps apart, with how many of the proved they are. It
+  changes no statement, status or credit.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.

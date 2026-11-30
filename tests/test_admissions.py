@@ -20,6 +20,11 @@
      never once proved; a formal proof is not called a specialist's review.
      The counts line names the three kinds and the unclassified steps.
   7. create_issues.py puts the standing line and the record in a new issue.
+  8. Definitional compatibility exercises (#192): exactly S030 to S033 carry
+     the label, keep their exercise designation and have no admission; the
+     feed counts them apart from the admitted and the unclassified steps, and
+     says how many of the proved they are; an unknown or malformed label is
+     ignored; the site shows the label line and the counts. Display only.
 """
 
 import importlib.util
@@ -193,6 +198,40 @@ ci.main()
 body = made[0][made[0].index("--body") + 1] if made else ""
 check("7. a new issue carries the standing line and its admission record",
       len(made) == 1 and LINE in body and "admissions/S098.md" in body and made[0][3].startswith("S098:"), made)
+
+# 8.
+labelled = [s["id"] for s in steps if "label" in s]
+check("8. exactly S030 to S033 are labelled definitional", labelled == ["S030", "S031", "S032", "S033"]
+      and all(s["label"] == "definitional" for s in steps if "label" in s), labelled)
+check("8. they keep their exercise designation and have no admission",
+      all(s.get("exercise") is True and "admission" not in s for s in steps if "label" in s))
+check("8. label_of accepts only a known string",
+      [bs.label_of({"label": v}) for v in ("definitional", "Definitional", "x", 1, None, ["definitional"])]
+      == ["definitional", None, None, None, None, None])
+tree8 = json.loads(json.dumps({k: v for k, v in tree.items() if k != "retired"}))
+tree8["retired"] = set()
+tree8["steps"][0]["label"] = "definitional"
+tree8["steps"][1]["label"] = "bogus"
+doc8 = bs.assemble(tree8, [], [], [], [], record={"commit": "d" * 40, "results": []})
+c8, by8 = doc8["count"], {s["id"]: s for s in doc8["steps"]}
+check("8. the feed counts definitional exercises apart; a bogus label stays unclassified",
+      c8["definitional"] == {"total": 1, "proved": 0} and c8["unclassified"] == 2
+      and c8["admitted"] == c["admitted"], (c8.get("definitional"), c8.get("unclassified")))
+check("8. a step carries its label; others carry none",
+      by8["S001"]["label"] == "definitional" and by8["S002"]["label"] is None and by8["L7"]["label"] is None)
+check("8. the label changes no status or credit",
+      [(s["id"], s["status"], s["credit"]) for s in doc8["steps"]] ==
+      [(s["id"], s["status"], s["credit"]) for s in doc["steps"]])
+l8 = run_js("JSON.stringify([window.QPCP.labelLine({label: 'definitional'}), window.QPCP.labelLine({label: 'x'}), "
+            "window.QPCP.labelLine({}), window.QPCP.admissionCounts({admitted: {exercise: 4, 'library-application': 3, "
+            "'program-target': 6}, unclassified: 56, definitional: {total: 4, proved: 4}}), "
+            "window.QPCP.admissionCounts({admitted: {exercise: 1}, unclassified: 3})])")
+check("8. the site's label line names a definitional compatibility exercise, and is empty otherwise",
+      l8[0].startswith("Definitional compatibility exercise") and "not a substantive result" in l8[0]
+      and l8[1] == "" and l8[2] == "", l8[:3])
+check("8. the counts line shows the definitional exercises apart, with how many of the proved they are",
+      "4 definitional compatibility exercises (4 of the proved), counted apart" in l8[3]
+      and "56 earlier founding steps unclassified" in l8[3] and "definitional" not in l8[4], l8[3:])
 
 print()
 print(f"{len(failures)} failed" if failures else "all passed")

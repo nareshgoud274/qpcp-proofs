@@ -216,6 +216,7 @@
         id: s.id, title: s.title, section: s.section, difficulty: s.difficulty, deps: s.deps || [],
         // steps.json's admission as written; the admission commit is only in the feed.
         admission: s.admission && s.admission.record ? { kind: s.admission.kind, class: s.admission.class, record: s.admission.record } : null,
+        label: s.label === "definitional" ? "definitional" : null,
         status: status, who: who, when: when,
         disputed: !s.retired && has("disputed"), replacedBy: s.replaced_by || "",
         url: issue ? issue.html_url : repoUrl + "/issues",
@@ -324,6 +325,10 @@
       (s.reviewed ? "reviewed by a human specialist" : "not reviewed by a specialist") + ".";
   }
 
+  /* A step's display label (#192). Display only: no statement, status or credit changes. */
+  var LABEL_LINE = { definitional: "Definitional compatibility exercise: it states that a phase 1 notion agrees with its general form, and holds essentially by unfolding the definitions. A first-contribution exercise, not a substantive result." };
+  function labelLine(s) { return (s && LABEL_LINE[s.label]) || ""; }
+
   var ADMISSION_KIND = { exercise: "exercise", "library-application": "library application or corollary",
     "program-target": "program target" };
   var ADMISSION_CLASS = { definitional: "(i) definitional compatibility check", lemma: "(ii) genuine lemma",
@@ -338,7 +343,16 @@
     return "Admitted founding steps, counted apart: " + n("exercise", "exercise", "exercises") + ", " +
       n("library-application", "library application or corollary", "library applications or corollaries") + ", " +
       n("program-target", "program target", "program targets") + "; " +
+      definitionalCount(count) +
       (count.unclassified || 0) + " earlier founding steps unclassified. The proved count is a count of formal statements.";
+  }
+
+  /* "4 definitional compatibility exercises (4 of the proved), counted apart; " or "". */
+  function definitionalCount(count) {
+    var d = count && count.definitional;
+    if (!d || !d.total) return "";
+    return d.total + " definitional compatibility exercise" + (d.total === 1 ? "" : "s") +
+      " (" + (d.proved || 0) + " of the proved), counted apart and not substantive results; ";
   }
 
   function fail(node) {
@@ -350,7 +364,7 @@
     el: el, link: link, getJson: getJson, getPaged: getPaged, ago: ago, stepOf: stepOf, stepUrl: stepUrl,
     loadCore: loadCore, loadReports: loadReports, loadReleases: loadReleases, stamp: stamp, chrome: chrome, fail: fail,
     verificationLine: verificationLine,
-    admissionLine: admissionLine, admissionCounts: admissionCounts,
+    admissionLine: admissionLine, admissionCounts: admissionCounts, labelLine: labelLine,
     admissionKind: ADMISSION_KIND, admissionClass: ADMISSION_CLASS,
     // For tests/test_site_fallback.py: the builder the pages use when the feed is unavailable.
     _buildFromApi: build,

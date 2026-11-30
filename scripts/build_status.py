@@ -183,6 +183,17 @@ def previous_credits(status):
 
 ADMISSION_KINDS = ("exercise", "library-application", "program-target")
 ADMISSION_CLASSES = ("definitional", "lemma", "program-step")
+# steps.json "label" values (#192). "definitional": a definitional compatibility
+# exercise, which states that a phase 1 notion agrees with its general form and
+# holds essentially by unfolding definitions. Display and counting only: it changes
+# no statement, status or credit.
+STEP_LABELS = ("definitional",)
+
+
+def label_of(step):
+    """A step's display label, or None. Anything but a known string is ignored."""
+    lab = step.get("label")
+    return lab if isinstance(lab, str) and lab in STEP_LABELS else None
 
 
 def admission_of(step, root):
@@ -393,12 +404,13 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         "difficulty": s.get("difficulty"), "deps": list(s.get("deps", [])),
         "background": list(s.get("background", [])),
         "admission": tree.get("admissions", {}).get(s["id"]),
+        "label": label_of(s),
     } for s in tree["steps"]]
     rows += [{
         "id": l["id"], "title": l["title"], "program": l["program"],
         "section": program_title.get(l["program"], l["program"] or "Other"),
         "retired": False, "replacedBy": "", "exercise": False,
-        "difficulty": None, "deps": [], "background": [], "admission": None,
+        "difficulty": None, "deps": [], "background": [], "admission": None, "label": None,
     } for l in tree["lemmas"]]
 
     people = {}
@@ -411,7 +423,10 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
              "humanReviewed": 0,
              # Admitted founding steps by kind, counted apart (a step is in exactly one);
              # founding steps without an admission record are "unclassified".
-             "admitted": {k: 0 for k in ADMISSION_KINDS}, "unclassified": 0}
+             "admitted": {k: 0 for k in ADMISSION_KINDS}, "unclassified": 0,
+             # Definitional compatibility exercises (#192), counted apart from both:
+             # how many there are, and how many of the proved count they are.
+             "definitional": {"total": 0, "proved": 0}}
     per_program, out_steps = {}, []
     for r in rows:
         sid = r["id"]
@@ -475,6 +490,9 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         if sid.startswith("S") and status != "retired":
             if r["admission"]:
                 count["admitted"][r["admission"]["kind"]] += 1
+            elif r["label"] == "definitional":
+                count["definitional"]["total"] += 1
+                count["definitional"]["proved"] += status == "proved"
             else:
                 count["unclassified"] += 1
         if disputed:
@@ -488,6 +506,8 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
             "exercise": r["exercise"], "difficulty": r["difficulty"],
             # Maintainer admission (admissions/<id>.md): kind, class, record and the commit that added it.
             "admission": r["admission"],
+            # A display label (steps.json "label"), e.g. "definitional" (#192); None otherwise.
+            "label": r["label"],
             # Filled in below, once every step's status is known.
             "deps": r["deps"], "background": r["background"],
             "claim": claim,
