@@ -10,6 +10,9 @@ no way around the checks that remain (REVIEW-SKIP-RULE-99, part B):
   - the target as an axiom, renamed, or with universe parameters;
   - a fixed declaration altered (Not's value, Quot.lift's type, Classical.choice's type);
   - a reference made by another Lean version, and a reference missing a fixed declaration;
+  - the candidate missing a fixed declaration (`Not`);
+  - the target redefined as the other kind (a proof's theorem as a definition, a lemma's
+    definition as a theorem), with the same name, type and value;
   - a line longer than the reader's limit.
 Prints one line per file: its name, a tab, then either the reason verify_export.py must give, or
 "REF:" and the reason, for a case that replaces the reference instead of the candidate.
@@ -93,7 +96,27 @@ def forge(kind, ident, honest, reference, out):
     del rr[i]
     emit("reference_without_propext", rr, "main has no `propext`", ref=True)
 
-    # 10. A line longer than the reader's limit (50,000,000 characters).
+    # 10. The candidate without a fixed declaration (`Not` removed): main's reference has it.
+    f = fx.copy(rows)
+    i, _ = fx.decls(f, nm)["Not"]
+    del f[i]
+    emit("candidate_without_Not", f, "`Not` from main is missing")
+
+    # 11. The target redefined as the other kind, same name, type and value: a proof's theorem as
+    # a definition, a lemma's definition as a theorem.
+    f = fx.copy(rows)
+    i, k = have[target]
+    d = f[i][k]
+    common = {"levelParams": d["levelParams"], "name": d["name"], "type": d["type"], "all": d["all"],
+              "value": d["value"]}
+    if k == "thm":
+        f[i] = {"def": {**common, "hints": {"regular": 1}, "safety": "safe"}}
+        emit("target_redefined_as_definition", f, "is not a theorem without universe parameters")
+    else:
+        f[i] = {"thm": common}
+        emit("target_redefined_as_theorem", f, "is not a definition without universe parameters")
+
+    # 12. A line longer than the reader's limit (50,000,000 characters).
     (out / "line_too_long.ndjson").write_text(
         "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows)
         + '{"in":' + str(10 ** 9) + ',"str":{"pre":0,"str":"' + "x" * 50_000_001 + '"}}\n')

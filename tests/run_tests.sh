@@ -27,7 +27,8 @@
 #      rejected for each honest contribution: an export of the fixed names alone,
 #      the target as an axiom, renamed or with a universe parameter, an altered
 #      Not / Quot.lift / Classical.choice, a reference of another Lean version or
-#      missing `propext`, a line over the reader's limit; and a mismatched reference.
+#      missing `propext`, the candidate without `Not`, the target redefined as the
+#      other kind, a line over the reader's limit; and a mismatched reference.
 #   6. A merged file whose code runs at build time (tests/merged/) cannot alter a
 #      later verdict in any of the four places that build merged files: the
 #      contributor check, the record check (maintainer pull requests and
