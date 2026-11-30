@@ -81,8 +81,18 @@ allowed; the top level must be an object, never a list, number or string (REVIEW
 Every bundle file is held in its canonical bytes (sorted keys, no spaces), and is checked to be.
 manifest {"schema": qpcp-index-bundle/1, "S", "L", "derived": {name: full hex id}};
 pointer {"digest", "S", "L", "generation" (an int >= 1)}; observation {"schema":
-qpcp-index-observation/1, "S", "L", "derived", "at" (a finite number >= 0, not a bool), "result"
-("match" | "failed"), "bundle"}. S and L are 40-hex commit ids; digests are 64 hex.
+qpcp-index-observation/1, "S", "L", "derived", "at" (a TICK), "result" ("match" | "failed"),
+"bundle"}. S and L are 40-hex commit ids; digests are 64 hex.
+
+TIME (REVIEW196-R4 I8). One timestamp domain everywhere: a tick is a whole number of seconds since
+the Unix epoch, a Python int (never a bool, never a float), 0 <= tick <= MAX_TICK
+(253402300799, 9999-12-31T23:59:59Z). _tick is the one validator: an observation's "at" (incoming
+to observe() and stored, on both reading paths) and the reader's `now` and `bound` all use it.
+fresh(at, now, bound) is the one freshness predicate: all three are ticks and
+0 <= now - at <= bound, computed exactly in integers (no float rounding, no overflow). A value
+outside the domain is malformed: observe() raises Fault and writes nothing; the reader gives
+"currentness unknown" (never a match, never an exception). Large integers elsewhere in the index
+data are unaffected.
 """
 
 import hashlib
@@ -390,15 +400,25 @@ def _manifest(raw):
     return m
 
 
-def _number(v):
-    return type(v) in (int, float) and v == v and v not in (float("inf"), float("-inf")) and v >= 0
+MAX_TICK = 253402300799  # 9999-12-31T23:59:59Z, in seconds since the Unix epoch
+
+
+def _tick(v):
+    """The one timestamp domain (see TIME): an int, not a bool, 0 <= v <= MAX_TICK."""
+    return type(v) is int and 0 <= v <= MAX_TICK
+
+
+def fresh(at, now, bound):
+    """The one freshness predicate: True only if at, now and bound are all ticks and
+    0 <= now - at <= bound. Exact integer arithmetic; anything outside the domain is not fresh."""
+    return _tick(at) and _tick(now) and _tick(bound) and 0 <= now - at <= bound
 
 
 def check_observation(o):
     """The observation shape (also what observe() writes). _Bad if it is not exactly that."""
     if not isinstance(o, dict) or set(o) != {"schema", "S", "L", "derived", "at", "result", "bundle"} \
             or o["schema"] != OBSERVATION_SCHEMA or not _hex(o["S"], HEX40) or not _hex(o["L"], HEX40) \
-            or not _derived_ok(o["derived"]) or not _number(o["at"]) or o["result"] not in ("match", "failed") \
+            or not _derived_ok(o["derived"]) or not _tick(o["at"]) or o["result"] not in ("match", "failed") \
             or not _hex(o["bundle"], HEX64):
         raise _Bad("the observation does not have the observation shape")
     return o
@@ -632,6 +652,6 @@ def read_published(files, now, bound=7200):
         return dict(unknown, why="the observation signal is malformed")
     if (obs["bundle"], obs["S"], obs["L"], obs["derived"]) != (cur["digest"], man["S"], man["L"], man["derived"]):
         return dict(unknown, why="the observation names other inputs")
-    if obs["result"] == "match" and _number(now) and 0 <= now - obs["at"] <= bound:
+    if obs["result"] == "match" and fresh(obs["at"], now, bound):
         return {"state": "as-of", "line": f"as of {obs['at']}, inputs match", "digest": cur["digest"]}
     return unknown

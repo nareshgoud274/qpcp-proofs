@@ -759,6 +759,93 @@ def test_r3():
           "except Exception" not in (ROOT / "scripts" / "research_index.py").read_text())
 
 
+def test_r4():
+    """REVIEW196-R4 I8: one timestamp domain (ticks: int seconds, 0..MAX_TICK, not bool, not float),
+    one shared validator, one freshness predicate, on every path: incoming observations (observe),
+    stored observation bytes (observe's integrity check and the site's reader), observe's comparison
+    with the previous signal, and the reader's `now` and `bound`."""
+    M = ix.MAX_TICK
+    # the predicate itself
+    check("12. fresh: an ordinary control (at 1000, now 1500, bound 7200)", ix.fresh(1000, 1500, 7200) is True)
+    check("12. fresh: exactly at the bound is fresh; one second beyond is not",
+          ix.fresh(1000, 8200, 7200) is True and ix.fresh(1000, 8201, 7200) is False)
+    check("12. fresh: a future observation (at > now) is not fresh", ix.fresh(1501, 1500, 7200) is False)
+    check("12. fresh: the domain's ends are ticks; one beyond is not",
+          ix.fresh(M, M, 0) is True and ix.fresh(0, 0, 0) is True and ix.fresh(M + 1, M + 1, 0) is False)
+    bad_values = [("negative", -1), ("a bool", True), ("a float", 1000.0), ("NaN", float("nan")),
+                  ("Infinity", float("inf")), ("10**309", 10 ** 309), ("10**400", 10 ** 400),
+                  ("MAX_TICK + 1", M + 1), ("None", None), ("a string", "1000")]
+    for what, v in bad_values:
+        check(f"12. fresh refuses {what} as at, as now and as bound",
+              not ix.fresh(v, 1500, 7200) and not ix.fresh(1000, v, 7200) and not ix.fresh(1000, 1500, v))
+    check("12. the reviewer's precision case is outside the domain: at 10**308 with now 1e308 is not fresh",
+          ix.fresh(10 ** 308, 1e308, 7200) is False)
+
+    # observe(): an incoming observation outside the domain is a Fault and writes nothing
+    for what, v in bad_values:
+        site, p, b = published_site()
+        tip = g(site.remote, "rev-parse", "site-data")
+        expect(f"12. observe: an incoming observation with at = {what} is a Fault",
+               lambda: ix.observe(p, str(site.remote), "site-data", obs(b, v), anc), ix.Fault)
+        check(f"12. ... and nothing was written (at = {what})", g(site.remote, "rev-parse", "site-data") == tip)
+
+    # observe(): the comparison with the previous signal is exact, in ticks
+    site, p, b = published_site()     # previous signal at 1000
+    r1 = ix.observe(p, str(site.remote), "site-data", obs(b, 999), anc)
+    r2 = ix.observe(p, str(site.remote), "site-data", obs(b, 1000), anc)
+    r3 = ix.observe(p, str(site.remote), "site-data", obs(b, 1001), anc)
+    check("12. observe: earlier and equal times are not newer; one second later is observed",
+          (r1["result"], r2["result"], r3["result"]) == ("not-newer", "not-newer", "observed"), (r1, r2, r3))
+    r4 = ix.observe(p, str(site.remote), "site-data", obs(b, M), anc)
+    check("12. observe: MAX_TICK is a valid later time", r4["result"] == "observed", r4)
+
+    # stored observation bytes outside the domain: the reader gives currentness unknown, observe a Fault
+    stored = [("10**309", b"1" + b"0" * 309), ("10**400", b"1" + b"0" * 400), ("a float", b"1000.0"),
+              ("an exponent float", b"1e3"), ("negative", b"-1"), ("true", b"true"), ("MAX_TICK + 1", str(M + 1).encode()),
+              ("an overflowing float token", b"1e9999")]
+    for what, tok in stored:
+        site, p, b = published_site()
+        o = obs(b, 1000)
+        raw = ix.canonical(o).replace(b'"at":1000', b'"at":' + tok) + b"\n"
+        assert raw != ix.canonical(o) + b"\n"
+
+        def plant(w, b_, raw=raw):
+            (w / "index/observed.json").write_bytes(raw)
+        site, p, b = damaged(plant)
+        for now in (1500, 1500.0):
+            try:
+                r = ix.read_published(site.files(), now)
+                check(f"12. stored at = {what}, now = {now!r}: the reader gives currentness unknown, never a match",
+                      r["state"] == "as-of-bundle", r)
+            except Exception as e:  # an escaped exception is a failure of this test, reported as such
+                check(f"12. stored at = {what}, now = {now!r}: the reader gives currentness unknown, never a match",
+                      False, repr(e))
+        expect(f"12. stored at = {what}: observe over it is an integrity Fault",
+               lambda: ix.observe(p, str(site.remote), "site-data", obs(b, 2000), anc), ix.Fault)
+
+    # the reader's own now and bound
+    site, p, b = published_site()
+    files = site.files()
+    check("12. reader control: at 1000, now 1500 (int) -> as of 1000, inputs match",
+          ix.read_published(files, 1500)["state"] == "as-of")
+    check("12. reader: exactly at the bound -> match; one second beyond -> currentness unknown",
+          ix.read_published(files, 8200)["state"] == "as-of" and ix.read_published(files, 8201)["state"] == "as-of-bundle")
+    check("12. reader: an observation in the future (now 999) -> currentness unknown",
+          ix.read_published(files, 999)["state"] == "as-of-bundle")
+    for what, v in bad_values:
+        try:
+            rn, rb = ix.read_published(files, v), ix.read_published(files, 1500, bound=v)
+            check(f"12. reader: now = {what}, or bound = {what} -> currentness unknown, never a match",
+                  rn["state"] == "as-of-bundle" and rb["state"] == "as-of-bundle", (rn, rb))
+        except Exception as e:
+            check(f"12. reader: now = {what}, or bound = {what} -> currentness unknown, never a match", False, repr(e))
+    check("12. large integers inside the index data are unaffected (not timestamps)",
+          ix.build_bundle({"n": 10 ** 400}, {"S": H(1), "L": H(1), "derived": dict(DER)})["index"] == b'{"n":1' + b"0" * 400 + b"}")
+    src = (ROOT / "scripts" / "research_index.py").read_text()
+    check("12. one validator and one predicate: _number is gone; fresh() decides the reader's match",
+          "_number" not in src and 'fresh(obs["at"], now, bound)' in src and "except Exception" not in src)
+
+
 def test_boundary():
     """REVIEW196 boundary items: unknown ancestry, a rewound remote, the anchor's identifiers."""
     site, p, b = published_site()
@@ -832,6 +919,7 @@ def main():
         test_boundary()
         test_r2()
         test_r3()
+        test_r4()
         test_static()
     except Exception as e:
         import traceback
