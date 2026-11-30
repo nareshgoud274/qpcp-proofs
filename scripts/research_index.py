@@ -38,7 +38,8 @@ canonical bytes, which hold no clock and no commit of their own. The pointer ind
 (digest, S, L, generation) moves only by CAS: read the pointer at the observed tip, check
 componentwise non-regression (S and L each equal to, or a descendant of, the published one; an
 incomparable pair is rejected; identical inputs are an idempotent retry and must have the same
-digest, else a determinism fault), commit with the observed tip as parent, push without force,
+digest, else a determinism fault), commit with the observed tip as parent, push as an exact CAS
+(--force-with-lease naming that tip; never an unconditional force),
 and on rejection re-read, revalidate and retry within a bounded budget. A bundle path that exists
 must hold identical bytes. The observation signal index/observed.json advances by its own CAS,
 monotonically in (S, L) and then time: a stale success never overwrites a newer failure.
@@ -73,7 +74,12 @@ derived identifier of the manifest (the same names, the same values); otherwise 
 currentness unknown". A missing, malformed or contradictory signal is never a match. Never
 "current" or "live".
 
-SHAPES. manifest {"schema": qpcp-index-bundle/1, "S", "L", "derived": {name: full hex id}};
+SHAPES. index: a JSON OBJECT (string keys) whose values are any strict, finite JSON (null, booleans,
+strings, finite numbers, lists, objects; no NaN or Infinity, no repeated key at any depth). The
+reducer's output schema is not fixed until it is wired, so arbitrary nested values are deliberately
+allowed; the top level must be an object, never a list, number or string (REVIEW196-R2 I4).
+Every bundle file is held in its canonical bytes (sorted keys, no spaces), and is checked to be.
+manifest {"schema": qpcp-index-bundle/1, "S", "L", "derived": {name: full hex id}};
 pointer {"digest", "S", "L", "generation" (an int >= 1)}; observation {"schema":
 qpcp-index-observation/1, "S", "L", "derived", "at" (a finite number >= 0, not a bool), "result"
 ("match" | "failed"), "bundle"}. S and L are 40-hex commit ids; digests are 64 hex.
@@ -110,7 +116,9 @@ def _hex(v, rx):
 
 
 def canonical(obj):
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    """Canonical bytes. allow_nan=False: NaN and Infinity are not JSON, so they are never written."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                      allow_nan=False).encode("utf-8")
 
 
 def sha256(b):
@@ -254,8 +262,14 @@ def build_bundle(index, manifest):
     if set(manifest) - {"schema"} != {"S", "L", "derived"} or not _derived_ok(manifest["derived"]) \
             or manifest.get("schema", BUNDLE_SCHEMA) != BUNDLE_SCHEMA:
         raise Fault("a manifest is exactly S, L and derived (a map from a name to a full hex id)")
+    if not isinstance(index, dict) or not all(isinstance(k, str) for k in index):
+        raise Fault("an index is a JSON object with string keys (never a list, number or string)")
     m = dict(manifest, schema=BUNDLE_SCHEMA)
-    ib, mb = canonical(index), canonical(m)
+    try:
+        ib, mb = canonical(index), canonical(m)
+        _index(ib)
+    except (ValueError, TypeError, _Bad) as e:
+        raise Fault(f"an index must be strict, finite JSON: {e}")
     return {"index": ib, "manifest": mb, "digest": sha256(ib + b"\n" + mb), "S": m["S"], "L": m["L"],
             "derived": dict(m["derived"])}
 
@@ -290,6 +304,39 @@ def _pointer(raw):
             or p["generation"] < 1:
         raise _Bad("the pointer does not have the pointer shape")
     return p
+
+
+def _index(raw):
+    """The index's bytes: strict JSON, a top-level object, and canonical (I4)."""
+    x = _parse(raw)
+    if not isinstance(x, dict):
+        raise _Bad("the index is not a JSON object")
+    if bytes(raw) != canonical(x):
+        raise _Bad("the index is not in its canonical bytes")
+    return x
+
+
+def check_bundle(bundle):
+    """A caller-supplied bundle, validated whole before it is published (I4): exactly the bundle's
+    fields; strict, canonical index and manifest bytes; the digest over them; S, L and derived equal
+    to the manifest's. A digest-consistent but malformed payload is a Fault, never published."""
+    if not isinstance(bundle, dict) or set(bundle) != {"index", "manifest", "digest", "S", "L", "derived"}:
+        raise Fault("a bundle is exactly index, manifest, digest, S, L and derived")
+    ib, mb = bundle["index"], bundle["manifest"]
+    if not isinstance(ib, bytes) or not isinstance(mb, bytes):
+        raise Fault("a bundle's index and manifest are bytes")
+    try:
+        _index(ib)
+        man = _manifest(mb)
+        if mb != canonical(man):
+            raise _Bad("the manifest is not in its canonical bytes")
+    except _Bad as e:
+        raise Fault(f"a malformed bundle: {e}")
+    if not _hex(bundle["digest"], HEX64) or sha256(ib + b"\n" + mb) != bundle["digest"]:
+        raise Fault("a bundle's digest is not the digest of its bytes")
+    if (bundle["S"], bundle["L"], bundle["derived"]) != (man["S"], man["L"], man["derived"]):
+        raise Fault("a bundle's S, L or derived differ from its manifest's")
+    return bundle
 
 
 def _manifest(raw):
@@ -385,6 +432,10 @@ def _published(site, tip):
         man = _manifest(mb)
     except _Bad as e:
         raise Fault(f"integrity: the published manifest: {e}")
+    try:
+        _index(ib)
+    except _Bad as e:
+        raise Fault(f"integrity: the published index: {e}")
     if (man["S"], man["L"]) != (cur["S"], cur["L"]):
         raise Fault("integrity: the pointer and its manifest name different inputs")
     return cur
@@ -410,7 +461,8 @@ def _not_regressing(old, new, ancestry):
 
 
 def _commit_and_push(site, remote, branch, tip, files, message):
-    """One commit on top of `tip` holding `files` (path -> bytes) added to tip's tree; push without force."""
+    """One commit on top of `tip` holding `files` (path -> bytes) added to tip's tree; pushed as an exact
+    CAS (--force-with-lease naming `tip`, or absent for a bootstrap), never an unconditional force."""
     with tempfile.TemporaryDirectory() as d:
         env_index = str(Path(d) / "index")
         env = {"GIT_INDEX_FILE": env_index}
@@ -445,6 +497,9 @@ def publish(site, remote, branch, bundle, ancestry, retries=5, bootstrap=False):
     """CAS-publish `bundle` and move the pointer. Returns {"result": "published" | "idempotent" |
     "rejected-older" | "rejected-incomparable" | "unknown" | "no-branch" | "retry-budget-exhausted",
     ...}; raises Fault on a damaged publication. A missing branch is created only with bootstrap=True."""
+    if bootstrap is not True and bootstrap is not False:
+        raise Fault(f"bootstrap must be True or False, not {bootstrap!r} (I5: never chosen by truthiness)")
+    check_bundle(bundle)
     for attempt in range(1, retries + 1):
         state, tip = _tip(site, remote, branch)
         if state == "unknown":
@@ -523,6 +578,7 @@ def read_published(files, now, bound=7200):
         if not isinstance(ib, bytes) or sha256(ib + b"\n" + mb) != cur["digest"]:
             return {"state": "unknown", "why": "the bundle's bytes do not have its digest"}
         man = _manifest(mb)
+        _index(ib)
         if (man["S"], man["L"]) != (cur["S"], cur["L"]):
             return {"state": "unknown", "why": "the pointer and the manifest name different inputs"}
     except KeyError:

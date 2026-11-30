@@ -586,6 +586,102 @@ def test_integrity():
     check("9. I3 control: the undamaged publication is an idempotent retry", r["result"] == "idempotent", r)
 
 
+def _raw_bundle(ib, s=1, l=1, derived=None, **over):
+    """A caller-made bundle around index bytes `ib`, with a CONSISTENT digest (the review's I4 shape)."""
+    mb = ix.canonical({"schema": ix.BUNDLE_SCHEMA, "S": H(s), "L": H(l), "derived": dict(DER if derived is None else derived)})
+    b = {"index": ib, "manifest": mb, "digest": ix.sha256(ib + b"\n" + mb), "S": H(s), "L": H(l),
+         "derived": dict(DER if derived is None else derived)}
+    b.update(over)
+    return b
+
+
+def _branch(site):
+    return subprocess.run(["git", "-C", str(site.remote), "rev-parse", "-q", "--verify", "refs/heads/site-data"],
+                          capture_output=True, text=True).stdout.strip()
+
+
+def test_r2():
+    """REVIEW196-R2: I4 (the index contents are strict, finite JSON with a defined top-level shape, at
+    construction, for caller-supplied bundles and at both reading paths) and I5 (bootstrap is True or
+    False, never chosen by truthiness)."""
+    nan, inf = float("nan"), float("inf")
+    for what, index in [("NaN", {"x": nan}), ("Infinity", {"x": inf}), ("nested -Infinity", {"a": [{"b": -inf}]}),
+                        ("a top-level list", [1]), ("a top-level number", 1), ("a top-level string", "bad"),
+                        ("a non-string key", {1: 2})]:
+        expect(f"10. I4 build_bundle refuses {what}",
+               lambda: ix.build_bundle(index, {"S": H(1), "L": H(1), "derived": dict(DER)}), ix.Fault)
+    rich = {"states": {"a": [1, 2.5, None, True, "é", {"x": []}]}, "n": 0}
+    b = ix.build_bundle(rich, {"S": H(1), "L": H(1), "derived": dict(DER)})
+    site = Site()
+    p = site.clone("p")
+    r = ix.publish(p, str(site.remote), "site-data", b, anc, bootstrap=True)
+    ix.observe(p, str(site.remote), "site-data", obs(b, 1000), anc)
+    rd = ix.read_published(site.files(), 1500)
+    check("10. I4 control: an object with arbitrary nested finite values publishes and reads as a match",
+          r["result"] == "published" and rd["state"] == "as-of", (r, rd))
+
+    # caller-supplied bundles: the digest is consistent with the bytes, the payload is not valid
+    for what, bb in [("NaN index bytes", _raw_bundle(b'{"x":NaN}')),
+                     ("Infinity index bytes", _raw_bundle(b'{"x":Infinity}')),
+                     ("a top-level list", _raw_bundle(b"[1]")),
+                     ("a repeated key", _raw_bundle(b'{"a":1,"a":2}')),
+                     ("non-canonical index bytes", _raw_bundle(b'{"b":1, "a":2}')),
+                     ("not UTF-8", _raw_bundle(b'{"a":"\xff"}')),
+                     ("a digest not of the bytes", dict(_raw_bundle(b'{"a":1}'), digest="0" * 64)),
+                     ("S differing from its manifest", dict(_raw_bundle(b'{"a":1}'), S=H(2))),
+                     ("derived differing from its manifest", dict(_raw_bundle(b'{"a":1}'), derived={"policy": "e" * 40})),
+                     ("an extra field", dict(_raw_bundle(b'{"a":1}'), extra=1)),
+                     ("index as text, not bytes", dict(_raw_bundle(b'{"a":1}'), index='{"a":1}'))]:
+        s2 = Site()
+        q = s2.clone("q")
+        expect(f"10. I4 a caller-supplied bundle with {what}: a Fault before anything is pushed",
+               lambda: ix.publish(q, str(s2.remote), "site-data", bb, anc, bootstrap=True), ix.Fault)
+        check(f"10. I4 ... and the branch was not created ({what})", _branch(s2) == "", _branch(s2))
+    good = _raw_bundle(ix.canonical({"a": 1}))
+    s3 = Site()
+    r = ix.publish(s3.clone("q"), str(s3.remote), "site-data", good, anc, bootstrap=True)
+    check("10. I4 control: a well-formed caller-supplied bundle publishes", r["result"] == "published", r)
+
+    # a malformed but digest-consistent bundle planted on the site: both reading paths refuse it
+    for what, ib in [("NaN", b'{"x":NaN}'), ("a top-level list", b"[1]"), ("non-canonical", b'{"b":1, "a":2}')]:
+        bad = _raw_bundle(ib, 2, 2)
+
+        def plant(w, b, bad=bad):
+            d = w / f"index/b/{bad['digest']}"
+            d.mkdir(parents=True)
+            (d / "index.json").write_bytes(bad["index"])
+            (d / "manifest.json").write_bytes(bad["manifest"])
+            (w / "index/current.json").write_bytes(ix.canonical(
+                {"digest": bad["digest"], "S": H(2), "L": H(2), "generation": 2}) + b"\n")
+            (w / "index/observed.json").write_bytes(ix.canonical(obs(bad, 1000, s=2, l=2)) + b"\n")
+        site, p, b = damaged(plant)
+        rd = ix.read_published(site.files(), 1500)
+        check(f"10. I4 a planted digest-consistent {what} index: the site's reader gives unknown, never a match",
+              rd["state"] == "unknown", rd)
+        expect(f"10. I4 ... republishing over it is an integrity fault, not idempotent",
+               lambda: ix.publish(p, str(site.remote), "site-data", bad, anc), ix.Fault)
+        expect(f"10. I4 ... publishing a newer bundle over it is an integrity fault",
+               lambda: ix.publish(p, str(site.remote), "site-data", bundle(3, 3, 3), anc), ix.Fault)
+        expect(f"10. I4 ... observing over it is an integrity fault",
+               lambda: ix.observe(p, str(site.remote), "site-data", obs(bad, 2000, s=2, l=2), anc), ix.Fault)
+
+    # I5
+    for v in ("false", "true", "", 1, 0, None, [], 1.0):
+        s4 = Site()
+        expect(f"10. I5 bootstrap={v!r} on a missing branch: refused as malformed",
+               lambda: ix.publish(s4.clone("q"), str(s4.remote), "site-data", bundle(1, 1, 1), anc, bootstrap=v),
+               ix.Fault)
+        check(f"10. I5 ... and no branch was created (bootstrap={v!r})", _branch(s4) == "", _branch(s4))
+    s5 = Site()
+    r = ix.publish(s5.clone("q"), str(s5.remote), "site-data", bundle(1, 1, 1), anc, bootstrap=False)
+    check("10. I5 control: bootstrap=False on a missing branch is no-branch", r["result"] == "no-branch"
+          and _branch(s5) == "", r)
+    r = ix.publish(s5.clone("q2"), str(s5.remote), "site-data", bundle(1, 1, 1), anc, bootstrap=True)
+    check("10. I5 control: bootstrap=True creates it", r["result"] == "published" and _branch(s5) != "", r)
+    check("10. the header no longer says 'push without force': the push is an exact CAS",
+          "push without force" not in (ROOT / "scripts" / "research_index.py").read_text())
+
+
 def test_boundary():
     """REVIEW196 boundary items: unknown ancestry, a rewound remote, the anchor's identifiers."""
     site, p, b = published_site()
@@ -657,6 +753,7 @@ def main():
         test_tip()
         test_integrity()
         test_boundary()
+        test_r2()
         test_static()
     except Exception as e:
         import traceback
