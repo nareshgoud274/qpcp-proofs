@@ -216,7 +216,7 @@
         id: s.id, title: s.title, section: s.section, difficulty: s.difficulty, deps: s.deps || [],
         // steps.json's admission as written; the admission commit is only in the feed.
         admission: s.admission && s.admission.record ? { kind: s.admission.kind, class: s.admission.class, record: s.admission.record } : null,
-        label: s.label === "definitional" ? "definitional" : null,
+        label: Object.prototype.hasOwnProperty.call(LABEL_LINE, s.label) ? s.label : null,
         status: status, who: who, when: when,
         disputed: !s.retired && has("disputed"), replacedBy: s.replaced_by || "",
         url: issue ? issue.html_url : repoUrl + "/issues",
@@ -326,8 +326,11 @@
   }
 
   /* A step's display label (#192). Display only: no statement, status or credit changes. */
-  var LABEL_LINE = { definitional: "Definitional compatibility exercise: it states that a phase 1 notion agrees with its general form, and holds essentially by unfolding the definitions. A first-contribution exercise, not a substantive result." };
-  function labelLine(s) { return (s && LABEL_LINE[s.label]) || ""; }
+  var LABEL_LINE = { definitional: "Definitional compatibility exercise: it states that a phase 1 notion agrees with its general form, and holds essentially by unfolding the definitions. A first-contribution exercise, not a substantive result.",
+    "library-application-exercise": "Library-application exercise: a routine consequence of standard library algebra, stated with the project's definitions. A first-contribution exercise, not a novel result or a program target." };
+  function labelLine(s) {
+    return (s && typeof s.label === "string" && Object.prototype.hasOwnProperty.call(LABEL_LINE, s.label) && LABEL_LINE[s.label]) || "";
+  }
 
   var ADMISSION_KIND = { exercise: "exercise", "library-application": "library application or corollary",
     "program-target": "program target" };
