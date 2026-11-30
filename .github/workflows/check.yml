@@ -31,6 +31,21 @@ name: check
 # changes (scripts/, tests/, .github/ included), and never on a contributor's;
 # a contributor's pull request that changes scripts/, tests/ or .github/ is
 # refused by the gate below and never merged automatically (automerge.py).
+#
+# Routes (lanes addendum section 5, #176). The `route` job classifies the pull
+# request first: `maintainer` (the maintainer's: everything below, unchanged),
+# `contribution` (a contributor's that touches nothing under research/: the
+# gate and full check below, unchanged), or `research` (a contributor's that
+# adds exactly one regular file research/<type>/<id>.r<n>.json and nothing
+# else). Any other change under research/ is refused there. On the research
+# route only the `research` job runs: it checks out the BASE commit, so every
+# script is main's, reads the pull request's one blob as data with
+# `git cat-file`, and runs the form validator on it. It never checks out or
+# executes pull-request content, and installs no Lean, cache or sandbox
+# (scripts/research_route.py; tests/test_research_route.py checks this file).
+# A green research check is the form only: it admits nothing, and admission
+# automation stays off (#176). A pull request that changes this workflow still
+# runs its own copy, so its green `check` means nothing, as above.
 
 on:
   pull_request:
@@ -44,7 +59,73 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  route:
+    name: route
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      route: ${{ steps.classify.outputs.route }}
+    steps:
+      # A contributor's pull request is classified by main's script, from Git
+      # objects only: the base commit is checked out, and the merge commit's
+      # objects are fetched but never checked out.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: github.event.pull_request.user.login != github.repository_owner
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Fetch the merge commit's objects (not checked out)
+        if: github.event.pull_request.user.login != github.repository_owner
+        env:
+          MERGE_SHA: ${{ github.sha }}
+        run: git fetch --no-tags --depth=2 origin "$MERGE_SHA"
+
+      - name: Classify (one defined comparison; modes from the trees)
+        id: classify
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          MAINTAINER_PR: ${{ github.event.pull_request.user.login == github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [ "$MAINTAINER_PR" = true ]; then
+            echo "route=maintainer" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          out="$(python3 -I scripts/research_route.py classify "$BASE_SHA" "$MERGE_SHA" "$CHANGED_FILES" false)" || { echo "$out"; exit 1; }
+          echo "$out" | tee -a "$GITHUB_OUTPUT"
+
+  research:
+    needs: route
+    if: needs.route.outputs.route == 'research'
+    name: research record
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Fetch the merge commit's objects (not checked out)
+        env:
+          MERGE_SHA: ${{ github.sha }}
+        run: git fetch --no-tags --depth=2 origin "$MERGE_SHA"
+
+      - name: Check the record's form (main's validator; the record is data; no Lean)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: python3 -I scripts/research_route.py validate "$BASE_SHA" "$MERGE_SHA" "$CHANGED_FILES"
+
   pull-request:
+    needs: route
+    if: needs.route.outputs.route != 'research'
     name: pull request
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -228,6 +309,9 @@ jobs:
       - name: The verification-skip contract (#176; not turned on)
         run: python3 -I tests/test_verify_skip.py
 
+      - name: The research-only route of check (#176, PR B)
+        run: python3 -I tests/test_research_route.py
+
       - name: Verifier runs do not share state; replay-only accepts nothing
         run: python3 -I tests/test_verifier_runs.py
 
@@ -272,25 +356,30 @@ jobs:
 
   # The status the ruleset on main requires. See the note at the top.
   check:
-    needs: [pull-request, attack-tests]
+    needs: [route, research, pull-request, attack-tests]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every needed job succeeded
+      - name: Every needed job succeeded, for its route
         env:
+          ROUTE_RESULT: ${{ needs.route.result }}
+          ROUTE: ${{ needs.route.outputs.route }}
+          RESEARCH: ${{ needs.research.result }}
           PULL_REQUEST: ${{ needs.pull-request.result }}
           ATTACK_TESTS: ${{ needs.attack-tests.result }}
           MAINTAINER_PR: ${{ github.event.pull_request.user.login == github.repository_owner }}
         run: |
-          echo "pull request: $PULL_REQUEST; attack tests: $ATTACK_TESTS; maintainer's pull request: $MAINTAINER_PR"
-          if [ "$PULL_REQUEST" != success ]; then
-            echo "the pull-request job did not succeed: $PULL_REQUEST"; exit 1
+          echo "route: $ROUTE ($ROUTE_RESULT); research: $RESEARCH; pull request: $PULL_REQUEST; attack tests: $ATTACK_TESTS; maintainer's pull request: $MAINTAINER_PR"
+          if [ "$ROUTE_RESULT" != success ]; then echo "the route job did not succeed: $ROUTE_RESULT"; exit 1; fi
+          # Exactly one combination is allowed for each route; anything else fails.
+          case "$ROUTE:$MAINTAINER_PR" in
+            research:false)     want="success skipped skipped" ;;
+            contribution:false) want="skipped success skipped" ;;
+            maintainer:true)    want="skipped success success" ;;
+            *) echo "no such route for this pull request: $ROUTE (maintainer: $MAINTAINER_PR)"; exit 1 ;;
+          esac
+          if [ "$RESEARCH $PULL_REQUEST $ATTACK_TESTS" != "$want" ]; then
+            echo "for the $ROUTE route the jobs must be research/pull-request/attack-tests = $want"; exit 1
           fi
-          if [ "$MAINTAINER_PR" = true ]; then
-            if [ "$ATTACK_TESTS" != success ]; then echo "attack-tests did not succeed: $ATTACK_TESTS"; exit 1; fi
-          elif [ "$ATTACK_TESTS" != skipped ]; then
-            # The only allowed skip, and on a contributor's pull request the only allowed result.
-            echo "attack-tests should not run on a contributor's pull request: $ATTACK_TESTS"; exit 1
-          fi
-          echo "every needed job succeeded"
+          echo "every needed job succeeded for the $ROUTE route"
