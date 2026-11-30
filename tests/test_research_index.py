@@ -21,7 +21,19 @@ On real, hermetic Git fixtures (tests/hermetic_git.py):
      a stale or missing signal, or one naming another bundle, gives "currentness unknown"; a
      broken reference gives unknown. A fresh rebuild after fast-forward tampering of the ledger
      refuses to publish.
-  6. Statically: no ledger write path, no merge, no network, no workflow wiring.
+  6. Statically: no ledger write path, the only push an exact CAS (--force-with-lease naming the
+     observed tip), no GitHub API, no merge and no workflow wiring. It is NOT network-free: it runs
+     git fetch, ls-remote and push against the site-data remote it is given.
+  7. REVIEW196 I1: the whole observation identity (bundle, S, L, every derived identifier), each
+     component varied on its own against a positive control; malformed signals and pointers of
+     every kind give unknown, never an exception.
+  8. REVIEW196 I2: the tip is observed, missing or unknown: a cached ref, no cached ref, a missing
+     branch (bootstrap only when asked), an outage and the retry after it, for publish and observe;
+     an absent path, an unreadable object and a non-file told apart.
+  9. REVIEW196 I3: each missing or altered bundle component, a malformed or dangling pointer: an
+     integrity fault, never an idempotent success.
+ 10. Boundary: unknown or non-boolean ancestry is never descent; a remote rewound after the read
+     refuses the push (exact CAS); the anchor's identifiers are matched whole.
 """
 
 import hashlib
@@ -268,23 +280,39 @@ def H(n):
     return "%040x" % n
 
 
+DER = {"policy": "c" * 40, "form": "d" * 64}
+
+
+def bundle(v, s, l, derived=None):
+    return ix.build_bundle({"v": v}, {"S": H(s), "L": H(l), "derived": dict(DER if derived is None else derived)})
+
+
+def obs(b, at, result="match", s=1, l=1, derived=None, **over):
+    o = {"schema": ix.OBSERVATION_SCHEMA, "S": H(s), "L": H(l), "derived": dict(DER if derived is None else derived),
+         "at": at, "result": result, "bundle": b["digest"]}
+    o.update(over)
+    return o
+
+
 def test_publish():
     site = Site()
     p1, p2 = site.clone("p1"), site.clone("p2")
-    b = ix.build_bundle({"v": 1}, {"S": H(1), "L": H(1)})
+    b = bundle(1, 1, 1)
     r = ix.publish(p1, str(site.remote), "site-data", b, anc)
+    check("3. the first publish without an explicit bootstrap: refused (the branch is missing)", r["result"] == "no-branch", r)
+    r = ix.publish(p1, str(site.remote), "site-data", b, anc, bootstrap=True)
     check("3. the first publish: generation 1", r["result"] == "published" and r["generation"] == 1, r)
     r = ix.publish(p2, str(site.remote), "site-data", b, anc)
     check("3. the same (S, L) and bytes again: an idempotent retry", r["result"] == "idempotent", r)
-    other = ix.build_bundle({"v": 2}, {"S": H(1), "L": H(1)})
+    other = bundle(2, 1, 1)
     expect("3. the same (S, L) with other bytes: a determinism fault",
            lambda: ix.publish(p2, str(site.remote), "site-data", other, anc), ix.Fault)
-    b3 = ix.build_bundle({"v": 3}, {"S": H(3), "L": H(3)})
+    b3 = bundle(3, 3, 3)
     r = ix.publish(p1, str(site.remote), "site-data", b3, anc)
     check("3. a newer vector: generation 2", r["result"] == "published" and r["generation"] == 2, r)
-    r = ix.publish(p2, str(site.remote), "site-data", ix.build_bundle({"v": 2}, {"S": H(2), "L": H(2)}), anc)
+    r = ix.publish(p2, str(site.remote), "site-data", bundle(2, 2, 2), anc)
     check("3. a delayed job with an older vector never replaces the newer pointer", r["result"] == "rejected-older", r)
-    r = ix.publish(p2, str(site.remote), "site-data", ix.build_bundle({"v": 4}, {"S": H(4), "L": H(2)}), anc)
+    r = ix.publish(p2, str(site.remote), "site-data", bundle(4, 4, 2), anc)
     check("3. an incomparable vector (S newer, L older) is rejected", r["result"] == "rejected-incomparable", r)
     cur = json.loads(site.files()["index/current.json"])
     check("3. the pointer is still generation 2 at (3, 3)", cur["generation"] == 2 and cur["S"] == H(3), cur)
@@ -293,17 +321,18 @@ def test_publish():
     real_tip = ix._tip
     calls = {"n": 0}
     stale = real_tip(p2, str(site.remote), "site-data")
+    assert stale[0] == "observed"
 
     def racing(site_, remote, branch):
         calls["n"] += 1
         if calls["n"] == 1:
-            ix.publish(p1, str(site.remote), "site-data", ix.build_bundle({"v": 5}, {"S": H(5), "L": H(5)}), anc)
+            ix.publish(p1, str(site.remote), "site-data", bundle(5, 5, 5), anc)
             real_tip(site_, remote, branch)
             return stale                                   # p2 still believes the old tip
         return real_tip(site_, remote, branch)
     ix._tip = racing
     try:
-        r = ix.publish(p2, str(site.remote), "site-data", ix.build_bundle({"v": 6}, {"S": H(6), "L": H(6)}), anc)
+        r = ix.publish(p2, str(site.remote), "site-data", bundle(6, 6, 6), anc)
     finally:
         ix._tip = real_tip
     cur = json.loads(site.files()["index/current.json"])
@@ -316,7 +345,7 @@ def test_publish():
     q = site.clone("q")
     subprocess.run(["git", "-C", str(q), "fetch", "-q", str(site.remote), "site-data"], check=True)
     subprocess.run(["git", "-C", str(q), "checkout", "-q", "FETCH_HEAD"], check=True)
-    b7 = ix.build_bundle({"v": 7}, {"S": H(7), "L": H(7)})
+    b7 = bundle(7, 7, 7)
     f = q / f"index/b/{b7['digest']}/index.json"
     f.parent.mkdir(parents=True)
     f.write_bytes(b"tampered")
@@ -331,9 +360,9 @@ def test_publish():
 def test_observe():
     site = Site()
     p = site.clone("p")
-    b = ix.build_bundle({"v": 1}, {"S": H(1), "L": H(1)})
-    ix.publish(p, str(site.remote), "site-data", b, anc)
-    o = lambda at, result, s=1, l=1: {"S": H(s), "L": H(l), "derived": {}, "at": at, "result": result, "bundle": b["digest"]}
+    b = bundle(1, 1, 1)
+    ix.publish(p, str(site.remote), "site-data", b, anc, bootstrap=True)
+    o = lambda at, result, s=1, l=1: obs(b, at, result, s, l)
     check("4. a first observation", ix.observe(p, str(site.remote), "site-data", o(100, "match"), anc)["result"] == "observed")
     check("4. a newer failure replaces it", ix.observe(p, str(site.remote), "site-data", o(200, "failed"), anc)["result"] == "observed")
     r = ix.observe(p, str(site.remote), "site-data", o(150, "match"), anc)
@@ -348,12 +377,11 @@ def test_observe():
 def test_site_reader():
     site = Site()
     p = site.clone("p")
-    b = ix.build_bundle({"v": 1}, {"S": H(1), "L": H(1)})
-    ix.publish(p, str(site.remote), "site-data", b, anc)
+    b = bundle(1, 1, 1)
+    ix.publish(p, str(site.remote), "site-data", b, anc, bootstrap=True)
     files = site.files()
     check("5. no signal: currentness unknown", ix.read_published(files, now=1000)["state"] == "as-of-bundle")
-    ix.observe(p, str(site.remote), "site-data", {"S": H(1), "L": H(1), "derived": {}, "at": 1000, "result": "match",
-                                                   "bundle": b["digest"]}, anc)
+    ix.observe(p, str(site.remote), "site-data", obs(b, 1000), anc)
     files = site.files()
     check("5. a fresh matching signal: 'as of <observation>, inputs match'",
           ix.read_published(files, now=1500)["line"] == "as of 1000, inputs match")
@@ -381,11 +409,238 @@ def test_site_reader():
         check("5. a fresh rebuild after fast-forward tampering: the reader freezes, nothing is published", True)
 
 
+def published_site():
+    """A site with bundle b published (generation 1) and a fresh matching observation at 1000."""
+    site = Site()
+    p = site.clone("p")
+    b = bundle(1, 1, 1)
+    ix.publish(p, str(site.remote), "site-data", b, anc, bootstrap=True)
+    ix.observe(p, str(site.remote), "site-data", obs(b, 1000), anc)
+    return site, p, b
+
+
+def test_identity():
+    """REVIEW196 I1: the whole observation identity, each component on its own, with a positive control."""
+    site, p, b = published_site()
+    files = site.files()
+    r = ix.read_published(files, 1500)
+    check("7. I1 positive control: a fresh signal with the whole identity matches", r["state"] == "as-of", r)
+    reordered = dict(files, **{"index/observed.json": json.dumps(dict(reversed(list(obs(b, 1000).items())))).encode()})
+    check("7. I1 positive control: the same identity in another key order still matches",
+          ix.read_published(reordered, 1500)["state"] == "as-of")
+    variants = {
+        "a derived identifier with another value (policy)": obs(b, 1000, derived=dict(DER, policy="e" * 40)),
+        "a derived identifier with another value (form)": obs(b, 1000, derived=dict(DER, form="f" * 64)),
+        "a derived identifier missing": obs(b, 1000, derived={"policy": DER["policy"]}),
+        "an extra derived identifier": obs(b, 1000, derived=dict(DER, extra="a" * 40)),
+        "no derived identifiers": obs(b, 1000, derived={}),
+        "another S": obs(b, 1000, s=2),
+        "another L": obs(b, 1000, l=2),
+        "another bundle digest": obs(b, 1000, bundle="0" * 64),
+        "a failed result": obs(b, 1000, result="failed"),
+    }
+    for what, o in variants.items():
+        r = ix.read_published(dict(files, **{"index/observed.json": ix.canonical(o)}), 1500)
+        check(f"7. I1 {what}: currentness unknown", r["state"] == "as-of-bundle", r)
+    bad = obs(b, 1000)
+    del bad["derived"]
+    shapes = {"no derived field": ix.canonical(bad)}
+    for k in ("schema", "S", "L", "at", "result", "bundle"):
+        o = obs(b, 1000)
+        del o[k]
+        shapes[f"no {k} field"] = ix.canonical(o)
+    shapes.update({
+        "another schema": ix.canonical(obs(b, 1000, schema="qpcp-index-observation/2")),
+        "an extra field": ix.canonical(dict(obs(b, 1000), extra=1)),
+        "a boolean time": ix.canonical(dict(obs(b, 1000), at=True)),
+        "a string time": ix.canonical(dict(obs(b, 1000), at="1000")),
+        "a negative time": ix.canonical(dict(obs(b, 1000), at=-1)),
+        "an S that only contains a commit id": ix.canonical(obs(b, 1000, S=H(1) + "\n")),
+        "a derived value that is not a full id": ix.canonical(obs(b, 1000, derived=dict(DER, policy="c" * 39))),
+        "the JSON [1]": b"[1]", "the JSON 1": b"1", 'the JSON "bad"': b'"bad"', "the JSON null": b"null",
+        "not UTF-8": b"\xff\xfe", "a repeated key": ix.canonical(obs(b, 1000))[:-1] + b',"at":1000}',
+        "a NaN time": ix.canonical(obs(b, 1000)).replace(b'"at":1000', b'"at":NaN'),
+        "an Infinity time": ix.canonical(obs(b, 1000)).replace(b'"at":1000', b'"at":Infinity'),
+    })
+    for what, raw in shapes.items():
+        try:
+            r = ix.read_published(dict(files, **{"index/observed.json": raw}), 1500)
+            check(f"7. I1 a malformed signal ({what}): currentness unknown, no exception", r["state"] == "as-of-bundle", r)
+        except Exception as e:
+            check(f"7. I1 a malformed signal ({what}): currentness unknown, no exception", False, repr(e))
+    ptr = files["index/current.json"]
+    for what, raw in {"the JSON [1]": b"[1]", "a boolean generation": ptr.replace(b'"generation":1', b'"generation":true'),
+                      "a repeated key": ptr.rstrip(b"\n")[:-1] + b',"generation":1}', "an extra field":
+                      ptr.rstrip(b"\n")[:-1] + b',"x":1}'}.items():
+        try:
+            r = ix.read_published(dict(files, **{"index/current.json": raw}), 1500)
+            check(f"7. I1 a malformed pointer ({what}): unknown", r["state"] == "unknown", r)
+        except Exception as e:
+            check(f"7. I1 a malformed pointer ({what}): unknown", False, repr(e))
+    bad = obs(b, 2000)
+    del bad["derived"]
+    expect("7. I1 observe() refuses to write a signal without the whole identity",
+           lambda: ix.observe(p, str(site.remote), "site-data", bad, anc), ix.Fault)
+    expect("7. I1 a manifest without derived identifiers is refused",
+           lambda: ix.build_bundle({}, {"S": H(1), "L": H(1)}), ix.Fault)
+
+
+def test_tip():
+    """REVIEW196 I2: a failed refresh is never a cached success; the tip is observed, missing or unknown."""
+    site = Site()
+    p = site.clone("p")
+    b = bundle(1, 1, 1)
+    r = ix.publish(p, str(site.remote), "site-data", b, anc)
+    check("8. I2 a missing branch without bootstrap: publish refused as no-branch", r["result"] == "no-branch", r)
+    r = ix.observe(p, str(site.remote), "site-data", obs(b, 100), anc)
+    check("8. I2 a missing branch: observe refused as no-branch", r["result"] == "no-branch", r)
+    r = ix.publish(p, str(site.remote), "site-data", b, anc, bootstrap=True)
+    check("8. I2 an explicit bootstrap creates it: generation 1", r["result"] == "published" and r["generation"] == 1, r)
+    ix.publish(p, str(site.remote), "site-data", b, anc)                    # p now has a cached ref at generation 1
+    p2 = site.clone("p2")
+    ix.publish(p2, str(site.remote), "site-data", bundle(2, 2, 2), anc)
+    r = ix.publish(p, str(site.remote), "site-data", b, anc)
+    check("8. I2 a cached ref behind the remote is never used: the old vector is rejected-older, not idempotent",
+          r["result"] == "rejected-older", r)
+    offline = site.base / "offline.git"
+    site.remote.rename(offline)
+    r = ix.publish(p, str(site.remote), "site-data", b, anc)
+    check("8. I2 an outage with a cached ref (the review's case): publish is unknown, not idempotent",
+          r["result"] == "unknown", r)
+    r = ix.observe(p, str(site.remote), "site-data", obs(b, 300), anc)
+    check("8. I2 an outage with a cached ref: observe is unknown", r["result"] == "unknown", r)
+    p3 = site.clone("p3")
+    r = ix.publish(p3, str(site.remote), "site-data", b, anc, bootstrap=True)
+    check("8. I2 an outage with no cached ref: unknown, never a bootstrap of a branch that cannot be read",
+          r["result"] == "unknown", r)
+    check("8. I2 an outage: the remote's state is not reported as missing",
+          ix._tip(p3, str(site.remote), "site-data")[0] == "unknown")
+    offline.rename(site.remote)
+    r = ix.publish(p, str(site.remote), "site-data", bundle(3, 3, 3), anc)
+    check("8. I2 recovery after the outage: a retry reads the real tip and publishes on top (generation 3)",
+          r["result"] == "published" and r["generation"] == 3, r)
+    r = ix.observe(p, str(site.remote), "site-data", obs(bundle(3, 3, 3), 400, s=3, l=3), anc)
+    check("8. I2 recovery after the outage: observe works again", r["result"] == "observed", r)
+    nowhere = site.base / "never.git"
+    check("8. I2 a remote that does not exist is unknown, not a missing branch",
+          ix._tip(p, str(nowhere), "site-data")[0] == "unknown")
+    # _read: an absent path, an unreadable object and a path that is not a regular file are told apart.
+    q = site.clone("q")
+    blob = g(q, "hash-object", "-w", "--stdin", data=b"x")
+    sub = g(q, "mktree", data=f"100644 blob {blob}\tf\n".encode())
+    tree = g(q, "mktree", "--missing", data=(f"100644 blob {'1' * 40}\tgone.json\n040000 tree {sub}\tdir\n"
+                                            f"100644 blob {blob}\tok.json\n").encode())
+    c = g(q, "commit-tree", tree, "-m", "t")
+    check("8. I2 _read: a present regular file is read", ix._read(q, c, "ok.json") == b"x")
+    check("8. I2 _read: an absent path is None", ix._read(q, c, "absent.json") is None)
+    expect("8. I2 _read: an object that cannot be read is Unknown, not absent", lambda: ix._read(q, c, "gone.json"), ix.Unknown)
+    expect("8. I2 _read: a directory is not a regular file", lambda: ix._read(q, c, "dir"), ix.Fault)
+
+
+def damaged(edit):
+    """A valid publication, then a later site-data commit that damages it (the review's I3 procedure)."""
+    site, p, b = published_site()
+    w = site.clone("w")
+    g(w, "fetch", "-q", str(site.remote), "site-data")
+    g(w, "checkout", "-q", "FETCH_HEAD")
+    edit(w, b)
+    g(w, "add", "-A")
+    g(w, "commit", "-q", "--allow-empty", "-m", "damage")
+    g(w, "push", "-q", str(site.remote), "HEAD:refs/heads/site-data")
+    return site, p, b
+
+
+def test_integrity():
+    """REVIEW196 I3: the whole referenced bundle is validated before any result."""
+    base = lambda b: Path(f"index/b/{b['digest']}")
+
+    def rm(*names):
+        return lambda w, b: [(w / base(b) / n).unlink() for n in names]
+
+    def put(path, data):
+        return lambda w, b: (w / (path(b) if callable(path) else path)).write_bytes(data)
+    cases = {
+        "index.json removed": rm("index.json"),
+        "manifest.json removed": rm("manifest.json"),
+        "both removed": rm("index.json", "manifest.json"),
+        "index.json with other bytes": put(lambda b: base(b) / "index.json", b'{"v":9}'),
+        "manifest.json with other bytes": put(lambda b: base(b) / "manifest.json", b"{}"),
+        "a malformed pointer": put("index/current.json", b"[1]\n"),
+        "a pointer naming a digest with no bundle": put("index/current.json", ix.canonical(
+            {"digest": "0" * 64, "S": H(1), "L": H(1), "generation": 1}) + b"\n"),
+        "a malformed observation signal": put("index/observed.json", b'"bad"\n'),
+    }
+    for what, edit in cases.items():
+        site, p, b = damaged(edit)
+        if what != "a malformed observation signal":
+            expect(f"9. I3 {what}: republishing the same bundle is an integrity fault, not idempotent",
+                   lambda: ix.publish(p, str(site.remote), "site-data", b, anc), ix.Fault)
+            expect(f"9. I3 {what}: publishing a newer bundle is an integrity fault too",
+                   lambda: ix.publish(p, str(site.remote), "site-data", bundle(2, 2, 2), anc), ix.Fault)
+            r = ix.read_published(site.files(), 1500)
+            check(f"9. I3 {what}: the site's reader gives unknown", r["state"] == "unknown", r)
+        expect(f"9. I3 {what}: observe is an integrity fault",
+               lambda: ix.observe(p, str(site.remote), "site-data", obs(b, 2000), anc), ix.Fault)
+    site, p, b = published_site()
+    r = ix.publish(p, str(site.remote), "site-data", b, anc)
+    check("9. I3 control: the undamaged publication is an idempotent retry", r["result"] == "idempotent", r)
+
+
+def test_boundary():
+    """REVIEW196 boundary items: unknown ancestry, a rewound remote, the anchor's identifiers."""
+    site, p, b = published_site()
+    unknown = lambda kind, a, x: None
+    r = ix.publish(p, str(site.remote), "site-data", bundle(2, 2, 2), unknown)
+    check("10. an unknown ancestry relation is never descent: publish is unknown", r["result"] == "unknown", r)
+    r = ix.observe(p, str(site.remote), "site-data", obs(b, 2000, s=2, l=2), unknown)
+    check("10. an unknown ancestry relation: observe is unknown", r["result"] == "unknown", r)
+    truthy = lambda kind, a, x: 1
+    r = ix.publish(p, str(site.remote), "site-data", bundle(2, 2, 2), truthy)
+    check("10. a truthy non-boolean answer is not descent", r["result"] == "unknown", r)
+    # A remote rewound after the read: the lease refuses the push built on the observed tip.
+    ix.publish(p, str(site.remote), "site-data", bundle(2, 2, 2), anc)
+    t2 = g(site.remote, "rev-parse", "site-data")
+    t1 = g(site.remote, "rev-parse", "site-data^")
+    real_tip = ix._tip
+    calls = {"n": 0}
+
+    def rewinding(site_, remote, branch):
+        calls["n"] += 1
+        seen = real_tip(site_, remote, branch)
+        if calls["n"] == 1:
+            g(site.remote, "update-ref", f"refs/heads/{branch}", t1, t2)    # someone rewinds it after the read
+        return seen
+    ix._tip = rewinding
+    try:
+        r = ix.publish(p, str(site.remote), "site-data", bundle(3, 3, 3), anc)
+    finally:
+        ix._tip = real_tip
+    parent = g(site.remote, "rev-parse", "site-data^")
+    check("10. a remote rewound after the read: the push built on the observed tip is refused (exact CAS); the "
+          "retry re-reads and builds on what is there", r["result"] == "published" and r["attempts"] == 2
+          and parent == t1, (r, parent, t1, t2))
+    L = Ledger()
+    L.append(1)
+    for what, change in {"a boolean repository id": {"repository_id": True}, "a zero repository id": {"repository_id": 0},
+                         "a negative repository id": {"repository_id": -5},
+                         "a genesis commit with a trailing newline": {"genesis_commit": L.genesis + "\n"},
+                         "a genesis digest with a prefix": {"genesis_digest": "x" + L.anchor["genesis_digest"]}}.items():
+        expect(f"10. the anchor: {what} is refused", lambda: L.verify(anchor=dict(L.anchor, **change)), ix.Fault)
+    expect("10. a tip id with a trailing newline is not a full commit id",
+           lambda: L.verify(tip=g(L.d, "rev-parse", "HEAD") + "\n"), ix.Unknown)
+
+
 def test_static():
     src = (ROOT / "scripts" / "research_index.py").read_text()
-    check("6. no ledger write path: the only push is to the site-data branch it is given, never forced",
-          src.count('"push"') == 1 and "--force" not in src and "+refs/heads/{branch}" not in src.split('"push"')[1][:120])
-    check("6. no merge, no network, no GitHub API", not re.search(r"urllib|requests|api\.github|/merge|gh ", src))
+    push = src.split('"push"')[1][:240] if src.count('"push"') == 1 else ""
+    check("6. no ledger write path: the only push is to the site-data branch it is given, as an exact CAS "
+          "(--force-with-lease naming the observed tip; no plain force, no + refspec)",
+          src.count('"push"') == 1 and 'f"--force-with-lease=refs/heads/{branch}:{tip or \'\'}"' in src
+          and not re.search(r"--force(?!-with-lease)|\"-f\"|\+refs/heads/\{branch\}", src.replace(
+              "+refs/heads/{branch}:{ref}", "")) and "lease" in push)
+    check("6. no GitHub API, no merge and no ledger-writer wiring (it is NOT network-free: it runs git fetch, "
+          "ls-remote and push against the site-data remote it is given)",
+          not re.search(r"urllib|requests|http\.client|api\.github|/merge|gh ", src))
     wf = "\n".join(p.read_text() for p in (ROOT / ".github" / "workflows").glob("*.yml"))
     check("6. not wired into any workflow except its test", "research_index.py" not in wf.replace("test_research_index.py", ""))
 
@@ -398,6 +653,10 @@ def main():
         test_publish()
         test_observe()
         test_site_reader()
+        test_identity()
+        test_tip()
+        test_integrity()
+        test_boundary()
         test_static()
     except Exception as e:
         import traceback

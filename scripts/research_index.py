@@ -21,6 +21,13 @@ previous line (the genesis digest for seq 1), schema qpcp-ledger/1 and a type th
 knows. Any violation is a Fault (an integrity freeze). An unreadable object, a shallow history or
 a tip whose check cannot complete is Unknown, also a freeze, never a pass.
 
+CALLER OBLIGATIONS (not checked here). verify_ledger checks the bytes, shape and hash chain from
+the anchored genesis; it does NOT establish which repository supplied the objects (a cloned Git
+object cannot), and anchor.repository_id is only type-checked (a positive integer). The caller
+must fetch the ledger from the repository whose numeric id equals anchor.repository_id, read
+using an authenticated API, and pass that clone. The schema check is the event envelope and a
+known type, not the semantics of an event's body, which the ledger's consumers must check.
+
 RECOVERY IS REFUSED. An anchor with any recovery entry (restore or re-genesis) is refused as an
 unsupported recovery state, until the recovery semantics (reconciling real source-side effects
 before unfreezing, exact ranges and digests) are specified and reviewed.
@@ -36,10 +43,40 @@ and on rejection re-read, revalidate and retry within a bounded budget. A bundle
 must hold identical bytes. The observation signal index/observed.json advances by its own CAS,
 monotonically in (S, L) and then time: a stale success never overwrites a newer failure.
 
-THE READER OF THE SITE. pointer -> bundle -> manifest -> digest, and the signal's named bundle,
-must all agree, or the result is unknown. It shows "as of <observation>, inputs match" only for a
-signal younger than the bound whose identity equals the bundle's; otherwise "as of <bundle>;
-currentness unknown". Never "current" or "live".
+THE TIP IS THREE-WAY: observed (a fetch that succeeded just now, into a ref deleted first, so a
+cached ref is never evidence), confirmed missing (the remote is reachable and has no such branch;
+only an explicit bootstrap may create it), or unknown (anything else: an outage, a failed fetch).
+Unknown publishes and observes nothing and is never reported as success. A path absent from the
+tip is told apart from an object that cannot be read (Unknown).
+BEFORE ANY RESULT THE PUBLISHED STATE IS VALIDATED WHOLE: the pointer's shape, and its bundle's
+index.json and manifest.json present, readable, well-formed and with the pointer's digest. A
+damaged publication is a Fault (an integrity freeze), never an idempotent success; there is no
+repair path.
+THE PUSH IS AN EXACT CAS: --force-with-lease with the observed tip as the expected value ("absent"
+for a bootstrap), and the commit's parent is that tip, so the push is a fast-forward the remote
+accepts only if its branch still equals the observed tip, even if it was rewound or deleted after
+the read. ASSUMPTION: the remote branch only moves forward (no force-push or deletion by anyone
+else; the deployment must protect it). If it is rewound anyway, the next read sees the older
+pointer and the non-regression checks apply to that; production recovery must re-read, never
+reuse an earlier observation.
+ANCESTRY is injected: ancestry(kind, a, b) answers True (b descends from a), False, or None
+(unknown). Only True counts as descent; an unknown relation that decides the order makes it
+unknown, and nothing is published or observed. (The real adapter, over first-parent lineage of
+the source and the ledger with forks, missing objects, shallow history and rewinds, is not
+implemented here.)
+
+THE READER OF THE SITE. Every file is parsed strictly (no repeated key, no NaN or Infinity) and
+must have its exact shape and schema. pointer -> bundle -> manifest -> digest must all agree, or
+the result is unknown. It shows "as of <observation>, inputs match" only for a well-formed signal
+younger than the bound whose WHOLE identity equals the bundle's: the bundle digest, S, L and every
+derived identifier of the manifest (the same names, the same values); otherwise "as of <bundle>;
+currentness unknown". A missing, malformed or contradictory signal is never a match. Never
+"current" or "live".
+
+SHAPES. manifest {"schema": qpcp-index-bundle/1, "S", "L", "derived": {name: full hex id}};
+pointer {"digest", "S", "L", "generation" (an int >= 1)}; observation {"schema":
+qpcp-index-observation/1, "S", "L", "derived", "at" (a finite number >= 0, not a bool), "result"
+("match" | "failed"), "bundle"}. S and L are 40-hex commit ids; digests are 64 hex.
 """
 
 import hashlib
@@ -52,9 +89,11 @@ from pathlib import Path
 SCHEMA = "qpcp-ledger/1"
 SEGMENT = re.compile(r"^segments/([0-9]{6})\.ndjson$")
 MAX_LINES = 1000
-HEX40 = re.compile(r"^[0-9a-f]{40}$")
-HEX64 = re.compile(r"^[0-9a-f]{64}$")
+HEX40 = re.compile(r"[0-9a-f]{40}")
+HEX64 = re.compile(r"[0-9a-f]{64}")
+DERIVED_NAME = re.compile(r"[a-z][a-z0-9-]{0,39}")
 BUNDLE_SCHEMA = "qpcp-index-bundle/1"
+OBSERVATION_SCHEMA = "qpcp-index-observation/1"
 
 
 class Fault(Exception):
@@ -63,6 +102,11 @@ class Fault(Exception):
 
 class Unknown(Exception):
     """The check could not complete: also a freeze, never a pass."""
+
+
+def _hex(v, rx):
+    """A string that is exactly a match (never a substring, never str() of something else)."""
+    return isinstance(v, str) and rx.fullmatch(v) is not None
 
 
 def canonical(obj):
@@ -97,8 +141,9 @@ def _strict(raw):
 def check_anchor(anchor):
     if not isinstance(anchor, dict) or set(anchor) != {"repository_id", "genesis_commit", "genesis_digest", "recovery"}:
         raise Fault("the anchor does not have the anchor shape")
-    if not (isinstance(anchor["repository_id"], int) and HEX40.match(str(anchor["genesis_commit"]))
-            and HEX64.match(str(anchor["genesis_digest"])) and isinstance(anchor["recovery"], list)):
+    rid = anchor["repository_id"]
+    if not (type(rid) is int and rid > 0 and _hex(anchor["genesis_commit"], HEX40)
+            and _hex(anchor["genesis_digest"], HEX64) and isinstance(anchor["recovery"], list)):
         raise Fault("the anchor's fields are malformed")
     if anchor["recovery"]:
         raise Fault("unsupported recovery state: the anchor has recovery entries, and recovery is refused "
@@ -108,7 +153,7 @@ def check_anchor(anchor):
 def verify_ledger(repo, tip, anchor, known_types):
     """Verify the ledger from the anchor's genesis to `tip`. Returns {"tip", "seq", "hash", "events"}."""
     check_anchor(anchor)
-    if not HEX40.match(str(tip)):
+    if not _hex(tip, HEX40):
         raise Unknown("the tip is not a full commit id")
     if _git(repo, "rev-parse", "--is-shallow-repository").strip() != b"false":
         raise Unknown("the ledger history is shallow")
@@ -195,31 +240,171 @@ def verify_ledger(repo, tip, anchor, known_types):
 
 # ------------------------------------------------------------------ N5: the bundle
 
+def _derived_ok(d):
+    return isinstance(d, dict) and all(isinstance(k, str) and DERIVED_NAME.fullmatch(k)
+                                       and (_hex(v, HEX40) or _hex(v, HEX64)) for k, v in d.items())
+
+
 def build_bundle(index, manifest):
-    """Canonical bytes and digest. `manifest` must name S, L and the derived identifiers; no clock."""
-    if not isinstance(manifest, dict) or not HEX40.match(str(manifest.get("S"))) or not HEX40.match(str(manifest.get("L"))):
+    """Canonical bytes and digest. `manifest` names S, L and the derived identifiers; no clock."""
+    if not isinstance(manifest, dict) or not _hex(manifest.get("S"), HEX40) or not _hex(manifest.get("L"), HEX40):
         raise Fault("a manifest must name S and L as full commit ids")
     if any(k in manifest for k in ("time", "built_at", "generatedAt")):
         raise Fault("a manifest may not carry a clock (bundles are determined by their inputs)")
+    if set(manifest) - {"schema"} != {"S", "L", "derived"} or not _derived_ok(manifest["derived"]) \
+            or manifest.get("schema", BUNDLE_SCHEMA) != BUNDLE_SCHEMA:
+        raise Fault("a manifest is exactly S, L and derived (a map from a name to a full hex id)")
     m = dict(manifest, schema=BUNDLE_SCHEMA)
     ib, mb = canonical(index), canonical(m)
-    return {"index": ib, "manifest": mb, "digest": sha256(ib + b"\n" + mb), "S": m["S"], "L": m["L"]}
+    return {"index": ib, "manifest": mb, "digest": sha256(ib + b"\n" + mb), "S": m["S"], "L": m["L"],
+            "derived": dict(m["derived"])}
+
+
+# ------------------------------------------------------------------ strict reading and shapes
+
+class _Bad(Exception):
+    pass
+
+
+def _parse(raw):
+    """Strict JSON: UTF-8, no repeated key, no NaN or Infinity. _Bad on anything else."""
+    def pairs(kv):
+        if len({k for k, _ in kv}) != len(kv):
+            raise _Bad("a repeated key")
+        return dict(kv)
+
+    def const(c):
+        raise _Bad(f"the non-JSON constant {c}")
+    if not isinstance(raw, (bytes, bytearray)):
+        raise _Bad("not bytes")
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=pairs, parse_constant=const)
+    except (UnicodeDecodeError, ValueError):
+        raise _Bad("not UTF-8 JSON")
+
+
+def _pointer(raw):
+    p = _parse(raw)
+    if not isinstance(p, dict) or set(p) != {"digest", "S", "L", "generation"} or not _hex(p["digest"], HEX64) \
+            or not _hex(p["S"], HEX40) or not _hex(p["L"], HEX40) or type(p["generation"]) is not int \
+            or p["generation"] < 1:
+        raise _Bad("the pointer does not have the pointer shape")
+    return p
+
+
+def _manifest(raw):
+    m = _parse(raw)
+    if not isinstance(m, dict) or set(m) != {"schema", "S", "L", "derived"} or m["schema"] != BUNDLE_SCHEMA \
+            or not _hex(m["S"], HEX40) or not _hex(m["L"], HEX40) or not _derived_ok(m["derived"]):
+        raise _Bad("the manifest does not have the manifest shape")
+    return m
+
+
+def _number(v):
+    return type(v) in (int, float) and v == v and v not in (float("inf"), float("-inf")) and v >= 0
+
+
+def check_observation(o):
+    """The observation shape (also what observe() writes). _Bad if it is not exactly that."""
+    if not isinstance(o, dict) or set(o) != {"schema", "S", "L", "derived", "at", "result", "bundle"} \
+            or o["schema"] != OBSERVATION_SCHEMA or not _hex(o["S"], HEX40) or not _hex(o["L"], HEX40) \
+            or not _derived_ok(o["derived"]) or not _number(o["at"]) or o["result"] not in ("match", "failed") \
+            or not _hex(o["bundle"], HEX64):
+        raise _Bad("the observation does not have the observation shape")
+    return o
+
+
+def _observation(raw):
+    return check_observation(_parse(raw))
+
+
+# ------------------------------------------------------------------ the site-data branch
+
+def _git_at(site, *a):
+    return subprocess.run(["git", "-C", str(site), *a], capture_output=True)
+
+
+def _tip(site, remote, branch):
+    """("observed", sha) | ("missing", None) | ("unknown", why). Never a cached ref."""
+    ref = f"refs/remotes/cas/{branch}"
+    _git_at(site, "update-ref", "-d", ref)
+    if _git_at(site, "rev-parse", "--verify", "-q", ref).returncode == 0:
+        return ("unknown", "a cached tracking ref could not be removed")
+    f = _git_at(site, "fetch", "-q", "--no-tags", remote, f"+refs/heads/{branch}:{ref}")
+    if f.returncode == 0:
+        p = _git_at(site, "rev-parse", "--verify", "-q", ref)
+        sha = p.stdout.decode().strip()
+        if p.returncode == 0 and _hex(sha, HEX40):
+            return ("observed", sha)
+        return ("unknown", "the fetch succeeded but left no ref")
+    # Told apart: a reachable remote that has no such branch, and every other failure.
+    ls = _git_at(site, "ls-remote", "--exit-code", remote, f"refs/heads/{branch}")
+    if ls.returncode == 2 and not ls.stdout:
+        return ("missing", None)
+    return ("unknown", "the site-data branch could not be read: "
+            + f.stderr.decode("utf-8", "replace").strip()[:120])
 
 
 def _read(site, tip, path):
-    p = subprocess.run(["git", "-C", str(site), "show", f"{tip}:{path}"], capture_output=True)
-    return p.stdout if p.returncode == 0 else None
+    """The bytes at `path` in `tip`, or None if the path is absent. Unknown if the tree or the object
+    cannot be read; a Fault if the path is there but not a regular file."""
+    ls = _git_at(site, "ls-tree", "-z", tip, "--", path)
+    if ls.returncode:
+        raise Unknown(f"the tree of {tip[:12]} cannot be read")
+    entries = [e for e in ls.stdout.split(b"\0") if e]
+    if not entries:
+        return None
+    head, _, name = entries[0].partition(b"\t")
+    fields = head.decode("ascii", "replace").split(" ")
+    if len(entries) != 1 or len(fields) != 3 or name.decode("utf-8", "replace") != path \
+            or fields[1] != "blob" or fields[0] != "100644":
+        raise Fault(f"{path} is not a regular file")
+    blob = _git_at(site, "cat-file", "blob", fields[2])
+    if blob.returncode:
+        raise Unknown(f"the object for {path} cannot be read")
+    return blob.stdout
+
+
+def _published(site, tip):
+    """The current pointer, validated whole with its bundle; None if nothing is published yet."""
+    raw = _read(site, tip, "index/current.json")
+    if raw is None:
+        return None
+    try:
+        cur = _pointer(raw)
+    except _Bad as e:
+        raise Fault(f"integrity: index/current.json: {e}")
+    base = f"index/b/{cur['digest']}/"
+    ib, mb = _read(site, tip, base + "index.json"), _read(site, tip, base + "manifest.json")
+    if ib is None or mb is None:
+        missing = " and ".join(n for n, v in (("index.json", ib), ("manifest.json", mb)) if v is None)
+        raise Fault(f"integrity: the published bundle {cur['digest'][:12]} is incomplete ({missing} missing)")
+    if sha256(ib + b"\n" + mb) != cur["digest"]:
+        raise Fault(f"integrity: the published bundle {cur['digest'][:12]} does not have its digest")
+    try:
+        man = _manifest(mb)
+    except _Bad as e:
+        raise Fault(f"integrity: the published manifest: {e}")
+    if (man["S"], man["L"]) != (cur["S"], cur["L"]):
+        raise Fault("integrity: the pointer and its manifest name different inputs")
+    return cur
 
 
 def _not_regressing(old, new, ancestry):
-    """componentwise: each of S and L equal to or a descendant of the published one."""
-    s_ok = old["S"] == new["S"] or ancestry("S", old["S"], new["S"])
-    l_ok = old["L"] == new["L"] or ancestry("L", old["L"], new["L"])
-    s_back = old["S"] != new["S"] and ancestry("S", new["S"], old["S"])
-    l_back = old["L"] != new["L"] and ancestry("L", new["L"], old["L"])
-    if s_ok and l_ok:
+    """componentwise: each of S and L equal to or a descendant of the published one. Only the bool
+    True counts as descent; any other answer to a question that decides the order is unknown."""
+    def rel(kind, a, b):
+        if a == b:
+            return True
+        r = ancestry(kind, a, b)
+        return r if type(r) is bool else None
+    fs, fl = rel("S", old["S"], new["S"]), rel("L", old["L"], new["L"])
+    if fs is True and fl is True:
         return "forward"
-    if (s_back or old["S"] == new["S"]) and (l_back or old["L"] == new["L"]):
+    bs, bl = rel("S", new["S"], old["S"]), rel("L", new["L"], old["L"])
+    if None in (fs, fl, bs, bl):
+        return "unknown"
+    if bs and bl:
         return "older"
     return "incomparable"
 
@@ -248,24 +433,25 @@ def _commit_and_push(site, remote, branch, tip, files, message):
         if c.returncode:
             raise Unknown("cannot make the commit")
         commit = c.stdout.decode().strip()
-    # No force: the remote refuses this unless its branch is still `tip` (a fast-forward from it).
-    p = subprocess.run(["git", "-C", str(site), "push", "-q", remote, f"{commit}:refs/heads/{branch}"], capture_output=True)
+    # An exact CAS: the commit's parent is `tip`, and the remote must still hold exactly `tip`
+    # ("absent" for a bootstrap), whatever happened to it after the read.
+    lease = f"--force-with-lease=refs/heads/{branch}:{tip or ''}"
+    p = subprocess.run(["git", "-C", str(site), "push", "-q", "--no-verify", lease, remote,
+                        f"{commit}:refs/heads/{branch}"], capture_output=True)
     return commit if p.returncode == 0 else None
 
 
-def _tip(site, remote, branch):
-    subprocess.run(["git", "-C", str(site), "fetch", "-q", remote, f"+refs/heads/{branch}:refs/remotes/cas/{branch}"],
-                   capture_output=True)
-    p = subprocess.run(["git", "-C", str(site), "rev-parse", "--verify", "-q", f"refs/remotes/cas/{branch}"], capture_output=True)
-    return p.stdout.decode().strip() if p.returncode == 0 else None
-
-
-def publish(site, remote, branch, bundle, ancestry, retries=5):
-    """CAS-publish `bundle` and move the pointer. Returns {"result": "published"|"idempotent"|..., ...}."""
+def publish(site, remote, branch, bundle, ancestry, retries=5, bootstrap=False):
+    """CAS-publish `bundle` and move the pointer. Returns {"result": "published" | "idempotent" |
+    "rejected-older" | "rejected-incomparable" | "unknown" | "no-branch" | "retry-budget-exhausted",
+    ...}; raises Fault on a damaged publication. A missing branch is created only with bootstrap=True."""
     for attempt in range(1, retries + 1):
-        tip = _tip(site, remote, branch)
-        cur_raw = _read(site, tip, "index/current.json") if tip else None
-        cur = json.loads(cur_raw) if cur_raw else None
+        state, tip = _tip(site, remote, branch)
+        if state == "unknown":
+            return {"result": "unknown", "why": tip, "attempts": attempt}
+        if state == "missing" and not bootstrap:
+            return {"result": "no-branch", "attempts": attempt}
+        cur = _published(site, tip) if tip else None
         base = f"index/b/{bundle['digest']}/"
         files = {base + "index.json": bundle["index"], base + "manifest.json": bundle["manifest"]}
         for path, data in files.items():
@@ -273,11 +459,13 @@ def publish(site, remote, branch, bundle, ancestry, retries=5):
             if have is not None and have != data:
                 raise Fault(f"{path} exists with other bytes: bundles are immutable")
         if cur is not None:
-            order = _not_regressing(cur, bundle, ancestry)
             if cur["S"] == bundle["S"] and cur["L"] == bundle["L"]:
                 if cur["digest"] != bundle["digest"]:
                     raise Fault("determinism fault: the same (S, L) built a different bundle")
                 return {"result": "idempotent", "generation": cur["generation"], "attempts": attempt}
+            order = _not_regressing(cur, bundle, ancestry)
+            if order == "unknown":
+                return {"result": "unknown", "why": "the order of the vectors is unknown", "attempts": attempt}
             if order == "older":
                 return {"result": "rejected-older", "published": cur, "attempts": attempt}
             if order == "incomparable":
@@ -291,15 +479,31 @@ def publish(site, remote, branch, bundle, ancestry, retries=5):
 
 
 def observe(site, remote, branch, obs, ancestry, retries=5):
-    """CAS the observation signal. `obs` = {"S", "L", "derived", "at" (epoch seconds), "result", "bundle"}.
-    It advances only if (S, L) does not go back and the time is later: a stale success never
-    overwrites a newer failure."""
+    """CAS the observation signal. `obs` has the observation shape (see SHAPES); a malformed one is a
+    Fault. It advances only if (S, L) does not go back and the time is later: a stale success never
+    overwrites a newer failure. An unknown tip observes nothing; a missing branch is "no-branch"."""
+    try:
+        check_observation(obs)
+    except _Bad as e:
+        raise Fault(f"the observation to write is malformed: {e}")
     for attempt in range(1, retries + 1):
-        tip = _tip(site, remote, branch)
-        raw = _read(site, tip, "index/observed.json") if tip else None
-        cur = json.loads(raw) if raw else None
+        state, tip = _tip(site, remote, branch)
+        if state == "unknown":
+            return {"result": "unknown", "why": tip, "attempts": attempt}
+        if state == "missing":
+            return {"result": "no-branch", "attempts": attempt}
+        _published(site, tip)
+        raw = _read(site, tip, "index/observed.json")
+        cur = None
+        if raw is not None:
+            try:
+                cur = _observation(raw)
+            except _Bad as e:
+                raise Fault(f"integrity: index/observed.json: {e}")
         if cur is not None:
             order = _not_regressing(cur, obs, ancestry)
+            if order == "unknown":
+                return {"result": "unknown", "why": "the order of the vectors is unknown", "attempts": attempt}
             if order != "forward" or obs["at"] <= cur["at"]:
                 return {"result": "not-newer", "observed": cur, "attempts": attempt}
         if _commit_and_push(site, remote, branch, tip, {"index/observed.json": canonical(obs) + b"\n"},
@@ -313,21 +517,27 @@ def observe(site, remote, branch, obs, ancestry, retries=5):
 def read_published(files, now, bound=7200):
     """`files` maps paths to bytes (one site-data tree). Pure. Returns what the site may show."""
     try:
-        cur = json.loads(files["index/current.json"])
+        cur = _pointer(files["index/current.json"])
         base = f"index/b/{cur['digest']}/"
         ib, mb = files[base + "index.json"], files[base + "manifest.json"]
-        if sha256(ib + b"\n" + mb) != cur["digest"]:
+        if not isinstance(ib, bytes) or sha256(ib + b"\n" + mb) != cur["digest"]:
             return {"state": "unknown", "why": "the bundle's bytes do not have its digest"}
-        man = json.loads(mb)
-        if (man.get("S"), man.get("L")) != (cur["S"], cur["L"]):
+        man = _manifest(mb)
+        if (man["S"], man["L"]) != (cur["S"], cur["L"]):
             return {"state": "unknown", "why": "the pointer and the manifest name different inputs"}
-    except (KeyError, ValueError, TypeError):
-        return {"state": "unknown", "why": "a reference is missing or malformed"}
+    except KeyError:
+        return {"state": "unknown", "why": "a reference is missing"}
+    except (_Bad, TypeError) as e:
+        return {"state": "unknown", "why": f"a reference is malformed: {e}"}
+    unknown = {"state": "as-of-bundle", "line": "as of the bundle; currentness unknown", "digest": cur["digest"]}
+    if "index/observed.json" not in files:
+        return unknown
     try:
-        obs = json.loads(files["index/observed.json"])
-    except (KeyError, ValueError):
-        obs = None
-    if obs and obs.get("bundle") == cur["digest"] and (obs.get("S"), obs.get("L")) == (cur["S"], cur["L"]) \
-            and obs.get("result") == "match" and isinstance(obs.get("at"), (int, float)) and 0 <= now - obs["at"] <= bound:
+        obs = _observation(files["index/observed.json"])
+    except _Bad:
+        return dict(unknown, why="the observation signal is malformed")
+    if (obs["bundle"], obs["S"], obs["L"], obs["derived"]) != (cur["digest"], man["S"], man["L"], man["derived"]):
+        return dict(unknown, why="the observation names other inputs")
+    if obs["result"] == "match" and _number(now) and 0 <= now - obs["at"] <= bound:
         return {"state": "as-of", "line": f"as of {obs['at']}, inputs match", "digest": cur["digest"]}
-    return {"state": "as-of-bundle", "line": "as of the bundle; currentness unknown", "digest": cur["digest"]}
+    return unknown
