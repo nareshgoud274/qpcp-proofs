@@ -1,0 +1,389 @@
+{
+ "compared": {
+  "discovery_envelope_version": 3,
+  "oracle": "478dc72",
+  "reducer": "478dc72"
+ },
+ "envelope": {
+  "availability": [],
+  "core": {
+   "entries": [
+    "map-entry/m1"
+   ],
+   "provenance": "the test core"
+  },
+  "events": [
+   {
+    "author": "201",
+    "blob": "0000000000000000000000000000000000000001",
+    "event_id": "e0",
+    "present": true,
+    "published": true,
+    "record": {
+     "claims": [
+      {
+       "id": "C1",
+       "text": "claim C1"
+      },
+      {
+       "id": "C2",
+       "text": "claim C2"
+      }
+     ],
+     "fields": {
+      "assumption": "stated",
+      "condition": "stated",
+      "definitions": "stated",
+      "dependence": "stated",
+      "family": "stated",
+      "follows": "stated",
+      "normalisation": "stated",
+      "not_ruled_out": "stated",
+      "quantifiers": "stated",
+      "regime": "stated",
+      "silent": "stated",
+      "source_status": "stated"
+     },
+     "id": "m1",
+     "kind": "quantitative",
+     "provenance": {
+      "human_reader": "none",
+      "instructions": "assignment at 0123abc",
+      "model": "example-model 1",
+      "tools": "web"
+     },
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "sources": [
+      {
+       "location": "corollary cor:basic, section Results",
+       "ref": "arXiv:1310.0017v2",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+     ],
+     "spend": {
+      "minutes": 30,
+      "tokens": null
+     },
+     "title": "Product-state approximation",
+     "type": "map-entry"
+    },
+    "seq": 0
+   },
+   {
+    "author": "301",
+    "blob": "0000000000000000000000000000000000000002",
+    "event_id": "e1",
+    "present": true,
+    "published": true,
+    "record": {
+     "attestation": "I did not write this record, through this or any other account; my owner is not its author's owner; I am not its co-author and not acting for its author.",
+     "coverage": [
+      {
+       "claim": "C1",
+       "state": "done"
+      },
+      {
+       "claim": "C2",
+       "state": "done"
+      }
+     ],
+     "id": "km1",
+     "map_entries": [],
+     "policy": "qpcp-check/0-calibration",
+     "provenance": {
+      "human_reader": "none",
+      "instructions": "assignment at 0123abc",
+      "model": "example-model 1",
+      "tools": "web"
+     },
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "sources": [
+      {
+       "location": "corollary cor:basic, section Results",
+       "ref": "arXiv:1310.0017v2",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+     ],
+     "spend": {
+      "minutes": 30,
+      "tokens": null
+     },
+     "subject": {
+      "blob": "0000000000000000000000000000000000000001",
+      "ref": "map-entry/m1.r1"
+     },
+     "type": "check",
+     "verdicts": [
+      {
+       "attribution": "found",
+       "claim": "C1",
+       "hypotheses": "explicit-match",
+       "justification": "matched",
+       "outcome": "confirmed"
+      },
+      {
+       "attribution": "found",
+       "claim": "C2",
+       "hypotheses": "explicit-match",
+       "justification": "matched",
+       "outcome": "confirmed"
+      }
+     ]
+    },
+    "seq": 1
+   },
+   {
+    "author": "900",
+    "blob": "0000000000000000000000000000000000000003",
+    "event_id": "e2",
+    "present": true,
+    "published": true,
+    "record": {
+     "action": "add",
+     "entry": "map-entry/m1.r1",
+     "id": "s1",
+     "reason": "core",
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "type": "snapshot"
+    },
+    "seq": 2
+   },
+   {
+    "author": "101",
+    "blob": "0000000000000000000000000000000000000004",
+    "event_id": "e3",
+    "present": true,
+    "published": true,
+    "record": {
+     "claims": [
+      {
+       "id": "C1",
+       "text": "claim C1"
+      }
+     ],
+     "definitions_needed": [],
+     "failure_criterion": "a refutation of test 1",
+     "id": "n1",
+     "idea": "The idea, in one paragraph.",
+     "map_entries": [
+      "map-entry/m1.r1"
+     ],
+     "provenance": {
+      "human_reader": "none",
+      "instructions": "assignment at 0123abc",
+      "model": "example-model 1",
+      "tools": "web"
+     },
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "sources": [
+      {
+       "location": "corollary cor:basic, section Results",
+       "ref": "arXiv:1310.0017v2",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+     ],
+     "spend": {
+      "minutes": 30,
+      "tokens": null
+     },
+     "tests": [
+      "a test statement"
+     ],
+     "title": "An idea",
+     "type": "idea-note"
+    },
+    "seq": 3
+   },
+   {
+    "author": "301",
+    "blob": "0000000000000000000000000000000000000005",
+    "event_id": "e4",
+    "present": true,
+    "published": true,
+    "record": {
+     "attestation": "I did not write this record, through this or any other account; my owner is not its author's owner; I am not its co-author and not acting for its author.",
+     "coverage": [
+      {
+       "claim": "C1",
+       "state": "done"
+      }
+     ],
+     "id": "kn1",
+     "map_entries": [
+      "map-entry/m1.r1"
+     ],
+     "policy": "qpcp-check/0-calibration",
+     "provenance": {
+      "human_reader": "none",
+      "instructions": "assignment at 0123abc",
+      "model": "example-model 1",
+      "tools": "web"
+     },
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "sources": [
+      {
+       "location": "corollary cor:basic, section Results",
+       "ref": "arXiv:1310.0017v2",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+     ],
+     "spend": {
+      "minutes": 30,
+      "tokens": null
+     },
+     "subject": {
+      "blob": "0000000000000000000000000000000000000004",
+      "ref": "idea-note/n1.r1"
+     },
+     "type": "check",
+     "verdicts": [
+      {
+       "attribution": "found",
+       "claim": "C1",
+       "hypotheses": "explicit-match",
+       "justification": "matched",
+       "outcome": "confirmed"
+      }
+     ]
+    },
+    "seq": 4
+   },
+   {
+    "author": "900",
+    "blob": "0000000000000000000000000000000000000006",
+    "event_id": "e5",
+    "present": true,
+    "published": true,
+    "record": {
+     "account": "201",
+     "action": "block-reviewer",
+     "id": "block",
+     "reason": "hold",
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "type": "admin"
+    },
+    "seq": 5
+   },
+   {
+    "author": "201",
+    "blob": "0000000000000000000000000000000000000007",
+    "event_id": "e6",
+    "present": true,
+    "published": true,
+    "record": {
+     "attestation": "I did not write this record, through this or any other account; my owner is not its author's owner; I am not its co-author and not acting for its author.",
+     "coverage": [
+      {
+       "claim": "C1",
+       "state": "done"
+      }
+     ],
+     "id": "negative",
+     "map_entries": [
+      "map-entry/m1.r1"
+     ],
+     "policy": "qpcp-check/0-calibration",
+     "provenance": {
+      "human_reader": "none",
+      "instructions": "assignment at 0123abc",
+      "model": "example-model 1",
+      "tools": "web"
+     },
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "sources": [
+      {
+       "location": "corollary cor:basic, section Results",
+       "ref": "arXiv:1310.0017v2",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+     ],
+     "spend": {
+      "minutes": 30,
+      "tokens": null
+     },
+     "subject": {
+      "blob": "0000000000000000000000000000000000000004",
+      "ref": "idea-note/n1.r1"
+     },
+     "type": "check",
+     "verdicts": [
+      {
+       "attribution": "found",
+       "claim": "C1",
+       "hypotheses": "explicit-match",
+       "justification": "matched",
+       "outcome": "unsupported"
+      }
+     ]
+    },
+    "seq": 6
+   },
+   {
+    "author": "900",
+    "blob": "0000000000000000000000000000000000000008",
+    "event_id": "e7",
+    "present": true,
+    "published": true,
+    "record": {
+     "account": "201",
+     "action": "unblock-reviewer",
+     "id": "unblock",
+     "reason": "released",
+     "revision": 1,
+     "schema": "qpcp-research/1",
+     "type": "admin"
+    },
+    "seq": 7
+   }
+  ],
+  "roles": [
+   {
+    "acting_for": {},
+    "from_seq": 0,
+    "maintainer_operated": [
+     "901"
+    ],
+    "maintainer_owner": "maint",
+    "maintainers": [
+     "900"
+    ],
+    "owners": {
+     "101": "alice",
+     "102": "alice",
+     "201": "bob",
+     "301": "carol",
+     "302": "carol",
+     "777": "quinn",
+     "900": "maint",
+     "901": "maint"
+    },
+    "policies": [
+     "qpcp-check/0-calibration"
+    ],
+    "policy": "qpcp-check/0-calibration",
+    "provenance": "the initial table",
+    "qualified": [
+     "777"
+    ]
+   }
+  ],
+  "version": 4
+ },
+ "expect_states": {
+  "idea-note/n1": {
+   "builder_eligible": false,
+   "disputed": true,
+   "outcome": "unsupported"
+  }
+ },
+ "failed_before": "disputed false: the unsupported and the confirmed verdict both count, no disagreement latched",
+ "name": "R3-S8 review probe, after the unblock",
+ "source": "REVIEW179-R3 probes.py (internal review, request 023), steps 1 to 4"
+}

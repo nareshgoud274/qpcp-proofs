@@ -212,6 +212,12 @@ jobs:
 
       - name: A contribution is a regular file, read within its bound
         run: python3 -I tests/test_contribution_files.py
+      - name: Research records, form and state reducer (lanes addendum, #176; not wired in)
+        run: |
+          set -euo pipefail
+          python3 -I tests/test_research.py
+          python3 -I tests/test_research_state.py
+          python3 -I tests/test_research_latch.py
 
       - name: The verification-skip contract (#176; not turned on)
         run: python3 -I tests/test_verify_skip.py
