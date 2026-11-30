@@ -322,6 +322,7 @@ def S060 : Prop :=
 
 Batch 1 (S061, S063, S064, S080, S081, S086, S098, S104) was admitted
 2026-11-29. Batch 2 (S071, S072, S090, S091, S094) was requested 2026-11-30.
+Batch 3 (S062, S067, S069, S082) was requested 2026-11-30.
 Maintainer-admitted statements; unproved; not reviewed by a specialist. Each
 has an admission record, `admissions/<id>.md`, with its elaborated form,
 hypotheses, degenerate cases, relationship to existing steps and to the pinned
@@ -336,6 +337,12 @@ def S061 : Prop :=
   ∀ (ι : Type) [Fintype ι] (c : ℝ) (A : Matrix ι ι ℂ) (ψ : ι → ℂ),
     energyOn ((c : ℂ) • A) ψ = c * energyOn A ψ
 
+/-- The identity has energy one on every normalized vector, on any finite index
+type (S016 is the qubit case). -/
+def S062 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (ψ : ι → ℂ),
+    IsStateOn ψ → energyOn (1 : Matrix ι ι ℂ) ψ = 1
+
 /-- Each computational basis vector is normalized, on any finite index type
 (S013 is the qubit case). -/
 def S063 : Prop :=
@@ -346,6 +353,19 @@ diagonal entry, for any operator (S026 is the qubit diagonal case). -/
 def S064 : Prop :=
   ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) (i : ι),
     energyOn A (Pi.single i (1 : ℂ)) = (A i i).re
+
+/-- An operator and its adjoint have the same energy on every vector, on any
+finite index type. The energy is the real part of the expectation value; the two
+complex expectation values are conjugates, not equal in general. -/
+def S067 : Prop :=
+  ∀ (ι : Type) [Fintype ι] (A : Matrix ι ι ℂ) (ψ : ι → ℂ),
+    energyOn A.conjTranspose ψ = energyOn A ψ
+
+/-- Scaling the vector by a complex number `c` scales its energy by the squared
+modulus of `c`, on any finite index type (S061 scales the operator instead). -/
+def S069 : Prop :=
+  ∀ (ι : Type) [Fintype ι] (A : Matrix ι ι ℂ) (c : ℂ) (ψ : ι → ℂ),
+    energyOn A (c • ψ) = Complex.normSq c * energyOn A ψ
 
 /-- The ground energy scales with nonnegative real multiples, on any finite
 index type (S021 is the qubit case). -/
@@ -369,6 +389,11 @@ def S080 : Prop :=
 qubit case). -/
 def S081 : Prop :=
   ∀ (q n : ℕ) (S : Finset (Fin n)) (A : QOp q n), QActsOn S A → QActsOn S A.conjTranspose
+
+/-- The identity is supported within the empty set of qudits: it depends on no
+site. That is not the zero operator (S002 is the qubit case). -/
+def S082 : Prop :=
+  ∀ (q n : ℕ), QActsOn (∅ : Finset (Fin n)) (1 : QOp q n)
 
 /-- The diagonal operator of a real cost that depends only on the qudits in `S`
 acts on `S`, with no bound on the cost (S029 is the qubit case; S055 needs
