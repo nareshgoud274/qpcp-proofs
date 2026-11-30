@@ -258,6 +258,9 @@ jobs:
       - name: The test suite never touches uncommitted work (refused, failing, interrupted)
         run: tests/test_suite_safety.sh
 
+      - name: The suite's package copy is a real copy with a Git ceiling (no hard links)
+        run: python3 -I tests/test_package_copy.py
+
       - name: Plant uncommitted S900030 and S900031 for the full run
         id: plant
         run: tests/test_suite_safety.sh plant

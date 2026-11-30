@@ -39,8 +39,9 @@
 # Exit 0 only if every test passes.
 #
 # The real checkout is never written. The suite runs in a disposable copy of
-# the repository (its tracked files, plus untracked files outside QPCP/, with
-# .lake/packages hard-linked), made under $RUNNER_TEMP or ~/.cache and deleted
+# the repository (its tracked files, plus untracked files outside QPCP/, with a
+# real copy of .lake/packages: never hard links, and a Git discovery ceiling at
+# the copy's packages), made under $RUNNER_TEMP or ~/.cache and deleted
 # on exit, failure or interrupt. Before anything else, and before any trap is
 # installed, it refuses to start if QPCP/ has uncommitted changes, unless it
 # runs in CI ($CI set). Inside the copy it uses only fixture ids, which the
@@ -98,8 +99,22 @@ for rel in dict.fromkeys(names):
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
 PYCOPY
-  # Mathlib and the other packages: hard links, so the copy's paths are its own.
-  cp -al "$REAL/.lake/packages" "$COPY/.lake/packages" || { echo "FAULT: cannot hard-link .lake/packages into $COPY (another filesystem?)"; exit 2; }
+  # Mathlib and the other packages: a real copy, never hard links. A hard-linked package shares its
+  # files, Git metadata included, with this checkout's, so a write through the copy (lake, or a Git
+  # command in a package whose .git is broken) could change the real packages. Copy-on-write clones
+  # where the filesystem has them (GNU cp --reflink=auto; APFS clonefile, cp -c), otherwise an
+  # ordinary copy: either way every file in the copy is a new inode.
+  echo "Copying .lake/packages (a real copy, no hard links)"
+  if cp --version >/dev/null 2>&1; then
+    cp -R -p --reflink=auto "$REAL/.lake/packages" "$COPY/.lake/packages"
+  elif ! cp -c -R -p "$REAL/.lake/packages" "$COPY/.lake/packages" 2>/dev/null; then
+    rm -rf "$COPY/.lake/packages" && cp -R -p "$REAL/.lake/packages" "$COPY/.lake/packages"
+  fi || { echo "FAULT: cannot copy .lake/packages into $COPY"; exit 2; }
+  # A Git discovery ceiling: Git never looks for a repository above a package, so a package whose
+  # .git is missing or broken stops there and cannot fall through to the copy's own repository (or
+  # this checkout). Exported, so it holds for lake and for every test run inside the copy.
+  export GIT_CEILING_DIRECTORIES="$COPY/.lake/packages"
+  python3 -I tests/check_package_copy.py "$REAL/.lake/packages" "$COPY/.lake/packages" || exit 2
   ( cd "$COPY" || exit 2
     python3 -I - <<'PYFIX' || exit 2
 import json, re
