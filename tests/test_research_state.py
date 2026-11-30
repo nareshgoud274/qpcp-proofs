@@ -3,13 +3,13 @@
 
     python3 -I tests/test_research_state.py
 
-Its contract is the module docstring of scripts/research_state.py (qpcp-research-state/3).
+Its contract is the module docstring of scripts/research_state.py (qpcp-research-state/4).
 
   1. Fixed traces: every R1 trace of the addendum (R1-1 to R1-15), the internal review of
      #179 (S1, both S2 cases, S3: the histories that gave wrong answers at f24ca30), and more.
   2. The independent oracle: tests/research_oracle.py was written from the contract alone by
      a separate agent that never saw scripts/research_state.py or these tests. Its fixed traces
-     (tests/research_make_traces.py, 117 of them) are checked against the reducer. On random histories, the
+     (tests/research_make_traces.py, 154 of them) are checked against the reducer. On random histories, the
      reducer and the oracle must agree on EVERY PREFIX.
   3. Properties across prefixes and variants (REVIEW179 section D), not relations between
      fields of one output:
@@ -91,7 +91,7 @@ class Env:
         self.next += 1
 
     def envelope(self):
-        return {"version": 3, "events": copy.deepcopy(self.events), "availability": copy.deepcopy(self.availability),
+        return {"version": 4, "events": copy.deepcopy(self.events), "availability": copy.deepcopy(self.availability),
                 "roles": copy.deepcopy(self.roles), "core": copy.deepcopy(self.core)}
 
     def out(self, mod=None):
@@ -592,13 +592,118 @@ def test_review_r2(mod=None):
             check(f"availability change refused: {why}", e.__class__.__name__ == "EnvelopeError", repr(e))
     L, mb, nb = confirmed()
     env = L.envelope()
-    env["version"] = 2
+    env["version"] = 3
     try:
         (mod or state).reduce(env)
-        check("a version 2 envelope is refused (no silent reading under the old contract)", False, "accepted")
+        check("a version 3 envelope is refused (no silent reading under the old contract)", False, "accepted")
     except Exception as e:
-        check("a version 2 envelope is refused (no silent reading under the old contract)",
+        check("a version 3 envelope is refused (no silent reading under the old contract)",
               e.__class__.__name__ == "EnvelopeError", repr(e))
+
+
+def test_review_r3(mod=None):
+    """The internal review of revision 3 (REVIEW179-R3): R3-S8 as found, and one directed trace for
+    each defect class the bounded exhaustive search (tests/test_research_latch.py) found before the
+    fix, each a transition of the contract's inventory."""
+    S = lambda L, sid="idea-note/n1": L.st(sid, mod)
+    dis = lambda nb: {"subject": {"ref": "idea-note/n1.r1", "blob": nb}, "claim": "C1"}
+    P2 = "qpcp-check/1-trial"
+
+    # R3-S8 (T4): a check becoming usable on unblock latches its disagreement.
+    L, mb, nb = confirmed()
+    L.add("900", rec("admin", "block", action="block-reviewer", account="201", reason="hold"))
+    L.add("201", check_rec("negative", "idea-note/n1.r1", nb, {"C1": "unsupported"}, maps=["map-entry/m1.r1"]))
+    L.add("900", rec("admin", "unblock", action="unblock-reviewer", account="201", reason="released"))
+    s = S(L)
+    check("R3-S8 an unblock that makes a disagreement count latches it", s["disputed"] and not s["builder_eligible"], s)
+    L.add("201", check_rec("negative", "idea-note/n1.r1", nb, {"C1": "confirmed"}, rev=2, maps=["map-entry/m1.r1"]))
+    s = S(L)
+    check("R3-S8 ... a later revision of the check to confirmed does not clear it", s["disputed"] and not s["builder_eligible"], s)
+    L.add("777", resolution("z1", "claim-supported", disagreement=dis(nb)))
+    s = S(L)
+    check("R3-S8 ... a qualified ruling clears it: eligible", not s["disputed"] and s["builder_eligible"], s)
+
+    # T6: a check published before its subject; the subject's publication latches.
+    L = Env()
+    mb = L.add("201", map_entry("m1"))
+    L.add("301", check_rec("km1", "map-entry/m1.r1", mb, {"C1": "confirmed", "C2": "confirmed"}))
+    L.add("900", rec("snapshot", "s1", action="add", entry="map-entry/m1.r1", reason="core"))
+    nb = "%040x" % 0xA11CE
+    L.add("301", check_rec("kn1", "idea-note/n1.r1", nb, {"C1": "confirmed"}, maps=["map-entry/m1.r1"]))
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, maps=["map-entry/m1.r1"]))
+    L.add("101", note("n1", maps=["map-entry/m1.r1"]), blob=nb)
+    L.core = copy.deepcopy(CORE)
+    s = S(L)
+    check("R3 orphan checks: the subject's publication latches their disagreement", s["disputed"], s)
+
+    # L3: a ruling, then a new disagreeing verdict it never saw: a new episode, a second ruling.
+    L, mb, nb = confirmed()
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, maps=["map-entry/m1.r1"]))
+    L.add("777", resolution("z1", "claim-supported", disagreement=dis(nb)))
+    check("R3 L3 baseline: the ruling clears the episode", not S(L)["disputed"], S(L))
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "confirmed"}, rev=2, maps=["map-entry/m1.r1"]))
+    check("R3 L3 a new verdict agreeing with the ruling opens nothing", not S(L)["disputed"], S(L))
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, rev=3, maps=["map-entry/m1.r1"]))
+    s = S(L)
+    check("R3 L3 a new disagreeing verdict the ruling never saw opens a new episode", s["disputed"] and not s["builder_eligible"], s)
+    L.add("777", resolution("z2", "claim-supported", disagreement=dis(nb)))
+    o = L.out(mod)
+    check("R3 L3 ... a second ruling is accepted and clears it",
+          o["decisions"][-1]["accepted"] and not o["states"]["idea-note/n1"]["disputed"], o["decisions"][-1])
+    L.add("777", resolution("z3", "claim-supported", disagreement=dis(nb)))
+    o = L.out(mod)
+    check("R3 a ruling with no open episode is refused", not o["decisions"][-1]["accepted"], o["decisions"][-1])
+
+    # No re-latch by an unrelated event: a covered verdict counting again after a block and an unblock.
+    L, mb, nb = confirmed()
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, maps=["map-entry/m1.r1"]))
+    L.add("777", resolution("z1", "claim-supported", disagreement=dis(nb)))
+    L.add("900", rec("admin", "block", action="block-reviewer", account="201", reason="hold"))
+    L.add("900", rec("admin", "unblock", action="unblock-reviewer", account="201", reason="released"))
+    s = S(L)
+    check("R3 a covered verdict counting again after an unblock does not re-latch", not s["disputed"] and s["builder_eligible"], s)
+
+    # T5: a roles table taking effect after the last event (a point that is no event) makes a
+    # persisting negative count: its check's policy becomes known.
+    L, mb, nb = confirmed()
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, policy=P2, maps=["map-entry/m1.r1"]))
+    L.avail(len(L.events) - 1, False)
+    check("R3 roles baseline: a negative under an unknown policy does not count", not S(L)["disputed"], S(L))
+    t = copy.deepcopy(TABLE0)
+    t.update(from_seq=L.next, provenance="P2 known", policies=[POLICY, P2])
+    L.roles.append(t)
+    L.next += 1
+    s = S(L)
+    check("R3 roles a table taking effect after the last event latches the disagreement it makes count",
+          s["disputed"] and not s["builder_eligible"], s)
+    L.roles.append(dict(copy.deepcopy(TABLE0), from_seq=L.next, provenance="P2 dropped"))
+    L.next += 1
+    check("R3 roles ... and it stays latched when the policy is dropped again", S(L)["disputed"], S(L))
+
+    # A table whose from_seq equals an event's seq: its point comes just before that event, so a
+    # ruling at that seq sees (and clears) the episode the table opened.
+    L, mb, nb = confirmed()
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, policy=P2, maps=["map-entry/m1.r1"]))
+    L.avail(len(L.events) - 1, False)
+    t = copy.deepcopy(TABLE0)
+    t.update(from_seq=L.next, provenance="P2 known", policies=[POLICY, P2])
+    L.roles.append(t)
+    L.add("777", resolution("z1", "claim-supported", disagreement=dis(nb)))
+    o = L.out(mod)
+    check("R3 roles a table at a ruling's own seq opens its episode first: the ruling is accepted and clears it",
+          o["decisions"][-1]["accepted"] and not o["states"]["idea-note/n1"]["disputed"], o["decisions"][-1])
+
+    # T7: removing a current-policy verdict exposes an older-policy disagreeing one.
+    L, mb, nb = confirmed()
+    t = copy.deepcopy(TABLE0)
+    t.update(from_seq=L.next, provenance="P2 current", policy=P2, policies=[POLICY, P2])
+    L.roles.append(t)
+    L.next += 1
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, policy=P2, maps=["map-entry/m1.r1"]))
+    check("R3 T7 baseline: the current-policy verdict alone counts: no conflict", not S(L)["disputed"], S(L))
+    L.avail(len(L.events) - 1, False)
+    s = S(L)
+    check("R3 T7 its bytes go missing: the persisting negative and the older confirmation conflict: latched", s["disputed"], s)
 
 
 # ------------------------------------------------------------------ 2. the oracle and its traces
@@ -1012,7 +1117,7 @@ def malformed_env(rng, base):
             {"seq": 10 ** 6, "event_id": e["event_id"] if e else "x"},
         ])]
     else:
-        env["version"] = rng.choice([2, "3", None])
+        env["version"] = rng.choice([3, "4", None])
     return env
 
 
@@ -1102,14 +1207,24 @@ MUTATIONS = [
     ("a snapshot decision is not checked for readiness", 'if not self.ready(r["entry"], restoring=(a == "restore")):', "if False:"),
     ("a replaced entry is not kept as replaced", 'self.replaced[okey] = r["entry"]', "pass"),
     ("a conflict places no hold", 'c["subjects"] |= s', "pass"),
-    ("disagreements are not latched", "self.latches.setdefault((skey, n, claim), [])", "pass"),
+    ("disagreements are not latched",
+     'eps.append({"opened": self.cursor, "cause": cause, "witness": set(V), "rulings": []})', "pass"),
+    ("after a ruling, a new disagreeing verdict never opens an episode (R3 L3)",
+     "if not any(v not in covered and v[3] != want for v in V):", "if True:"),
+    ("a ruling covers nothing: any conflict after it re-latches (R3 L3)",
+     "if not any(v not in covered and v[3] != want for v in V):", "if False:"),
     ("unknown ownership counts as different ownership", "if oc is None or os_ is None or oc == os_:", "if oc == os_ and oc is not None:"),
     ("resolutions need no qualified person", 'if e["author"] not in self.table(e["seq"])["qualified"]:', "if False:"),
     ("missing bytes keep positive effects", "return (self.available(e) and", "return (True and"),
     ("availability is read at the prefix, not now (R2-S4)", "if at is None or seq <= at:", "if True:"),
     ("a resolution that lost its bytes clears again when they return (R5)",
      'return self.positive(e) and not (e["record"]["type"] == "resolution" and self.ever_lost(e))', "return self.positive(e)"),
-    ("no latch when a check's bytes arrive later (R4)", "            s.latch_at_change(seq)\n", ""),
+    ("the latch rule applied only at a check's publication (R3-S8)",
+     "        s.latch_rule(", "        (kind == 0 and e['record']['type'] == 'check') and s.latch_rule("),
+    ("roles boundaries are not timeline points (R3, T5)",
+     'points = [(t["from_seq"], 2, None) for t in roles if t["from_seq"] not in set(change_seqs)] \\', "points = [] \\"),
+    ("a table at an event's seq takes its point after the event (R3, T5)",
+     "key=lambda x: (x[0], x[1] != 2)", "key=lambda x: (x[0], x[1] == 2)"),
     ("a maintainer-operated checker counts on a subject the maintainer does not own (R2-S5)",
      'if checker in t["maintainer_operated"]:\n            return False', 'if False:\n            return False'),
     ("a co-author through another account of the same owner (R2-S6)", "if oca is None or oca == oc:", "if False:"),
@@ -1140,6 +1255,7 @@ def test_mutations(oracle):
             with contextlib.redirect_stdout(io.StringIO()):
                 test_traces(mod)
                 test_review_r2(mod)
+                test_review_r3(mod)
                 test_oracle_traces(mod)
             caught = fails > before
         except Exception:
@@ -1158,6 +1274,7 @@ def main():
     try:
         test_traces()
         test_review_r2()
+        test_review_r3()
         oracle = load("research_oracle", ORACLE_PATH) if ORACLE_PATH.exists() else None
         check("2. the independent oracle is present", oracle is not None, ORACLE_PATH)
         test_oracle_traces()
@@ -1171,6 +1288,7 @@ def main():
             before, buf = fails, io.StringIO()
             with contextlib.redirect_stdout(buf):
                 test_review_r2(OracleAsReducer)
+                test_review_r3(OracleAsReducer)
             bad = [l for l in buf.getvalue().splitlines() if "FAIL" in l]
             fails = before
             check("2. the independent oracle passes every R2 and directed fixed trace", not bad, bad[:3])

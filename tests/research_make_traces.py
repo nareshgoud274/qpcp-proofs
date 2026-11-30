@@ -1,6 +1,10 @@
 """The independent oracle's fixed traces, built as data, every record validated by research_form.validate.
 
-    python3 make_traces.py        writes traces.json next to this file
+    python3 research_make_traces.py    builds the traces in memory and prints how many there are
+
+Envelopes are version 4 (qpcp-research-state/4). The traces whose source starts with "contract v4
+latch rule" test the single latch rule L1 to L3, with expectations written from the contract text;
+those starting with "oracle reading" would pin one of the oracle's own readings (none since v4.1).
 """
 
 import copy
@@ -65,6 +69,25 @@ class Trace:
         self.events = []
         self.blobs = {}
         self.seq = 0
+        self.changes = []
+
+    def skip(self, to):
+        """The next event or change takes seq `to` (leaves room for a roles table between events)."""
+        assert to >= self.seq
+        self.seq = to
+        return self
+
+    def avail(self, event_seq, present):
+        """An availability change at the next seq for the event published at `event_seq` (v3)."""
+        self.changes.append({"seq": self.seq, "event_id": f"e{event_seq}", "present": present})
+        self.seq += 1
+        return self
+
+    def preblob(self, rec):
+        """Record the blob a record will have, so a check can name a subject not yet published."""
+        data = json.dumps(rec, ensure_ascii=False, indent=1).encode()
+        self.blobs.setdefault(f"{rec['type']}/{rec['id']}.r{rec['revision']}", git_blob(data))
+        return self
 
     def add(self, author, rec, published=True, present=True):
         path = f"research/{rec['type']}/{rec['id']}.r{rec['revision']}.json"
@@ -115,10 +138,11 @@ class Trace:
                "basis": basis, "dispute": dispute}
         return self.add(author, rec, published, present)
 
-    def resolve_disagreement(self, author, i, subject, claim, decision, rev=1, basis="decided"):
+    def resolve_disagreement(self, author, i, subject, claim, decision, rev=1, basis="decided", published=True,
+                             present=True):
         rec = {"schema": SCHEMA, "type": "resolution", "id": i, "revision": rev, "decision": decision,
                "basis": basis, "disagreement": {"subject": self.ref_blob(subject), "claim": claim}}
-        return self.add(author, rec)
+        return self.add(author, rec, published, present)
 
     def withdraw(self, author, i, subject, rev=1, published=True, present=True):
         rec = {"schema": SCHEMA, "type": "withdrawal", "id": i, "revision": rev, "subject": subject,
@@ -138,7 +162,8 @@ class Trace:
         return self.add(author, rec, published, present)
 
     def envelope(self, roles=None, core=("map-entry/m1",)):
-        return {"version": 3, "events": copy.deepcopy(self.events), "availability": [], "roles": roles or [table()],
+        return {"version": 4, "events": copy.deepcopy(self.events), "availability": copy.deepcopy(self.changes),
+                "roles": roles or [table()],
                 "core": None if core is None else {"entries": list(core), "provenance": "trace core"}}
 
 
@@ -565,7 +590,283 @@ def build():
     bad("refuse: table lacks a field", lambda e: e["roles"][0].pop("qualified"))
     bad("refuse: bad core entry", lambda e: e.__setitem__("core", {"entries": ["idea-note/n1"], "provenance": "p"}))
     bad("refuse: empty core provenance", lambda e: e.__setitem__("core", {"entries": ["map-entry/m1"], "provenance": ""}))
+    bad("refuse: a version 3 envelope", lambda e: e.__setitem__("version", 3))
+    bad("refuse: a bool version", lambda e: e.__setitem__("version", True))
 
+    latch_traces()
+
+
+LATCH = "contract v4 latch rule"
+READING = "oracle reading (v4 latch rule)"
+
+
+def latch_traces():
+    """Version 4: the single latch rule (L1 to L3) applied after every timeline point. The traces
+    whose source starts with LATCH have expectations derived from the contract text (section
+    "Transitions and the latch rule", and "Disputes"); those whose source starts with READING
+    would pin one of the oracle's own numbered readings (since v4.1 there are none: the contract
+    states what R9, R10 and R12 used to read). None was taken from running the oracle."""
+    def disagreement():
+        return Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1") \
+            .check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+
+    # -------------------------------------------------- T4: an unblock makes a disagreement count (R3-S8)
+    # (The review's account 201 is not in the fixture table; the blocked checker here is C.)
+    t = baseline().admin(M, "a1", "block-reviewer", account=C)
+    t.check(C, "k3", "idea-note/n1.r1", verdicts={"C1": "unsupported"}, map_entries=["map-entry/m1.r1"])
+    t.admin(M, "a2", "unblock-reviewer", account=C)
+    t.check(C, "k3", "idea-note/n1.r1", rev=2, verdicts={"C1": "confirmed"}, map_entries=["map-entry/m1.r1"],
+            justification="revised")
+    trace("v4 R3-S8: an unblock makes a disagreement count; a later revision to confirmed does not clear it",
+          LATCH + " T4, L2; consequence 'no silent clearance'", t,
+          {"idea-note/n1": not_elig(disputed=True, coverage="complete", outcome="confirmed"),
+           "map-entry/m1": {"in_snapshot": True},
+           "decisions": [{"seq": 5, "accepted": True}, {"seq": 7, "accepted": True}]})
+    t = baseline().admin(M, "a1", "block-reviewer", account=C)
+    t.check(C, "k3", "idea-note/n1.r1", verdicts={"C1": "confirmed"}, map_entries=["map-entry/m1.r1"])
+    t.admin(M, "a2", "unblock-reviewer", account=C)
+    trace("v4 R3-S8 twin: an unblock that brings back an agreeing verdict latches nothing",
+          LATCH + " T4 (twin)", t, {"idea-note/n1": {"builder_eligible": True, "disputed": False}})
+
+    # -------------------------------------------------- T6: a check published before its subject
+    t = Trace().preblob(map_entry("m1"))
+    t.check(B, "k1", "map-entry/m1.r1").check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+    t.entry(A, "m1")
+    trace("v4: checks published before their subject latch when the subject is published",
+          LATCH + " T6, L2", t,
+          {"map-entry/m1": {"disputed": True, "coverage": "complete", "outcome": "unsupported"}}, core=None)
+    t = Trace().preblob(map_entry("m1"))
+    t.check(B, "k1", "map-entry/m1.r1").check(C, "k3", "map-entry/m1.r1").entry(A, "m1")
+    trace("v4 twin: agreeing orphan checks latch nothing", LATCH + " T6 (twin)", t,
+          {"map-entry/m1": {"disputed": False, "coverage": "complete", "outcome": "confirmed"}}, core=None)
+
+    # -------------------------------------------------- T1 after a ruling: a new disagreeing revision
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.check(C, "k3", "map-entry/m1.r1", rev=2, verdicts={"C1": "unsupported"}, justification="still wrong")
+    trace("v4: after a ruling, a new revision of the objecting check that disagrees opens a new episode",
+          LATCH + " T1, L3; consequence 'a new verdict the ruling never saw'", t,
+          {"map-entry/m1": {"disputed": True, "outcome": "confirmed"},
+           "decisions": [{"seq": 3, "accepted": True}]}, core=None)
+    t.resolve_disagreement(Q, "r2", "map-entry/m1.r1", "C1", "claim-supported")
+    trace("v4: a second ruling is accepted for the new episode and clears it",
+          LATCH + " L3; Resolutions (accepted only when an episode is open)", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed", "coverage": "complete"},
+           "decisions": [{"seq": 3, "accepted": True}, {"seq": 5, "accepted": True}]}, core=None)
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.check(C, "k3", "map-entry/m1.r1", rev=2, verdicts={"C1": "confirmed"}, justification="convinced")
+    trace("v4 twin: a new revision agreeing with the ruling opens nothing", LATCH + " L3 (twin)", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"}}, core=None)
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.check(D, "k4", "map-entry/m1.r1")
+    trace("v4: a new verdict agreeing with the ruling opens nothing while the old conflict still counts",
+          LATCH + " L3; consequence 'no re-latch by an unrelated event'", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"}}, core=None)
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-unsupported")
+    t.check(D, "k4", "map-entry/m1.r1")
+    trace("v4: after claim-unsupported, a new confirming verdict opens a new episode; the restriction stays",
+          LATCH + " L3; consequence 'claim-unsupported restriction stays permanent'", t,
+          {"map-entry/m1": {"disputed": True, "outcome": "unsupported"},
+           "decisions": [{"seq": 3, "accepted": True}]}, core=None)
+
+    # -------------------------------------------------- T4 after a ruling: a covered verdict comes back
+    t = disagreement().admin(M, "a1", "block-reviewer", account=C)
+    t.resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.admin(M, "a2", "unblock-reviewer", account=C)
+    trace("v4: after a ruling, an unblock that only brings back a covered verdict opens nothing",
+          LATCH + " T4, L3 (COVERS the witnesses); consequence 'no re-latch'", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed", "coverage": "complete"},
+           "decisions": [{"seq": 3, "accepted": True}, {"seq": 4, "accepted": True},
+                         {"seq": 5, "accepted": True}]}, core=None)
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.admin(M, "a1", "block-reviewer", account=C)
+    t.check(C, "k3", "map-entry/m1.r1", rev=2, verdicts={"C1": "unsupported"}, justification="still wrong")
+    t.admin(M, "a2", "unblock-reviewer", account=C)
+    trace("v4 twin: after a ruling, an unblock that brings back a verdict the ruling never saw opens a new episode",
+          LATCH + " T4, L3 (twin)", t,
+          {"map-entry/m1": {"disputed": True}, "decisions": [{"seq": 6, "accepted": True}]}, core=None)
+
+    # -------------------------------------------------- T3: returning bytes
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.avail(1, False).avail(1, True)
+    trace("v4: after a ruling, a covered confirming verdict whose bytes return opens nothing",
+          LATCH + " T3, L3; consequence 'no re-latch'", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"}}, core=None)
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-unsupported")
+    t.check(D, "k4", "map-entry/m1.r1", present=False)
+    t.avail(4, True)
+    trace("v4: after claim-unsupported, the bytes of an unseen confirming check returning open a new episode",
+          LATCH + " T3, L3", t, {"map-entry/m1": {"disputed": True, "outcome": "unsupported"}}, core=None)
+    t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1", present=False)
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"}).avail(1, True)
+    trace("v4: a confirming check's bytes arriving after a dissent latch at the availability change",
+          LATCH + " T3, L2", t, {"map-entry/m1": {"disputed": True, "outcome": "unsupported"}}, core=None)
+
+    # -------------------------------------------------- T5: a roles table between events or after the last
+    roles_t5 = [table(), table(2, acting_for={B: [A]}), table(5)]
+    t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1").skip(3)
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+    trace("v4: a roles table after the last event makes a disagreeing checker eligible again (latched at seq 5)",
+          LATCH + " T5, L2 (timeline point 'after the last event')", t,
+          {"map-entry/m1": {"disputed": True, "outcome": "unsupported"}}, roles=roles_t5, core=None)
+    t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1").skip(3)
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"}).skip(10).entry(D, "m9")
+    trace("v4: a roles table between events makes a disagreeing checker eligible again (latched at a non-event point)",
+          LATCH + " T5, L2 (timeline point 'between events')", t,
+          {"map-entry/m1": {"disputed": True}, "map-entry/m9": {"disputed": False}}, roles=roles_t5, core=None)
+    t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1").skip(3)
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"}).skip(10)
+    t.resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    trace("v4: the episode opened at a non-event point is on record: a later ruling is accepted and clears it",
+          LATCH + " T5; Resolutions", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"},
+           "decisions": [{"seq": 10, "accepted": True}]}, roles=roles_t5, core=None)
+    t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1").skip(3)
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+    t.resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    trace("v4: a ruling before the episode opens is refused and never clears the later episode",
+          LATCH + " Causality (P3); Resolutions", t,
+          {"map-entry/m1": {"disputed": True, "outcome": "unsupported"},
+           "decisions": [{"seq": 4, "accepted": False}]}, roles=roles_t5, core=None)
+    t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1").skip(3)
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+    trace("v4 twin: without the restoring table the checker stays ineligible; nothing latches",
+          LATCH + " T5 (twin)", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "unsupported", "coverage": "complete"}},
+          roles=roles_t5[:2], core=None)
+
+    # -------------------------------------------------- T7: removal of a current-policy verdict
+    roles_t7 = [table(), table(2, policy=V2, policies=[V1, V2])]
+
+    def hidden():
+        t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1").skip(3)
+        t.check(D, "k4", "map-entry/m1.r1", policy=V2)
+        t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"})          # older policy V1, hidden
+        return t
+    trace("v4: redacting a current-policy check exposes older-policy verdicts that disagree (latched)",
+          LATCH + " T7, L2", hidden().admin(M, "a1", "redact", subject="check/k4.r1"),
+          {"map-entry/m1": {"disputed": True, "needs_reassessment": True, "outcome": "unsupported"},
+           "decisions": [{"seq": 5, "accepted": True}]}, roles=roles_t7, core=None)
+    trace("v4 twin: while the current-policy check counts, the older disagreement is hidden",
+          LATCH + " T7 (twin)", hidden(),
+          {"map-entry/m1": {"disputed": False, "needs_reassessment": False, "outcome": "confirmed"}},
+          roles=roles_t7, core=None)
+
+    # -------------------------------------------------- rulings
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.resolve_disagreement(Q, "r2", "map-entry/m1.r1", "C1", "claim-unsupported")
+    trace("v4: a second ruling is refused when no episode is open", LATCH + " Resolutions (accepted only when "
+          "an episode is open)", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"},
+           "decisions": [{"seq": 3, "accepted": True}, {"seq": 4, "accepted": False}]}, core=None)
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.withdraw(Q, "w1", "resolution/r1.r1")
+    trace("v4: a ruling that loses its positive effect reopens the episode it cleared",
+          LATCH + " (episode reopens if every ruling that cleared it loses its positive effect)", t,
+          {"map-entry/m1": {"disputed": True}}, core=None)
+    t.resolve_disagreement(Q, "r2", "map-entry/m1.r1", "C1", "claim-supported")
+    trace("v4: a replacement ruling is accepted for the reopened episode", LATCH + " Resolutions", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"},
+           "decisions": [{"seq": 3, "accepted": True}, {"seq": 5, "accepted": True}]}, core=None)
+    trace("v4: a block of the dissenting checker does not silently clear the episode",
+          LATCH + " T4; consequence 'no silent clearance'",
+          disagreement().admin(M, "a1", "block-reviewer", account=C),
+          {"map-entry/m1": {"disputed": True, "outcome": "confirmed"}}, core=None)
+    t = disagreement().entry(A, "m1", rev=2).check(B, "k1", "map-entry/m1.r2", rev=2)
+    trace("v4: a new subject revision has its own verdict sets and episodes",
+          LATCH + " T6 (verdict sets are per revision); 'disputed (latched part)'", t,
+          {"map-entry/m1": {"revision": 2, "disputed": False, "outcome": "confirmed", "coverage": "complete"}},
+          core=None)
+
+    # -------------------------------------------------- v4.1: a roles table at an event's seq is a point just BEFORE it
+    roles_r9 = [table(), table(2, acting_for={B: [A]}), table(4)]
+    t = Trace().entry(A, "m1").check(B, "k1", "map-entry/m1.r1").skip(3)
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+    t.resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    # v4.1 changed this expectation (it was "refused, disputed" under reading R9): the table at
+    # seq 4 is a point of its own just before the ruling, "so the event at that seq is judged with
+    # every episode the table opened (... a ruling there can clear it)".
+    trace("v4.1: a ruling at the seq where a roles table opens the episode is accepted and clears it",
+          LATCH + " Timeline points (v4.1: a table at an event's seq is a point just before it); Resolutions", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"},
+           "decisions": [{"seq": 4, "accepted": True}]},
+          roles=roles_r9, core=None)
+    # The same through T5's current-policy switch: two V2 verdicts that disagree are hidden by a
+    # current V1 check until the table at seq 4 makes V2 current; the claim-unsupported ruling at
+    # seq 4 is judged after that point, so it is accepted and clears the episode.
+    roles_pol = [table(policies=[V1, V2]), table(4, policy=V2, policies=[V1, V2])]
+    t = Trace().entry(A, "m1").check(D, "k4", "map-entry/m1.r1")
+    t.check(B, "k1", "map-entry/m1.r1", policy=V2).check(C, "k3", "map-entry/m1.r1", policy=V2,
+                                                         verdicts={"C1": "unsupported"})
+    t.resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-unsupported")
+    trace("v4.1: a policy switch at a ruling's seq opens the episode before the ruling, which is accepted",
+          LATCH + " T5 (current policy); Timeline points (v4.1); Resolutions", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "unsupported", "needs_reassessment": False},
+           "decisions": [{"seq": 4, "accepted": True}]}, roles=roles_pol, core=None)
+    t = Trace().entry(A, "m1").check(D, "k4", "map-entry/m1.r1")
+    t.check(B, "k1", "map-entry/m1.r1", policy=V2).check(C, "k3", "map-entry/m1.r1", policy=V2,
+                                                         verdicts={"C1": "unsupported"})
+    trace("v4.1 twin: while V1 is current the V2 disagreement is hidden (no episode, a ruling would be refused)",
+          LATCH + " T5 (twin)", t.resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-unsupported"),
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"},
+           "decisions": [{"seq": 4, "accepted": False}]}, roles=roles_pol[:1], core=None)
+    # After a claim-supported ruling the outcome is confirmed, so readiness turns on "disputed" alone.
+    # D's unsupported check, published while D is blocked, counts only once D is unblocked AND the
+    # table at seq 9 (the add's own seq) lifts acting_for: the new episode opens at the point 9.
+    roles_r9b = [table(), table(6, acting_for={D: [A]}), table(9)]
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.admin(M, "a1", "block-reviewer", account=D).check(D, "k5", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+    t.skip(7).admin(M, "a2", "unblock-reviewer", account=D).skip(9).snap(M, "s1", "add", "map-entry/m1.r1")
+    # Expectation unchanged by v4.1; the reason is now the contract's: the episode the table at
+    # seq 9 opens is on record when the add at seq 9 is judged ("a snapshot decision there sees
+    # the dispute").
+    trace("v4.1: an add at the seq of a table that makes an uncovered dissent count sees the dispute and is refused",
+          LATCH + " T5, L3; Timeline points (v4.1); Snapshot readiness", t,
+          {"map-entry/m1": {"disputed": True, "outcome": "confirmed", "snapshot_member": False},
+           "decisions": [{"seq": 3, "accepted": True}, {"seq": 4, "accepted": True}, {"seq": 7, "accepted": True},
+                         {"seq": 9, "accepted": False}]}, roles=roles_r9b, core=None)
+
+    # -------------------------------------------------- the witness grows only where L1 applies (v4.1)
+    # k4 (D, confirmed) counts while the episode is open but while no conflict exists (C blocked),
+    # and no longer counts at the ruling's seq (D blocked): the ruling never covered it.
+    t = disagreement().admin(M, "a1", "block-reviewer", account=C).check(D, "k4", "map-entry/m1.r1")
+    t.admin(M, "a2", "block-reviewer", account=D)
+    t.resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-unsupported")
+    t.admin(M, "a3", "unblock-reviewer", account=C).admin(M, "a4", "unblock-reviewer", account=D)
+    trace("v4.1: a verdict counted only while no conflict existed is not covered by the ruling",
+          LATCH + " L1, L3 (v4.1: WITNESS 'at a point where L1 applies')", t,
+          {"map-entry/m1": {"disputed": True, "outcome": "unsupported"},
+           "decisions": [{"seq": 6, "accepted": True}, {"seq": 7, "accepted": True}, {"seq": 8, "accepted": True}]},
+          core=None)
+
+    # -------------------------------------------------- L3: "the latest clearing ruling's outcome"
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.check(C, "k3", "map-entry/m1.r1", rev=2, verdicts={"C1": "unsupported"}, justification="still wrong")
+    t.resolve_disagreement(Q, "r2", "map-entry/m1.r1", "C1", "claim-unsupported")
+    t.check(D, "k4", "map-entry/m1.r1", verdicts={"C1": "unsupported"})
+    trace("v4: L3 compares a new verdict with the LATEST clearing ruling (claim-unsupported): an unsupported one opens nothing",
+          LATCH + " L3 ('the latest clearing ruling's outcome')", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "unsupported"},
+           "decisions": [{"seq": 3, "accepted": True}, {"seq": 5, "accepted": True}]}, core=None)
+
+    # -------------------------------------------------- a ruling's bytes lost and returned
+    t = disagreement().resolve_disagreement(Q, "r1", "map-entry/m1.r1", "C1", "claim-supported")
+    t.avail(3, False).avail(3, True)
+    trace("v4: a ruling whose bytes went missing never clears again, even when they return",
+          LATCH + " Resolutions ('can never clear ... a latch again'); episode reopens", t,
+          {"map-entry/m1": {"disputed": True}}, core=None)
+    t.resolve_disagreement(Q, "r2", "map-entry/m1.r1", "C1", "claim-supported")
+    trace("v4: then a replacement ruling is accepted for the reopened episode and clears it",
+          LATCH + " Resolutions ('a replacement resolution may then be accepted')", t,
+          {"map-entry/m1": {"disputed": False, "outcome": "confirmed"},
+           "decisions": [{"seq": 3, "accepted": True}, {"seq": 6, "accepted": True}]}, core=None)
+
+    # -------------------------------------------------- V while the subject is void (v4.1, T6)
+    t = Trace().entry(A, "m1", present=False).check(B, "k1", "map-entry/m1.r1")
+    t.check(C, "k3", "map-entry/m1.r1", verdicts={"C1": "unsupported"}).admin(M, "a1", "block-reviewer", account=C)
+    t.avail(0, True)
+    trace("v4.1: a conflict that counts while the subject's bytes are missing latches",
+          LATCH + " T6 (v4.1: the subject's missing bytes do NOT change V; its conflicts still latch)", t,
+          {"map-entry/m1": {"lifecycle": "active", "disputed": True, "outcome": "confirmed"}}, core=None)
 
 def traces():
     """The fixed traces, built in memory (the test calls this; nothing is written)."""

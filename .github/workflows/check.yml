@@ -215,6 +215,7 @@ jobs:
           set -euo pipefail
           python3 -I tests/test_research.py
           python3 -I tests/test_research_state.py
+          python3 -I tests/test_research_latch.py
 
       - name: Verifier runs do not share state; replay-only accepts nothing
         run: python3 -I tests/test_verifier_runs.py

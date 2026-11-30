@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The state reducer for research records: contract `qpcp-research-state/3` (lanes addendum R1; #176).
+"""The state reducer for research records: contract `qpcp-research-state/4` (lanes addendum R1; #176).
 
     research_state.reduce(envelope) -> {"states", "decisions", "holds", "reports"}
 
@@ -24,7 +24,7 @@ Principles
       stands, and only its positive effect NOW is lost (P2).
   P4  Unpublished is nothing: an event not observed merged with these exact bytes has no effect.
 
-Envelope  {"version": 3, "events": [...], "availability": [...], "roles": [...],
+Envelope  {"version": 4, "events": [...], "availability": [...], "roles": [...],
            "core": null | {"entries", "provenance"}}
   event   {"seq": int (not bool, >= 0, unique), "event_id": str, "author": decimal account id,
            "blob": 40 hex, "published": bool, "present": bool, "record": a validated record};
@@ -89,18 +89,89 @@ Checks count now only if: it is the check's current revision; it names the subje
 
 Disputes apply to the whole identity (a revision does not clear them) and close only by an
   accepted resolution or an admin closure; a withdrawn, redacted or missing dispute stays open.
-  A disagreement between counted verdicts is LATCHED when a check becomes usable, and stays:
-  at the check's publication, and at an availability change that makes its verdicts count.
+  Disagreements are LATCHED by the single rule in "Transitions and the latch rule" below.
   Resolutions (qualified at their seq) name their object: objection-upheld (the dispute closes
   AND the challenged claims are unsupported at that revision, permanently), objection-rejected
-  (the dispute closes), claim-supported / claim-unsupported (the latch clears; the claim is
-  covered with that outcome at that revision; claim-unsupported's restriction is permanent).
+  (the dispute closes), claim-supported / claim-unsupported (it clears every conflict
+  episode open for that claim at its seq; the claim is covered with that outcome at that revision;
+  claim-unsupported's restriction is permanent). A disagreement resolution is accepted only when an
+  episode is open for its subject revision, blob and claim.
   A clearance is undone if its resolution later loses its positive effect. A restriction is
   not: an upheld objection's and a claim-unsupported's "unsupported at that revision" survive
   the resolution's withdrawal, redaction, conflict or missing bytes; only the closure or the
   clearance is undone. A resolution that becomes conflicted, void or unavailable can never
   clear a dispute or a latch again, even if its bytes come back (a replacement resolution may
   then be accepted), and never undoes a permanent unsupported ruling.
+
+Transitions and the latch rule (new in version 4; REVIEW179-R3 R3-S8)
+  For a subject identity k at its current revision n and a required claim c, the COUNTED VERDICT
+  SET V(k, n, c) at a point is the set of verdicts that count for c by "Checks count now only if"
+  and the policy rule above, negatives that outlived their check's positive effect included. A
+  verdict's identity is (check id, check revision, blob, outcome). A CONFLICT exists at a point
+  when V(k, n, c) holds two different outcomes.
+  Timeline points: every event seq, every availability change seq, and every roles table's
+  from_seq (also between events, and after the last event). The state at a point is the state
+  after everything at or before it, with the roles table and availability in effect there. A
+  roles table whose from_seq equals an event's seq is a point of its own just BEFORE that event:
+  the rule is applied under the new table first, so the event at that seq is judged with every
+  episode the table opened (a snapshot decision there sees the dispute; a ruling there can clear
+  it).
+  Transition inventory: every kind of change that can alter some V(k, n, c). It is a
+  description, not a dispatch list: the rule is applied after EVERY point, whatever happened.
+    T1  a check published: a new identity, or a new revision that replaces the old revision's
+        verdicts (the old revision's verdicts stop counting);
+    T2  a check losing its positive effect: withdrawal by its author, an admin withdraw or
+        redact, a conflict on its revision (void), its bytes going missing (its confirmations
+        stop counting; its negatives persist, P2);
+    T3  a check regaining its positive effect: its bytes returning; a conflict repair (which
+        never makes either conflicting version effective, so only other records gain);
+    T4  the checker blocked or unblocked: a block, an unblock, a conflict naming the account,
+        its repair, and an unblock or repair gaining or losing its positive effect;
+    T5  a roles table taking effect: owners (the checker's, the subject owner's, a co-author's
+        becoming known, unknown, equal or different), acting_for, maintainer_operated, the
+        current policy (current-policy verdicts win, so a switch can expose or hide older ones)
+        and the policies list;
+    T6  the subject: published after its checks (an orphan check starts to count), or a new
+        subject revision (verdict sets are per revision). The subject's own conflict, redaction
+        or missing bytes do NOT change V (counting never reads the subject's lifecycle): they
+        remove its coverage, and its conflicts still latch;
+    T7  removal of a counted verdict that was hiding another (a current-policy check lost, so
+        older-policy verdicts count again).
+  Rulings (accepted disagreement resolutions) never change V; they change what is latched.
+  Conflict episodes: for each (k, n, c) an ordered list of episodes. An episode's identity is
+  (k, n, c, the seq of the point that opened it); it records its CAUSE (the event, availability
+  change or roles table at that point), its WITNESS (every verdict counted for c while it was
+  open, at a point where L1 applies) and its RULINGS (the resolutions that cleared it). It is
+  OPEN unless one of its rulings clears now (positive effect, bytes never lost: see
+  Resolutions).
+  The rule, after every point, for every subject identity k at its current revision n and every
+  claim c with a conflict now:
+    L1  if an episode of (k, n, c) is open, every verdict in V(k, n, c) joins its witness; no new
+        episode opens;
+    L2  otherwise, if no episode of (k, n, c) exists, a new episode opens;
+    L3  otherwise a new episode opens if and only if V(k, n, c) holds a verdict that is NOT
+        COVERED and whose outcome differs from the latest clearing ruling's outcome
+        (claim-supported: confirmed; claim-unsupported: unsupported). A ruling, accepted at its
+        seq, COVERS the witnesses of the episodes it cleared and every verdict counted for c at
+        that seq; a verdict is covered if a ruling that clears now covers it.
+  A ruling names a revision n; it is accepted if an episode of (k, n, c) is open, whether or not
+  n is still current, and then covers V(k, n, c) only if n is current at its seq (else only the
+  witnesses). "The latest clearing ruling" is the one with the greatest seq among those that
+  clear now; an unknown verdict always differs from it.
+  Causality: a ruling clears only episodes open at its seq; an episode opened later is never
+  cleared by an earlier ruling (P3). An episode, once opened, stays on record; it is closed only
+  by a ruling and reopens if every ruling that cleared it loses its positive effect.
+  Consequences (decisions of the contract, not inferences):
+    - no silent clearance: once a conflict has counted, the subject revision stays disputed
+      whatever later changes V (a revision of the check, a withdrawal, a block, a roles change),
+      until an accepted qualified ruling clears it;
+    - no re-latch by an unrelated event: after a ruling, a point that adds no uncovered
+      disagreeing verdict (a covered verdict counting again after an unblock, a roles change or
+      returning bytes; a new verdict agreeing with the ruling) opens nothing;
+    - a new verdict the ruling never saw that disagrees with it opens a new episode, which needs
+      a new ruling; a claim-unsupported restriction stays permanent whatever happens after it.
+  disputed (latched part) = some episode of (k, n, c) open now, for a required claim c of the
+  current revision n.
 
 Admin (a maintainer at its seq): redact, withdraw, close-dispute, reopen-dispute,
   block-reviewer, unblock-reviewer, repair-conflict. Positive parts (unblock, repair, closure,
@@ -123,8 +194,11 @@ Readings settled against the independent oracle (tests/research_oracle.py, writt
 contract by an agent that never saw this file; every disagreement found on random histories was
 decided from the contract, the more conservative reading winning where it is silent). Agreement
 is not correctness: the internal review of revision 2 found a blind spot both shared (current
-availability projected into historical prefixes), fixed in revision 3 by ordered availability:
-  - during the forward pass the "current" roles table is the one in effect at the event judged;
+availability projected into historical prefixes), fixed in revision 3 by ordered availability; the
+review of revision 3 found another (an unblock making a disagreement count without latching it,
+R3-S8), fixed in version 4 by the latch rule above and tested by bounded exhaustive small-state
+histories (tests/test_research_latch.py) whose expectations come from neither implementation:
+  - during the forward pass the "current" roles table is the one in effect at the point judged;
   - an unblock needs a block to lift; a dispute whose subject is not yet on record still applies;
   - one reference published with two different blobs is a conflict, whichever was accepted, and
     the identity's next revision waits for a repair;
@@ -203,8 +277,8 @@ def _check_table(t):
 
 
 def _validate(env):
-    if not isinstance(env, dict) or env.get("version") != 3 or set(env) != {"version", "events", "availability", "roles", "core"}:
-        raise EnvelopeError("not a version 3 envelope")
+    if not isinstance(env, dict) or env.get("version") != 4 or set(env) != {"version", "events", "availability", "roles", "core"}:
+        raise EnvelopeError("not a version 4 envelope")
     events, roles, core, avail = env.get("events"), env.get("roles"), env.get("core"), env.get("availability")
     if not isinstance(events, list) or not isinstance(roles, list) or not isinstance(avail, list):
         raise EnvelopeError("events, availability and roles must be lists")
@@ -291,14 +365,14 @@ class _State:
     def __init__(self, roles, core, changes=None):
         self.roles, self.core = roles, core
         self.changes = changes or {}  # event_id -> [(seq, present)], ordered
-        self.avail_cursor = None      # while latching at a change: the seq just before it
         self.idents = {}          # (type, id) -> {"owner", "revs": {n: event}, "current", "withdrawn"}
         self.void = set()         # (type, id, n) of conflicted revisions
         self.conflicts = {}       # conflicted ref -> {"subjects": set, "accounts": set, "repairs": [event]}
         self.redacted = set()     # refs
         self.superseded_by = {}   # subject key -> ref of the superseding revision
         self.disputes = {}        # dispute ref -> {"key", "rev", "claims", "event", "closures": [], "reopens": []}
-        self.latches = {}         # (key, rev, claim) -> [resolution events that cleared it]
+        self.episodes = {}        # (key, rev, claim) -> [{"opened", "cause", "witness": set, "rulings": [event]}]
+        self.covers = {}          # resolution event_id -> the verdict identities it covers (L3)
         self.rulings = {}         # (key, rev, claim) -> [("unsupported", None) | ("confirmed", event)]
         self.blocks = {}          # account -> [("block", event) | ("unblock", event)]
         self.members = {}         # map-entry key -> admitting event
@@ -327,7 +401,7 @@ class _State:
         """Whether e's bytes are available at the prefix being judged (now, for the output): its last
         availability change at or before that seq, else its own `present` (P3: never a later fact)."""
         state = e["present"]
-        at = self.avail_cursor if self.avail_cursor is not None else self.cursor
+        at = self.cursor
         for seq, present in self.changes.get(e["event_id"], ()):
             if at is None or seq <= at:
                 state = present
@@ -476,8 +550,10 @@ class _State:
             out.append(ce)
         return out
 
-    def counted(self, key):
-        """{claim: set of outcomes}, and the claims counted only from older policies."""
+    def counted_ids(self, key):
+        """V(key, current revision, claim) for every required claim: {claim: set of verdict
+        identities (check id, check revision, blob, outcome)}, and the claims counted only from
+        older policies."""
         n, se = self.current(key)
         required = [c["id"] for c in se["record"]["claims"]]
         by_policy, persistent = {}, {}
@@ -489,12 +565,13 @@ class _State:
                 if not pos and v["outcome"] == "confirmed":
                     continue                     # a confirmation needs the check's positive effect
                 if v["claim"] in required and cov.get(v["claim"]) in ("done", "unknown"):
+                    vid = (c["id"], c["revision"], ce["blob"], v["outcome"])
                     if pos:
-                        by_policy.setdefault(v["claim"], {}).setdefault(c["policy"], set()).add(v["outcome"])
+                        by_policy.setdefault(v["claim"], {}).setdefault(c["policy"], set()).add(vid)
                     else:
                         # a negative verdict that outlived its check's positive effect (P2): it counts
                         # under any policy, and is not a stale confirmation to reassess
-                        persistent.setdefault(v["claim"], set()).add(v["outcome"])
+                        persistent.setdefault(v["claim"], set()).add(vid)
         counted, old_policy = {}, []
         for claim in required:
             pol = by_policy.get(claim)
@@ -507,6 +584,39 @@ class _State:
             if claim in persistent:
                 counted.setdefault(claim, set()).update(persistent[claim])
         return counted, old_policy
+
+    def counted(self, key):
+        """{claim: set of outcomes}, and the claims counted only from older policies."""
+        ids, old_policy = self.counted_ids(key)
+        return {claim: {v[3] for v in vs} for claim, vs in ids.items()}, old_policy
+
+    # ---- the latch rule (contract: "Transitions and the latch rule")
+    def open_episodes(self, lk):
+        return [ep for ep in self.episodes.get(lk, ()) if not any(self.clears(x) for x in ep["rulings"])]
+
+    def latch_rule(self, cause):
+        """Applied after EVERY timeline point, whatever happened there (L1 to L3)."""
+        for key in [k for k in self.idents if k[0] in SUBJECT_TYPES]:
+            n, _ = self.current(key)
+            ids, _ = self.counted_ids(key)
+            for claim, V in ids.items():
+                if len({v[3] for v in V}) < 2:
+                    continue                                  # no conflict now
+                lk = (key, n, claim)
+                eps = self.episodes.setdefault(lk, [])
+                opened = self.open_episodes(lk)
+                if opened:                                    # L1: the open episode's witness grows
+                    for ep in opened:
+                        ep["witness"] |= V
+                    continue
+                if eps:                                       # L3: every episode is cleared now
+                    live = [x for ep in eps for x in ep["rulings"] if self.clears(x)]
+                    covered = set().union(*(self.covers[x["event_id"]] for x in live))
+                    latest = max(live, key=lambda x: x["seq"])
+                    want = "confirmed" if latest["record"]["decision"] == "claim-supported" else "unsupported"
+                    if not any(v not in covered and v[3] != want for v in V):
+                        continue
+                eps.append({"opened": self.cursor, "cause": cause, "witness": set(V), "rulings": []})   # L2, L3
 
     def assess(self, key):
         n, se = self.current(key)
@@ -531,8 +641,7 @@ class _State:
             outs = set().union(*counted.values())
             outcome = "unsupported" if "unsupported" in outs else ("unknown" if "unknown" in outs else "confirmed")
         disputes = [d for d in self.disputes.values() if d["key"] == key]
-        latched = [lk for lk, clears in self.latches.items()
-                   if lk[0] == key and lk[1] == n and not any(self.clears(x) for x in clears)]
+        latched = [lk for lk in self.episodes if lk[0] == key and lk[1] == n and self.open_episodes(lk)]
         disputed = any(self.dispute_open(d) for d in disputes) or bool(latched)
         closed_admin = any(not self.dispute_open(d) and self.closed_admin_only(d) for d in disputes)
         reasons = [f"claim {c} checked only under an older policy" for c in old_policy]
@@ -691,31 +800,7 @@ class _State:
         r = e["record"]
         skey, _ = self.ident_of(r["subject"]["ref"])
         if skey not in self.idents or skey[0] not in SUBJECT_TYPES:
-            self.reports.append(f"check/{r['id']}.r{r['revision']}: an orphan; its subject is not on record")
-            return
-        n, _ = self.current(skey)
-        if e not in self.usable_checks(skey, restrictive=True):
-            return
-        counted, _ = self.counted(skey)
-        for claim, outs in counted.items():
-            if len(outs) > 1:
-                self.latches.setdefault((skey, n, claim), [])
-
-    def latch_at_change(self, seq):
-        """A check whose verdicts start to count at this availability change latches its subject's
-        disagreements, as at its publication. "Just before" is availability at seq - 1, with the
-        roles table at the change."""
-        for key in [k for k in self.idents if k[0] in SUBJECT_TYPES]:
-            self.avail_cursor = seq - 1
-            before = {id(c): self.positive(c) for c in self.usable_checks(key, restrictive=True)}
-            self.avail_cursor = None
-            after = {id(c): self.positive(c) for c in self.usable_checks(key, restrictive=True)}
-            if any(k not in before or (pos and not before[k]) for k, pos in after.items()):
-                n, _ = self.current(key)
-                counted, _ = self.counted(key)
-                for claim, outs in counted.items():
-                    if len(outs) > 1:
-                        self.latches.setdefault((key, n, claim), [])
+            self.reports.append(f"check/{r['id']}.r{r['revision']}: an orphan; its subject is not on record (yet)")
 
     def on_dispute(self, e):
         r = e["record"]
@@ -744,10 +829,18 @@ class _State:
         dis = r["disagreement"]
         skey, sn = self.ident_of(dis["subject"]["ref"])
         lk = (skey, sn, dis["claim"])
-        if lk not in self.latches or any(self.clears(x) for x in self.latches[lk]) \
-                or self.idents[skey]["revs"].get(sn, {}).get("blob") != dis["subject"]["blob"]:
-            return self.decide(e, False, "no uncleared disagreement for that claim and blob")
-        self.latches[lk].append(e)
+        opened = self.open_episodes(lk)
+        if not opened or self.idents[skey]["revs"].get(sn, {}).get("blob") != dis["subject"]["blob"]:
+            return self.decide(e, False, "no open conflict episode for that claim and blob")
+        # Causality: it clears the episodes open at its seq, and covers their witnesses and every
+        # verdict counted for the claim now (L3).
+        cover = set()
+        for ep in opened:
+            ep["rulings"].append(e)
+            cover |= ep["witness"]
+        if self.idents[skey]["current"] == sn:
+            cover |= self.counted_ids(skey)[0].get(dis["claim"], set())
+        self.covers[e["event_id"]] = cover
         ruling = ("unsupported", None) if r["decision"] == "claim-unsupported" else ("confirmed", e)
         self.rulings.setdefault(lk, []).append(ruling)
         return self.decide(e, True, "accepted")
@@ -900,15 +993,19 @@ class _State:
 def reduce(envelope):
     events, roles, core, changes, change_seqs = _validate(envelope)
     s = _State(roles, core, changes)
-    timeline = sorted([(e["seq"], 0, e) for e in events] + [(c, 1, None) for c in change_seqs], key=lambda x: x[0])
-    for seq, is_change, e in timeline:
+    # Timeline points: every event, every availability change, and every roles table's from_seq
+    # (a table may take effect between events, after the last, or just before an event).
+    # A table's own point comes just before an event at the same seq (the contract's timeline).
+    points = [(t["from_seq"], 2, None) for t in roles if t["from_seq"] not in set(change_seqs)] \
+        + [(e["seq"], 0, e) for e in events] + [(c, 1, None) for c in change_seqs]
+    timeline = sorted(points, key=lambda x: (x[0], x[1] != 2))
+    for seq, kind, e in timeline:
         s.cursor = seq
-        if is_change:
-            s.latch_at_change(seq)
-            continue
-        if not e["published"]:
-            s.reports.append(f"seq {e['seq']}: unpublished, no effect")
-            continue
-        s.step(e)
+        if kind == 0:
+            if not e["published"]:
+                s.reports.append(f"seq {e['seq']}: unpublished, no effect")
+            else:
+                s.step(e)
+        s.latch_rule(("event", e["event_id"]) if kind == 0 else ("availability", seq) if kind == 1 else ("roles", seq))
     s.cursor = None
     return s.output()

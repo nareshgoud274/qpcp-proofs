@@ -1,23 +1,35 @@
-"""An independent reference oracle for the research state contract `qpcp-research-state/3`
-(with clarifications v3.1 and v3.2: an availability change has exactly seq, event_id
-and present; any other field is an EnvelopeError).
+"""An independent reference oracle for the research state contract `qpcp-research-state/4`
+(v3 with clarifications v3.1 and v3.2, and version 4's single latch rule L1 to L3 with conflict
+episodes, as amended in v4.1; an availability change has exactly seq, event_id and present; a
+version 3 envelope is an EnvelopeError).
 
     oracle(envelope) -> {"states", "decisions", "holds", "reports"}
 
 Shape: no forward pass. A View(k, now) is the state of the first k events (in seq order),
 computed from scratch by queries over that prefix, with the roles table and the byte
-availability AS OF seq `now`. Five per-event / per-change historical facts are memoised, each
-judged on the View of strictly earlier events (the latch facts on the View that includes the
-check or the availability change itself), with "now" pinned to that event's or change's seq:
+availability AS OF seq `now`. Per-event and per-point historical facts are memoised, each judged
+on its own prefix with "now" pinned to its seq:
 
     accepted(j)        is event j an accepted revision of its identity          (section 2)
     withdrawal(j)      is withdrawal event j accepted                           (section 6)
     decision(j)        the decision of an admin, snapshot or resolution event   (sections 5, 7, 9)
-    latches(j)         the disagreements latched when check event j is usable   (section 5)
-    change_latches(c)  the disagreements latched when availability change c makes a check
-                       usable                                                   (section 5)
+    opened(p)          the (subject, revision, claim) triples whose conflict episode opens at
+                       timeline point p (L2 or L3), judged on the state AT p    (latch rule)
+    cleared_by(r)      the episodes ruling r cleared: those open on its prefix  (latch rule)
+    covers(r)          the verdicts ruling r covers                             (latch rule, L3)
+    witness(E, s)      the verdicts episode E gained by L1 at points before s   (latch rule)
 
-The final state is View(all events, now = None: the last roles table and the last change).
+Timeline points (v4) are every kept event's seq, every availability change's seq and every roles
+table's from_seq, keyed (seq, 1); a table whose from_seq equals an event's seq adds the point
+(seq, 0) just before that event (v4.1, R9). The state at point (p, 1) is View(events with
+seq <= p, now = p); at (p, 0) it is View(events with seq < p, now = p). An episode is the
+pair of a triple (S, n, c) and the point q that opened it; it is open in a View unless some ruling
+that cleared it clears in that View. Nothing is carried forward: a View asks opened(q) for the
+points before its now, and each opened(q) asks its own View. output() evaluates opened() over the
+points in order only to keep the recursion shallow; the facts are the same in any order.
+
+The final state is View(all events, now = None: the last roles table and the last change), which
+is the state at the last point.
 
 Availability (v3). An event's `present` is whether its bytes were available when it was observed
 published. The envelope's ordered `availability` changes {"seq", "event_id", "present"} override
@@ -36,25 +48,41 @@ Readings (where the contract is silent, the more conservative one):
       duplicate (same identity, blob and author) applies to the kept event: same bytes, same
       availability. It must still come after the named event's seq. Of such duplicates the kept
       one is the earliest PUBLISHED delivery (the earliest delivery if none is published).
-  R4  (stated in v3.1) A check whose verdicts start to count (or whose confirmed verdicts start to count) at an
-      availability change (its own bytes returning, or those of a record it depends on, such as
-      an unblock) latches its subject's disagreements then, as at its own publication. Latching
-      is restrictive, so latching there is the conservative reading. The view "just before" a
-      change uses the same roles table as the change, so only availability is compared there.
-      Latching at other events (an unblock, a roles-table switch) is unchanged from v2: only at
-      the check's own publication.
+  R4  (retired by v4) The v3.1 reading that latched a disagreement only at a check's publication
+      and at an availability change that made its verdicts count is withdrawn. Version 4 states
+      one rule, L1 to L3, applied after every timeline point (event seq, availability change seq,
+      roles table from_seq); R9 to R13 are this oracle's readings of it.
   R5  (stated in v3.1) A resolution whose bytes were unavailable at any change since its publication (up to the
       View's now) never clears again, even if the bytes return: "can never clear a dispute or a
-      latch". Its permanent unsupported ruling stays. The "already cleared" test of a later
-      resolution uses the same rule, so a replacement resolution can be accepted. R5 applies to
-      resolutions only: a check's, admin's or snapshot record's positive effect returns with
-      its bytes (availability now is the last change).
+      latch". In v4 this means it never clears a conflict episode again, so every episode it
+      cleared reopens unless another ruling that cleared it still clears. Its permanent
+      unsupported ruling stays. The "episode open" test of a later resolution uses the same rule,
+      so a replacement resolution can be accepted. R5 applies to resolutions only: a check's,
+      admin's or snapshot record's positive effect returns with its bytes (availability now is
+      the last change).
   R6  A co-author list that is not a list of decimal account ids makes the check uncountable.
   R7  (reversed by v3.1) A roles table with an unknown field is an EnvelopeError; the listed
       keys are all required and typed.
   R8  (v3.1) A repair covers the versions on record when it was accepted: a repair-conflict
       lifts only the conflicts whose versions both precede it; a later version with other
       bytes is a new conflict, held until a new repair.
+  R9  (v4.1: the contract now states the point before an event; this reading only keys it) A
+      roles table whose from_seq equals an event's seq makes the point (seq, 0) just before that
+      event's point (seq, 1); every other point is (seq, 1). An event at seq s is judged on the
+      events strictly before s, with the table and availability at s and the episodes of every
+      point before (s, 1) on record, so it sees what a table at s opened (a ruling there can
+      clear it). Episodes are identified by the point key; the contract identifies them by seq,
+      and no two episodes of one (k, n, c) can open at one seq (one opened at (s, 0) can be
+      cleared only by a ruling at s, which covers all of V there, so L3 opens nothing at (s, 1)).
+  R10 (v4.1: now the contract's text) A witness grows only at points where L1 applies. Kept
+      here: the verdicts of the opening point join it, and when several episodes of (k, n, c)
+      are open at a point all of them gain the verdicts.
+  R11 (v4.1: now the contract's text) A ruling naming revision n is accepted if an episode of
+      (k, n, c) is open, current or not, and covers V(k, n, c) only if n is current at its seq.
+      Kept here: the witnesses it covers are those gained at points before its own point.
+  R12 (v4.1: now the contract's text, T6) V never reads the subject's lifecycle.
+  R13 (v4.1: now the contract's text) L2 is "no episode exists"; the latest clearing ruling is
+      the greatest seq among those that clear now; an unknown verdict always differs from it.
 
 Python 3 standard library only; pure (no I/O, clock, randomness or environment).
 """
@@ -195,8 +223,8 @@ def _validate(env):
     for k in ("version", "events", "availability", "roles", "core"):
         if k not in env:
             raise EnvelopeError(f"the envelope lacks {k}")
-    if not _is_int(env["version"]) or env["version"] != 3:
-        raise EnvelopeError("version is not 3")
+    if not _is_int(env["version"]) or env["version"] != 4:
+        raise EnvelopeError("version is not 4")
     if not isinstance(env["events"], list) or not isinstance(env["roles"], list) \
             or not isinstance(env["availability"], list):
         raise EnvelopeError("events/availability/roles is not a list")
@@ -365,13 +393,16 @@ class Oracle:
         return sum(1 for e in self.E if e["seq"] < s)
 
     @_memo
-    def view(self, k, now_seq, avail_seq="same"):
-        return View(self, k, now_seq, now_seq if avail_seq == "same" else avail_seq)
+    def view(self, k, now_seq, pos=None):
+        """pos: the point key before which episodes are on record in this view (None: all)."""
+        return View(self, k, now_seq, now_seq, pos)
 
     def hist(self, j):
         """The historical view used to judge event j: strictly earlier events, now = seq of j
-        (roles table and availability as of that seq)."""
-        return self.view(j, self.seq(j))
+        (roles table and availability as of that seq), with every episode opened at a point before
+        the event's own point on record, including the point just before it when a roles table
+        takes effect at its seq (v4.1)."""
+        return self.view(j, self.seq(j), (self.seq(j), 1))
 
     def final(self):
         return self.view(self.N, None)
@@ -447,44 +478,81 @@ class Oracle:
             return V.judge_resolution(r)
         raise AssertionError(t)
 
-    # ---------------------------------------------------------------- section 5: latching
+    # ---------------------------------------------------------------- the latch rule (v4)
     @_memo
-    def latches(self, j):
-        if self.rec(j)["type"] != "check" or not self.accepted(j)[0]:
-            return frozenset()
-        V = self.view(j + 1, self.seq(j))
-        J = self.ident(j)
-        if V.cur_index(J) != j or V.check_counts(J) is None:
-            return frozenset()
-        return self._disagreements(V, self.rec(j))
+    def points(self):
+        """Every timeline point, in order, as a key (seq, 1); a roles table whose from_seq equals
+        an event's seq adds the point (seq, 0) just BEFORE that event (v4.1)."""
+        ev = {e["seq"] for e in self.E}
+        seqs = ev | {s for s, _, _ in self.changes} | {t["from_seq"] for t in self.roles}
+        pre = {t["from_seq"] for t in self.roles} & ev
+        return tuple(sorted({(s, 1) for s in seqs} | {(s, 0) for s in pre}))
 
-    def _disagreements(self, V, check_rec):
-        S = ident_of_ref(check_rec["subject"]["ref"])
-        n = V.cur_rev(S)
+    def point_view(self, p):
+        """The state at point p = (seq, half): everything at or before it (for (seq, 0): the events
+        strictly before seq), with the table and availability at seq; the episodes of the points
+        before p are on record."""
+        s, half = p
+        k = sum(1 for e in self.E if e["seq"] < s or (half == 1 and e["seq"] == s))
+        return self.view(k, s, p)
+
+    @_memo
+    def opened(self, p):
+        """The triples (S, n, c) whose new conflict episode opens at point p (L2, L3)."""
+        return self.point_view(p).would_open()
+
+    @_memo
+    def cleared_by(self, r):
+        """The episodes accepted disagreement ruling r clears: those of its (S, n, c) open on its
+        prefix (R9, R11)."""
+        rec = self.rec(r)
+        if rec["type"] != "resolution" or "disagreement" not in rec or not self.decision(r)[0]:
+            return frozenset()
+        H = self.hist(r)
+        S, n, c = self.ruling_triple(r)
+        return frozenset(E for E in H.episodes(S, n, c) if H.episode_open(E))
+
+    def ruling_triple(self, r):
+        d = self.rec(r)["disagreement"]
+        p = parse_ref(d["subject"]["ref"])
+        return (p[0], p[1]), p[2], d["claim"]
+
+    @_memo
+    def covers(self, r):
+        """The verdict identities ruling r covers: the witnesses of the episodes it cleared and
+        V(S, n, c) at its seq (L3, R11)."""
+        E_ = self.cleared_by(r)
+        if not E_:
+            return frozenset()
+        H = self.hist(r)
+        S, n, c = self.ruling_triple(r)
         out = set()
-        for c in V.claim_ids(S):
-            outs, _ = V.counted(S, c)
-            if len(set(outs)) >= 2:
-                out.add((S, n, c))
+        for E in E_:
+            out |= self.witness(E, (self.seq(r), 1))
+        if H.cur_rev(S) == n:
+            out |= H.verdict_set(S, c)
         return frozenset(out)
 
     @_memo
-    def change_latches(self, ci):
-        """Disagreements latched at availability change ci (R4): every check whose verdicts count
-        more just after the change than just before it (None -> 'negative' or 'all', or
-        'negative' -> 'all') latches its subject's disagreements, as at its own publication."""
-        s = self.changes[ci][0]
-        k = self.events_before(s)
-        after, before = self.view(k, s), self.view(k, s, s - 1)
+    def witness(self, E, s):
+        """The verdicts episode E = (S, n, c, q) gained by L1 at the points q <= p < s (R10)."""
+        S, n, c, q = E
         out = set()
-        for J in after.identities():
-            rank = {None: 0, "negative": 1, "all": 2}
-            if J[0] == "check" and rank[after.check_counts(J)] > rank[before.check_counts(J)]:
-                out |= self._disagreements(after, self.rec(after.cur_index(J)))
+        for p in self.points():
+            if p < q or p >= s:
+                continue
+            W = self.point_view(p)
+            if W.cur_rev(S) != n:
+                continue
+            vs = W.verdict_set(S, c)
+            if len({v[3] for v in vs}) >= 2 and W.episode_open(E):
+                out |= vs
         return frozenset(out)
 
     # ---------------------------------------------------------------- output
     def output(self):
+        for p in self.points():                        # evaluation order only (shallow recursion)
+            self.opened(p)
         F = self.final()
         reports = []
         decisions = []
@@ -519,12 +587,12 @@ class View:
     """The state of the first k events, built from scratch on query.
 
     now_seq: the seq whose roles table is current (None: the last table). avail_seq: the seq at
-    which byte availability is read (None: the last change); it equals now_seq except in the
-    view "just before" an availability change."""
+    which byte availability is read (None: the last change); since v4 it always equals now_seq
+    (the v3 view "just before" an availability change is retired with R4)."""
 
-    def __init__(self, O, k, now_seq, avail_seq):
+    def __init__(self, O, k, now_seq, avail_seq, pos=None):
         self.O, self.k = O, k
-        self.now_seq, self.avail_seq = now_seq, avail_seq
+        self.now_seq, self.avail_seq, self.pos = now_seq, avail_seq, pos
         self.table = O.roles[-1] if now_seq is None else O.table_at(now_seq)
         self._memo = {}
 
@@ -834,10 +902,14 @@ class View:
                     out.append((j, how))
         return out
 
-    def counted(self, S, c):
-        """(outcomes counted for claim c of S, True if they are older-policy only)."""
+    def counted_verdicts(self, S, c):
+        """(the verdicts counted for claim c of S, True if they are older-policy only). A verdict
+        is identified by (check id, check revision, blob, outcome) (v4)."""
+        m = self.memo("cv", S, c)
+        if m is not None:
+            return m
         if c not in self.claim_ids(S):
-            return [], False
+            return self._set("cv", (S, c), ([], False))
         cur, old, negative = [], [], []
         for j, how in self.counting_checks(S):
             r = self.O.rec(j)
@@ -846,22 +918,79 @@ class View:
             for v in r["verdicts"]:
                 if v["claim"] != c:
                     continue
+                vid = (r["id"], r["revision"], self.O.E[j]["blob"], v["outcome"])
                 if how == "negative":
                     if v["outcome"] != "confirmed":
-                        negative.append(v["outcome"])                          # A12
+                        negative.append(vid)                                   # A12
                 else:
-                    (cur if r["policy"] == self.table["policy"] else old).append(v["outcome"])
+                    (cur if r["policy"] == self.table["policy"] else old).append(vid)
         if cur:
-            return cur + negative, False
-        return old + negative, bool(old)
+            return self._set("cv", (S, c), (cur + negative, False))
+        return self._set("cv", (S, c), (old + negative, bool(old)))
+
+    def counted(self, S, c):
+        """(outcomes counted for claim c of S, True if they are older-policy only)."""
+        vs, older = self.counted_verdicts(S, c)
+        return [v[3] for v in vs], older
+
+    def verdict_set(self, S, c):
+        """V(S, n, c) at this view, n the current revision."""
+        return frozenset(self.counted_verdicts(S, c)[0])
 
     # ---------------------------------------------------------------- section 5: disputes and latches
-    def latched(self, S, n, c):
-        return any((S, n, c) in self.O.latches(j) for j in self.idx()) or \
-            any((S, n, c) in self.O.change_latches(ci) for ci in self.changes_in())
+    def recorded_points(self):
+        """The points before this view's own position (all points for the final view): their
+        episodes are on record here."""
+        return [q for q in self.O.points() if self.pos is None or q < self.pos]
+
+    def episodes(self, S, n, c):
+        """The episodes of (S, n, c) on record in this view, oldest first."""
+        return [(S, n, c, q) for q in self.recorded_points() if (S, n, c) in self.O.opened(q)]
+
+    def episode_open(self, E):
+        """An episode is open unless a ruling that cleared it clears in this view (R5)."""
+        return not any(E in self.O.cleared_by(r) and self.clears(r) for r in self.resolutions())
+
+    def would_open(self):
+        """The latch rule applied to this view's state: the triples (S, n, c) for which a new
+        episode opens (L1 opens nothing; L2; L3)."""
+        m = self.memo("wo")
+        if m is not None:
+            return m
+        out = set()
+        for S in self.identities():
+            if S[0] not in SUBJECT_TYPES:
+                continue
+            n = self.cur_rev(S)
+            for c in self.claim_ids(S):
+                vs = self.verdict_set(S, c)
+                if len({v[3] for v in vs}) < 2:
+                    continue                                     # no conflict now
+                eps = self.episodes(S, n, c)
+                if any(self.episode_open(E) for E in eps):
+                    continue                                     # L1
+                if not eps:
+                    out.add((S, n, c))                           # L2: no episode exists
+                    continue
+                rulings = [r for r in self.resolutions() if self.clears(r)
+                           and any(E in self.O.cleared_by(r) for E in eps)]
+                latest = max(rulings, key=self.O.seq)
+                outcome = "confirmed" if self.O.rec(latest)["decision"] == "claim-supported" else "unsupported"
+                covered = set()
+                for r in rulings:
+                    covered |= self.O.covers(r)
+                if any(v not in covered and v[3] != outcome for v in vs):
+                    out.add((S, n, c))                           # L3
+        return self._set("wo", (), frozenset(out))
+
+    def latch_open(self, S, n, c):
+        """Is some episode of (S, n, c) open here? Includes the rule applied to this view's own
+        state: for a point view, the episode opened at that point; for a judged prefix or the
+        final view this adds nothing, since their state is that of a point already on record."""
+        return any(self.episode_open(E) for E in self.episodes(S, n, c)) or (S, n, c) in self.would_open()
 
     def clears(self, r):
-        """Can accepted resolution r clear a dispute or a latch in this view? It needs its
+        """Can accepted resolution r clear a dispute or an episode in this view? It needs its
         positive effect now, and bytes never lost since publication (R5)."""
         return self.effective(r) and not self.O.ever_lost(r, self.avail_seq)
 
@@ -869,17 +998,9 @@ class View:
         return [r for r in self.idx() if self.O.rec(r)["type"] == "resolution"
                 and (not accepted_only or self.O.decision(r)[0])]
 
-    def latch_cleared(self, S, n, c):
-        ref = f"{S[0]}/{S[1]}.r{n}"
-        for r in self.resolutions():
-            d = self.O.rec(r).get("disagreement")
-            if d and d["subject"]["ref"] == ref and d["claim"] == c and self.clears(r):
-                return True
-        return False
-
     def open_latches(self, S):
         n = self.cur_rev(S)
-        return [c for c in self.claim_ids(S) if self.latched(S, n, c) and not self.latch_cleared(S, n, c)]
+        return [c for c in self.claim_ids(S) if self.latch_open(S, n, c)]
 
     def dispute_state(self, D):
         """'open', 'resolved' or 'admin', folding the effective closures and reopenings in seq order."""
@@ -1124,10 +1245,11 @@ class View:
         if s is None or self.O.E[s]["blob"] != d["subject"]["blob"]:
             return False, "the disagreement's subject does not match"
         S, n = self.O.ident(s), self.O.rev(s)
-        if not self.latched(S, n, d["claim"]):
-            return False, "no disagreement is latched"
-        if self.latch_cleared(S, n, d["claim"]):
-            return False, "the disagreement is already cleared"
+        eps = self.episodes(S, n, d["claim"])                                       # R9
+        if not eps:
+            return False, "no conflict episode is on record for the claim"
+        if not any(self.episode_open(E) for E in eps):
+            return False, "no conflict episode is open for the claim (all are cleared)"
         return True, r["decision"]
 
     # ---------------------------------------------------------------- section 10 and 11
