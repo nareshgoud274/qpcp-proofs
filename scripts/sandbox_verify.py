@@ -623,7 +623,12 @@ class Verifier:
         export_dir = e.fresh_dir("exp", f"{m.name}.export")
         # stdout goes straight to a host-only file the host created; nothing is copied out.
         raw = e.capture_path(f"{m.name}.raw.ndjson")
-        ok, why = e.run_sandboxed("export", [e.inside(e.bin / "leanexport"), m.name, "--", target_of(m.kind, m.ident)],
+        # Symmetric with the reference (#99): the candidate is exported for its target AND the fixed
+        # names the reference always carries, so a target whose own closure lacks them (a plain Nat
+        # lemma) is not rejected for their absence. The target is still required by name, kind and
+        # exact type in verify_export.py; FIXED holds no project target.
+        ok, why = e.run_sandboxed("export", [e.inside(e.bin / "leanexport"), m.name, "--", target_of(m.kind, m.ident),
+                                             *FIXED],
                                   [export_dir], self.log(m.name, "export"), stdout_path=raw, lean=True)
         shutil.rmtree(export_dir, ignore_errors=True)
         if not ok:
