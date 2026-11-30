@@ -48,6 +48,11 @@ def _model():
     return mod
 
 
+def loads_strict(data):
+    """The model's strict parser: a duplicate key or a non-finite number in any response is refused."""
+    return _model().loads_strict(data)
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise RuntimeError("redirect refused")
@@ -57,7 +62,7 @@ def get(path, token):
     req = urllib.request.Request(API + path, headers={"Accept": "application/vnd.github+json",
                                                       "Authorization": f"Bearer {token}"})
     with urllib.request.build_opener(_NoRedirect).open(req, timeout=30) as r:
-        return json.loads(r.read(8 * 1024 * 1024))
+        return loads_strict(r.read(8 * 1024 * 1024))
 
 
 def snapshot(repo, number, token, main_sha, steps_at_m, statements, status_feed, captured_at):
@@ -107,11 +112,11 @@ def main(argv):
     model = _model()
     R = f"/repos/{repo}"
     main_sha = get(f"{R}/commits/main", token)["sha"]       # M, captured once; every read below is at M
-    steps_at_m = json.loads(base64.b64decode(get(f"{R}/contents/steps.json?ref={main_sha}", token)["content"]))
+    steps_at_m = loads_strict(base64.b64decode(get(f"{R}/contents/steps.json?ref={main_sha}", token)["content"]))
     statements = base64.b64decode(get(f"{R}/contents/QPCP/Statements.lean?ref={main_sha}", token)["content"]).decode()
     try:
         feed = get(f"{R}/contents/status.json?ref=site-data", token)
-        status_feed = json.loads(base64.b64decode(feed["content"]))
+        status_feed = loads_strict(base64.b64decode(feed["content"]))
     except Exception:
         status_feed = {}
     captured_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

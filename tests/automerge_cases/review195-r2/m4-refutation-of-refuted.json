@@ -1,0 +1,104 @@
+{
+ "expect": "manual",
+ "snapshot": {
+  "captured_at": "2026-11-29T08:30:59Z",
+  "claims": {
+   "complete": true,
+   "expires_at": "2026-11-29T09:30:59Z",
+   "holders": {},
+   "observed_at": "2026-11-29T08:30:59Z",
+   "provenance": "synthetic",
+   "watermark": "synthetic"
+  },
+  "evidence": {
+   "base_sha": "94a965a71be1952c5b36bc50c04befe42f61959a",
+   "head_sha": "0fb8291f5162678d6f025c5fc867d79a4093b955",
+   "jobs": {
+    "check": {
+     "attempt": 1,
+     "conclusion": "success"
+    },
+    "pull request": {
+     "attempt": 1,
+     "conclusion": "success"
+    }
+   },
+   "merge_parents": [
+    "94a965a71be1952c5b36bc50c04befe42f61959a",
+    "0fb8291f5162678d6f025c5fc867d79a4093b955"
+   ],
+   "merge_sha": "0000000000000000000000000000000000000000",
+   "merge_tree": "0000000000000000000000000000000000000000",
+   "pr_generation": "opened:2026-11-29T08:21:33Z",
+   "pr_number": 187,
+   "proof_blob": "3e25627b963eecdfa29c042efe09a924b4772aee",
+   "repository_id": 1469443592,
+   "run_attempt": 1,
+   "run_id": 46242222792,
+   "synthetic": true,
+   "workflow_blob": "1551ffbc588b1b744524435c7a570960b467019f",
+   "workflow_path": ".github/workflows/check.yml"
+  },
+  "main": {
+   "sha": "94a965a71be1952c5b36bc50c04befe42f61959a",
+   "workflow_blob": "1551ffbc588b1b744524435c7a570960b467019f"
+  },
+  "other_results": [],
+  "pr": {
+   "author_id": "84180901",
+   "author_is_maintainer": false,
+   "base_ref": "main",
+   "base_sha": "94a965a71be1952c5b36bc50c04befe42f61959a",
+   "body": "Closes #62\n",
+   "changed_files": 1,
+   "closing_issues": [
+    62
+   ],
+   "closing_issues_complete": true,
+   "commits": [
+    {
+     "message": "Prove S031",
+     "sha": "0fb8291f5162678d6f025c5fc867d79a4093b955"
+    }
+   ],
+   "draft": false,
+   "effective_reviews": [],
+   "files": [
+    {
+     "filename": "QPCP/Refutations/S031.lean",
+     "sha": "3e25627b963eecdfa29c042efe09a924b4772aee",
+     "status": "added"
+    }
+   ],
+   "generation": "opened:2026-11-29T08:21:33Z",
+   "head_ref": "prove-S031",
+   "head_repo": "ApoorvaKatragadda/qpcp-proofs",
+   "head_sha": "0fb8291f5162678d6f025c5fc867d79a4093b955",
+   "labels": [],
+   "listing_complete": true,
+   "number": 187,
+   "state": "open"
+  },
+  "repository": {
+   "full_name": "nareshgoud274/qpcp-proofs",
+   "id": 1469443592
+  },
+  "schema": "qpcp-automerge-snapshot/2",
+  "steps": {
+   "S031": {
+    "disputed": false,
+    "issue": 62,
+    "retired": false,
+    "statement_at_M": true,
+    "status": "refuted"
+   }
+  },
+  "system": {
+   "enabled": false,
+   "health": null,
+   "issue_mapping": "synthetic",
+   "kill_switch": false,
+   "server_gate": false
+  }
+ }
+}

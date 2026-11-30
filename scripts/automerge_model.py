@@ -56,7 +56,16 @@ these to be POSITIVELY KNOWN, and an unknown, missing or contradictory one is "w
                   commit listed; the evidence names the same repository, number, generation, head
   listings        files, commits and reviews read completely (pr.listing_complete is true)
   claims          a complete replay with a named watermark and provenance, observed at or before
-                  the snapshot's captured_at and expiring after it (an expired replay is stale)
+                  the snapshot's captured_at and expiring after it (an expired replay is stale).
+                  Times are real UTC instants, parsed and compared as instants; an impossible
+                  date or time fails the schema (M5). The replay's invariants hold everywhere in
+                  it: a step has at most one holder, listed once, and an account holds at most
+                  one step; any break is contradictory. The step itself has no holder, or exactly
+                  the author (M3)
+  settled steps   every combination of a proved or refuted step with a proof or refutation is
+                  manual, including a second refutation of a refuted step (M4)
+  JSON            a serialized snapshot is read only by loads_strict / decide_json: a duplicate
+                  key at any depth, NaN, Infinity or a number overflowing to infinity waits
   step status     "open" (a proved or refuted step is manual, as above); "pending" or "unknown"
                   waits; a proved or refuted step with no statement at M is contradictory
   issue           the step's issue from the main-controlled mapping (null is unknown)
@@ -70,6 +79,9 @@ inside a stated range. An activation flag counts only if it `is True` (kill_swit
 is an activation reason, so it can never be "would-merge".
 """
 
+import datetime
+import json
+import math
 import re
 
 SCHEMA = "qpcp-automerge-snapshot/2"
@@ -77,7 +89,7 @@ STEP = re.compile(r"^S\d{3,6}$")
 PATH = re.compile(r"^QPCP/(Proofs|Refutations)/(S\d{3,6})\.lean$")
 LEMMA = re.compile(r"^QPCP/Lemmas/L\d{1,9}\.lean$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
-TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")      # UTC; compares as text
+TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")      # UTC; parsed as a real instant (M5)
 GENERATION = re.compile(r"^(opened|reopened):\S{1,200}$")
 
 # A closing keyword, then an issue reference in any form GitHub links: #n, owner/repo#n, or an issue URL.
@@ -96,6 +108,51 @@ def _closing(text, repo):
         where, n = (url_repo, url_n) if url_n else (ref_repo, ref_n)
         out.add(("here", int(n)) if not where or where.lower() == repo.lower() else ("other", f"{where}#{n}"))
     return out
+
+
+class StrictJSONError(ValueError):
+    pass
+
+
+def _no_duplicates(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise StrictJSONError(f"duplicate key {k!r}")
+        out[k] = v
+    return out
+
+
+def _no_constant(name):
+    raise StrictJSONError(f"non-JSON constant {name}")
+
+
+def _finite_float(text):
+    v = float(text)
+    if not math.isfinite(v):
+        raise StrictJSONError(f"non-finite number {text}")
+    return v
+
+
+def loads_strict(data):
+    """The only JSON parser for authority-bearing input (review 195-R2): a duplicate key at any depth,
+    NaN/Infinity, or a number that overflows to infinity is an error, never a last-value-wins dict."""
+    if isinstance(data, (bytes, bytearray)):
+        data = data.decode("utf-8")
+    return json.loads(data, object_pairs_hook=_no_duplicates, parse_constant=_no_constant,
+                      parse_float=_finite_float)
+
+
+def decide_json(data):
+    """decide() on a serialized snapshot: an input the strict parser refuses WAITS, never guessed."""
+    try:
+        s = loads_strict(data)
+    except (StrictJSONError, ValueError, UnicodeDecodeError) as e:
+        return {"pr": None, "decision": "wait", "eligible_if_enabled": False,
+                "case_reasons": [f"the snapshot is not strict JSON ({e}): never guessed"],
+                "activation_reasons": ["the snapshot is not strict JSON: no activation condition is read from it"],
+                "evidence_basis": "none", "tuple": {}}
+    return decide(s)
 
 
 # ---------------------------------------------------------------- the closed schema (M1, M2)
@@ -129,7 +186,18 @@ def _one(*vals):
 
 BOOL = _p("a boolean (true or false)", lambda x: x is True or x is False)
 SHA = _match(HEX40, "a 40-hex sha")
-WHEN = _match(TIME, "a UTC time YYYY-MM-DDTHH:MM:SSZ")
+def instant(x):
+    """A real UTC instant from "YYYY-MM-DDTHH:MM:SSZ", or None (M5: never compared as text, so an
+    impossible date such as 9999-99-99T99:99:99Z is unknown evidence, not a lasting permission)."""
+    if type(x) is not str or TIME.fullmatch(x) is None:
+        return None
+    try:
+        return datetime.datetime.strptime(x, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return None
+
+
+WHEN = _p("a real UTC time YYYY-MM-DDTHH:MM:SSZ", lambda x: instant(x) is not None)
 POS = _int(1, 2 ** 53)
 ISSUE = _int(1, 10 ** 9)
 ATTEMPT = _int(1, 1000)
@@ -312,6 +380,8 @@ def _decide(s, out, case):
             manual.append(f"{sid} is refuted, and this is a proof: a dispute (triage holds both)")
         if st["status"] == "proved" and kind == "refutation":
             manual.append(f"{sid} is proved, and this is a refutation: a dispute (triage holds both)")
+        if st["status"] == "refuted" and kind == "refutation":
+            manual.append(f"{sid} is already refuted: a duplicate refutation is closed by a person")
         if st["status"] in ("pending", "unknown"):
             wait.append(f"{sid}'s status is {st['status']}: only a positively open step can qualify")
         if st["disputed"] is True:
@@ -343,18 +413,30 @@ def _decide(s, out, case):
         manual.append(f"a commit message carries a closing keyword ({', '.join(keyed)})")
 
     # -- claims: a complete replay, at a named watermark, observed and unexpired at captured_at
-    cl, now = s["claims"], s["captured_at"]
+    cl, now = s["claims"], instant(s["captured_at"])
+    seen, invariant = {}, []
+    for step, hs in sorted(cl["holders"].items()):
+        if len(hs) != len(set(hs)):
+            invariant.append(f"{step} lists one holder twice")
+        if len(hs) > 1:
+            invariant.append(f"{step} has {len(hs)} holders (one step has at most one holder)")
+        for h in set(hs):
+            seen.setdefault(h, []).append(step)
+    invariant += [f"account {h} holds {len(st_)} steps ({', '.join(st_)}; one account holds at most one)"
+                  for h, st_ in sorted(seen.items()) if len(st_) > 1]
     if cl["complete"] is not True:
         wait.append("the claims replay is not known to be complete at its watermark")
     elif not cl["watermark"] or not cl["provenance"]:
         wait.append("the claims replay names no watermark or no provenance")
     elif cl["observed_at"] is None or cl["expires_at"] is None:
         wait.append("the claims replay has no observation time or expiry")
-    elif not cl["observed_at"] <= now:
+    elif invariant:
+        wait.append("the claims replay breaks its invariants: contradictory (" + "; ".join(invariant[:5]) + ")")
+    elif not instant(cl["observed_at"]) <= now:
         wait.append("the claims replay was observed after the snapshot was captured: contradictory")
-    elif not now < cl["expires_at"] or not cl["observed_at"] < cl["expires_at"]:
+    elif not now < instant(cl["expires_at"]) or not instant(cl["observed_at"]) < instant(cl["expires_at"]):
         wait.append(f"the claims replay expired at {cl['expires_at']}: stale")
-    elif cl["holders"].get(sid) and pr["author_id"] not in cl["holders"][sid]:
+    elif cl["holders"].get(sid) and cl["holders"][sid] != [pr["author_id"]]:
         wait.append(f"{sid} is claimed by another account")
 
     # -- evidence and its binding

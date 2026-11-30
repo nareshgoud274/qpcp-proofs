@@ -52,7 +52,7 @@ def check(desc, okay, detail=""):
 spec = importlib.util.spec_from_file_location("automerge_model", ROOT / "scripts" / "automerge_model.py")
 model = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(model)
-CASES = {p.stem: json.loads(p.read_text()) for p in sorted((ROOT / "tests" / "automerge_cases").glob("*.json"))}
+CASES = {p.stem: model.loads_strict(p.read_text()) for p in sorted((ROOT / "tests" / "automerge_cases").glob("*.json"))}
 
 
 def test_known():
@@ -290,8 +290,9 @@ def test_not_vacuous():
 def test_static():
     src = (ROOT / "scripts" / "automerge_model.py").read_text()
     code = "\n".join(l for l in src.split('"""', 2)[2].splitlines())
-    check("4. the model imports only re: no network, file, process or GitHub access",
-          re.findall(r"^import (\w+)|^from (\w+)", code, re.M) == [("re", "")]
+    check("4. the model imports only datetime, json, math and re: no network, file, process or GitHub access",
+          sorted(a or b for a, b in re.findall(r"^import (\w+)|^from (\w+)", code, re.M))
+          == ["datetime", "json", "math", "re"]
           and not re.search(r"open\(|urllib|subprocess|\brequests\.|\bos\.|socket", code), "")
     wf = (ROOT / ".github" / "workflows" / "automerge.yml").read_text()
     perms = re.search(r"(?m)^permissions:\n((?:  .*\n)+)", wf).group(1)
@@ -589,9 +590,120 @@ def test_shadow():
           and '"complete_view": False' in src)
 
 
+# ---------------------------------------------------------------- review 195-R2: M3, M4, M5, strict JSON
+R2 = ROOT / "tests" / "automerge_cases" / "review195-r2"
+
+
+def _r2_snapshots():
+    """Each reproducing case as (name, snapshot, expected decision). Built from #187's recorded case."""
+    b = CASES["187"]["snapshot"]
+    a = b["pr"]["author_id"]
+
+    def m(f):
+        t = copy.deepcopy(b)
+        f(t)
+        return t
+
+    def holders(h):
+        return lambda t: t["claims"].update(holders=h)
+
+    def settled(path, status_):
+        def f(t):
+            t["pr"]["files"][0]["filename"] = f"QPCP/{path}/S031.lean"
+            t["steps"]["S031"]["status"] = status_
+        return f
+    out = [
+        ("m3-author-and-another-holder", m(holders({"S031": [a, "999999"]})), "wait"),
+        ("m3-another-and-author-holder", m(holders({"S031": ["999999", a]})), "wait"),
+        ("m3-author-listed-twice", m(holders({"S031": [a, a]})), "wait"),
+        ("m3-author-holds-two-steps", m(holders({"S031": [a], "S050": [a]})), "wait"),
+        ("m3-another-account-holds-two-other-steps", m(holders({"S050": ["999999"], "S051": ["999999"]})), "wait"),
+        ("m3-control-author-sole-holder-others-elsewhere", m(holders({"S031": [a], "S050": ["999999"]})), "eligible"),
+        ("m4-proof-of-proved", m(settled("Proofs", "proved")), "manual"),
+        ("m4-proof-of-refuted", m(settled("Proofs", "refuted")), "manual"),
+        ("m4-refutation-of-proved", m(settled("Refutations", "proved")), "manual"),
+        ("m4-refutation-of-refuted", m(settled("Refutations", "refuted")), "manual"),
+        ("m5-impossible-expiry", m(lambda t: t["claims"].update(expires_at="9999-99-99T99:99:99Z")), "wait"),
+        ("m5-february-30-expiry", m(lambda t: t["claims"].update(expires_at="2026-02-30T00:00:00Z")), "wait"),
+        ("m5-month-13-observation", m(lambda t: t["claims"].update(observed_at="2026-13-01T00:00:00Z")), "wait"),
+        ("m5-hour-24-capture", m(lambda t: t.update(captured_at="2026-11-29T24:00:00Z")), "wait"),
+        ("m5-control-real-times", m(lambda t: None), "eligible"),
+    ]
+    return out
+
+
+def _r2_texts():
+    """Serialized cases for the real parser: (name, text, expected decision)."""
+    text = json.dumps(CASES["187"]["snapshot"], indent=1, sort_keys=True)
+    one = '"listing_complete": true'
+    assert text.count(one) == 1
+    num = '"number": %d' % CASES["187"]["snapshot"]["pr"]["number"]
+    assert text.count(num) == 1
+    return [
+        ("json-duplicate-key-false-then-true", text.replace(one, '"listing_complete": false, ' + one), "wait"),
+        ("json-nan-number", text.replace(num, '"number": NaN'), "wait"),
+        ("json-infinity-number", text.replace(num, '"number": Infinity'), "wait"),
+        ("json-negative-infinity-number", text.replace(num, '"number": -Infinity'), "wait"),
+        ("json-overflow-to-infinity", text.replace(num, '"number": 1e999'), "wait"),
+        ("json-control-strict-valid", text, "eligible"),
+    ]
+
+
+def write_r2_fixtures():
+    R2.mkdir(parents=True, exist_ok=True)
+    for name, snap, want in _r2_snapshots():
+        p = R2 / f"{name}.json"
+        if not p.exists():
+            p.write_text(json.dumps({"expect": want, "snapshot": snap}, indent=1, sort_keys=True) + "\n")
+    for name, text, want in _r2_texts():
+        p = R2 / f"{name}.txt"
+        if not p.exists():
+            p.write_text(f"expect: {want}\n" + text + "\n")
+
+
+def test_review_r2():
+    """Review 195-R2's reproducers, kept as permanent fixtures (written once; each must still match its
+    generator, so a fixture can neither drift nor be edited into passing)."""
+    snaps, texts = _r2_snapshots(), _r2_texts()
+    check("8. every review 195-R2 case has its permanent fixture, and no other fixture exists",
+          sorted(p.name for p in R2.iterdir()) ==
+          sorted([f"{n}.json" for n, _, _ in snaps] + [f"{n}.txt" for n, _, _ in texts]),
+          sorted(p.name for p in R2.iterdir()))
+    for name, snap, want in snaps:
+        rec = model.loads_strict((R2 / f"{name}.json").read_text())
+        d = model.decide(rec["snapshot"])
+        check(f"8. {name}: {want}", rec == {"expect": want, "snapshot": snap} and d["decision"] == want
+              and d["eligible_if_enabled"] == (want == "eligible"), (d["decision"], d["case_reasons"][:3]))
+    for name, text, want in texts:
+        raw = (R2 / f"{name}.txt").read_text()
+        d = model.decide_json(raw.split("\n", 1)[1])
+        check(f"8. {name}: {want} at the parser", raw == f"expect: {want}\n{text}\n" and d["decision"] == want
+              and d["eligible_if_enabled"] == (want == "eligible"), (d["decision"], d["case_reasons"][:2]))
+    # The defects, shown on the plain parser and the old comparisons (why the strict path is needed)
+    dup = texts[0][1]
+    check("8. the plain json parser silently keeps the last duplicate (the defect the strict parser refuses)",
+          json.loads(dup)["pr"]["listing_complete"] is True)
+    check("8. the impossible expiry sorts after any real time as text (the defect real instants refuse)",
+          "9999-99-99T99:99:99Z" > "2026-11-29T08:30:59Z" and model.instant("9999-99-99T99:99:99Z") is None)
+    check("8. a nested duplicate key is refused too",
+          _raises(lambda: model.loads_strict('{"a": {"b": 1, "b": 2}}')))
+    check("8. strict parsing keeps ordinary numbers, nesting and unicode",
+          model.loads_strict('{"a": [1, 2.5, -3e2, "\\u00e9"], "b": {"c": null, "d": true}}')
+          == {"a": [1, 2.5, -300.0, "é"], "b": {"c": None, "d": True}})
+
+
+def _raises(f):
+    try:
+        f()
+    except ValueError:
+        return True
+    return False
+
+
 def main():
     if sys.argv[1:] == ["--write-fixtures"]:
         write_fixtures()
+        write_r2_fixtures()
         return 0
     print("The automatic-merge decision model (read-only; not a merger)")
     try:
@@ -602,6 +714,7 @@ def main():
         test_review_probes()
         test_malformed()
         test_shadow()
+        test_review_r2()
     except Exception as e:
         import traceback
         traceback.print_exc()
