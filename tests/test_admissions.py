@@ -198,6 +198,21 @@ ci.main()
 body = made[0][made[0].index("--body") + 1] if made else ""
 check("7. a new issue carries the standing line and its admission record",
       len(made) == 1 and LINE in body and "admissions/S098.md" in body and made[0][3].startswith("S098:"), made)
+# 7a. Exercise issues say that no claim is needed (REVIEW207/208 item 5; JOIN.md "Claims").
+bodies = {s["id"]: ci.body_for(s) for s in steps if s.get("retired") is not True}
+ex = [i for i, s in ((s["id"], s) for s in steps) if s.get("exercise") is True and i in bodies]
+non = [i for i in bodies if i not in ex]
+check("7a. every exercise issue says no claim is needed and never asks for /claim",
+      ex and all("no claim is needed" in bodies[i] and "/claim" not in bodies[i] for i in ex),
+      [i for i in ex if "/claim" in bodies[i] or "no claim is needed" not in bodies[i]])
+check("7a. every other step's issue still asks for /claim and says nothing about no claim",
+      non and all("comment `/claim`" in bodies[i] and "no claim" not in bodies[i] for i in non),
+      [i for i in non if "comment `/claim`" not in bodies[i]])
+check("7a. the exercise rule it repeats is JOIN.md's (read, not changed)",
+      "need no claim and are first-come" in (ROOT / "JOIN.md").read_text())
+check("7a. only `exercise: true` counts: a truthy non-boolean is not an exercise",
+      "comment `/claim`" in ci.body_for(dict(steps[0], exercise="true"))
+      and "comment `/claim`" in ci.body_for({k: v for k, v in steps[0].items() if k != "exercise"}))
 
 # 8.
 labelled = [s["id"] for s in steps if "label" in s]
