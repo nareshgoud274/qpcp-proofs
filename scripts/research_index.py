@@ -87,6 +87,7 @@ qpcp-index-observation/1, "S", "L", "derived", "at" (a finite number >= 0, not a
 
 import hashlib
 import json
+import math
 import re
 import subprocess
 import tempfile
@@ -281,7 +282,9 @@ class _Bad(Exception):
 
 
 def _parse(raw):
-    """Strict JSON: UTF-8, no repeated key, no NaN or Infinity. _Bad on anything else."""
+    """Strict JSON: UTF-8, no repeated key, no NaN or Infinity, no number that decodes to a
+    non-finite float (1e9999), no string or key that is not valid Unicode (an escaped lone
+    surrogate such as "\\ud800"). _Bad on anything else (I6)."""
     def pairs(kv):
         if len({k for k, _ in kv}) != len(kv):
             raise _Bad("a repeated key")
@@ -289,12 +292,47 @@ def _parse(raw):
 
     def const(c):
         raise _Bad(f"the non-JSON constant {c}")
+
+    def flt(s):
+        v = float(s)
+        if not math.isfinite(v):
+            raise _Bad(f"the number {s[:40]} is not finite")
+        return v
     if not isinstance(raw, (bytes, bytearray)):
         raise _Bad("not bytes")
     try:
-        return json.loads(raw.decode("utf-8"), object_pairs_hook=pairs, parse_constant=const)
-    except (UnicodeDecodeError, ValueError):
+        x = json.loads(raw.decode("utf-8"), object_pairs_hook=pairs, parse_constant=const, parse_float=flt)
+    except (UnicodeDecodeError, ValueError, RecursionError):
         raise _Bad("not UTF-8 JSON")
+    _unicode_ok(x)
+    return x
+
+
+def _unicode_ok(x):
+    """Every key and string encodes as UTF-8 (no lone surrogate). Iterative: no recursion limit."""
+    stack = [x]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                raise _Bad("a string is not valid Unicode (a lone surrogate)")
+        elif isinstance(v, dict):
+            stack.extend(v.keys())
+            stack.extend(v.values())
+        elif isinstance(v, list):
+            stack.extend(v)
+
+
+def _canonical_bytes(raw, x, what):
+    """raw must be exactly canonical(x). A value canonical() cannot write is _Bad, never a crash."""
+    try:
+        c = canonical(x)
+    except (ValueError, UnicodeEncodeError) as e:
+        raise _Bad(f"the {what} has no canonical form ({type(e).__name__})")
+    if bytes(raw) != c:
+        raise _Bad(f"the {what} is not in its canonical bytes")
 
 
 def _pointer(raw):
@@ -311,9 +349,17 @@ def _index(raw):
     x = _parse(raw)
     if not isinstance(x, dict):
         raise _Bad("the index is not a JSON object")
-    if bytes(raw) != canonical(x):
-        raise _Bad("the index is not in its canonical bytes")
+    _canonical_bytes(raw, x, "index")
     return x
+
+
+def _bundle_files(ib, mb):
+    """One rule for every bundle, supplied or stored (I7): the index strict, an object and canonical;
+    the manifest strict, of the manifest shape and canonical. Returns the manifest; _Bad otherwise."""
+    _index(ib)
+    man = _manifest(mb)
+    _canonical_bytes(mb, man, "manifest")
+    return man
 
 
 def check_bundle(bundle):
@@ -326,10 +372,7 @@ def check_bundle(bundle):
     if not isinstance(ib, bytes) or not isinstance(mb, bytes):
         raise Fault("a bundle's index and manifest are bytes")
     try:
-        _index(ib)
-        man = _manifest(mb)
-        if mb != canonical(man):
-            raise _Bad("the manifest is not in its canonical bytes")
+        man = _bundle_files(ib, mb)
     except _Bad as e:
         raise Fault(f"a malformed bundle: {e}")
     if not _hex(bundle["digest"], HEX64) or sha256(ib + b"\n" + mb) != bundle["digest"]:
@@ -429,13 +472,9 @@ def _published(site, tip):
     if sha256(ib + b"\n" + mb) != cur["digest"]:
         raise Fault(f"integrity: the published bundle {cur['digest'][:12]} does not have its digest")
     try:
-        man = _manifest(mb)
+        man = _bundle_files(ib, mb)
     except _Bad as e:
-        raise Fault(f"integrity: the published manifest: {e}")
-    try:
-        _index(ib)
-    except _Bad as e:
-        raise Fault(f"integrity: the published index: {e}")
+        raise Fault(f"integrity: the published bundle: {e}")
     if (man["S"], man["L"]) != (cur["S"], cur["L"]):
         raise Fault("integrity: the pointer and its manifest name different inputs")
     return cur
@@ -577,8 +616,7 @@ def read_published(files, now, bound=7200):
         ib, mb = files[base + "index.json"], files[base + "manifest.json"]
         if not isinstance(ib, bytes) or sha256(ib + b"\n" + mb) != cur["digest"]:
             return {"state": "unknown", "why": "the bundle's bytes do not have its digest"}
-        man = _manifest(mb)
-        _index(ib)
+        man = _bundle_files(ib, mb)
         if (man["S"], man["L"]) != (cur["S"], cur["L"]):
             return {"state": "unknown", "why": "the pointer and the manifest name different inputs"}
     except KeyError:

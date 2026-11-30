@@ -682,6 +682,83 @@ def test_r2():
           "push without force" not in (ROOT / "scripts" / "research_index.py").read_text())
 
 
+def _raw_bundle_mb(ib, mb):
+    """A caller-made bundle with given index AND manifest bytes, digest consistent; S/L from H(1)."""
+    return {"index": ib, "manifest": mb, "digest": ix.sha256(ib + b"\n" + mb), "S": H(1), "L": H(1),
+            "derived": dict(DER)}
+
+
+def test_r3():
+    """REVIEW196-R3: I6 (non-finite numbers and invalid Unicode are malformed input, never a crash, at
+    every boundary) and I7 (stored bundles meet the same canonical-byte rule as supplied ones, the
+    manifest included). Every case runs on the supplied-bundle path AND the stored-tree path (both
+    the writers' integrity check and the site's reader)."""
+    good_mb = ix.canonical({"schema": ix.BUNDLE_SCHEMA, "S": H(1), "L": H(1), "derived": dict(DER)})
+    man_obj = {"schema": ix.BUNDLE_SCHEMA, "S": H(1), "L": H(1), "derived": dict(DER)}
+    reordered_mb = json.dumps(man_obj, separators=(",", ":"), ensure_ascii=False).encode()  # not sorted
+    if reordered_mb == good_mb:
+        reordered_mb = json.dumps(dict(reversed(list(man_obj.items()))), separators=(",", ":")).encode()
+    cases = [
+        ("I6 an index number that decodes to infinity (1e9999)", b'{"x":1e9999}', good_mb),
+        ("I6 an index number that decodes to -infinity (-1e9999)", b'{"x":-1e9999}', good_mb),
+        ("I6 a nested non-finite number", b'{"a":[{"b":1E400}]}', good_mb),
+        ("I6 an escaped lone surrogate in an index value", b'{"x":"\\ud800"}', good_mb),
+        ("I6 an escaped lone surrogate in an index key", b'{"\\udfff":1}', good_mb),
+        ("I6 a manifest with an escaped lone surrogate", ix.canonical({"a": 1}),
+         good_mb.replace(b'"derived":{', b'"derived":{"\\ud800":"' + b"a" * 40 + b'",', 1)),
+        ("I7 a manifest with one leading space", ix.canonical({"a": 1}), b" " + good_mb),
+        ("I7 a manifest with a trailing newline", ix.canonical({"a": 1}), good_mb + b"\n"),
+        ("I7 a manifest with reordered keys", ix.canonical({"a": 1}), reordered_mb),
+        ("I7 a manifest with spaces after separators", ix.canonical({"a": 1}),
+         json.dumps(man_obj, sort_keys=True, separators=(", ", ": ")).encode()),
+    ]
+    check("11. the reordered-manifest fixture really is non-canonical", reordered_mb != good_mb)
+    for what, ib, mb in cases:
+        bb = _raw_bundle_mb(ib, mb)
+        # supplied path
+        s2 = Site()
+        expect(f"11. {what}: a supplied bundle is a Fault before anything is pushed",
+               lambda: ix.publish(s2.clone("q"), str(s2.remote), "site-data", bb, anc, bootstrap=True), ix.Fault)
+        check(f"11. ... and the branch was not created ({what})", _branch(s2) == "", _branch(s2))
+        expect(f"11. {what}: check_bundle is a Fault", lambda: ix.check_bundle(bb), ix.Fault)
+
+        # stored path: plant it, digest-consistent, with a pointer and a matching observation
+        def plant(w, b, bad=bb):
+            d = w / f"index/b/{bad['digest']}"
+            d.mkdir(parents=True)
+            (d / "index.json").write_bytes(bad["index"])
+            (d / "manifest.json").write_bytes(bad["manifest"])
+            (w / "index/current.json").write_bytes(ix.canonical(
+                {"digest": bad["digest"], "S": H(1), "L": H(1), "generation": 2}) + b"\n")
+            (w / "index/observed.json").write_bytes(ix.canonical(obs(bad, 1000)) + b"\n")
+        site, p, b = damaged(plant)
+        try:
+            rd = ix.read_published(site.files(), 1500)
+            check(f"11. {what}: stored, the site's reader gives unknown (never a match, never a crash)",
+                  rd["state"] == "unknown", rd)
+        except Exception as e:  # a crash is a failure, reported as such
+            check(f"11. {what}: stored, the site's reader gives unknown (never a match, never a crash)", False, repr(e))
+        expect(f"11. {what}: stored, republishing over it is an integrity Fault",
+               lambda: ix.publish(p, str(site.remote), "site-data", bundle(3, 3, 3), anc), ix.Fault)
+        expect(f"11. {what}: stored, observing over it is an integrity Fault",
+               lambda: ix.observe(p, str(site.remote), "site-data", obs(b, 2000), anc), ix.Fault)
+    # controls: legal JSON that is finite and valid Unicode still publishes and reads as a match
+    for what, index in [("a large finite number", {"x": 1e308}), ("a valid escaped astral character", {"x": "\U0001F600"}),
+                        ("a negative zero and an exponent", {"x": -0.0, "y": 1.5e-300})]:
+        b2 = ix.build_bundle(index, {"S": H(1), "L": H(1), "derived": dict(DER)})
+        site = Site()
+        p = site.clone("p")
+        r = ix.publish(p, str(site.remote), "site-data", b2, anc, bootstrap=True)
+        ix.observe(p, str(site.remote), "site-data", obs(b2, 1000), anc)
+        rd = ix.read_published(site.files(), 1500)
+        check(f"11. control: {what} publishes and reads as a match", r["result"] == "published" and rd["state"] == "as-of",
+              (r, rd))
+    expect("11. build_bundle refuses a lone surrogate key", lambda: ix.build_bundle(
+        {"\ud800": 1}, {"S": H(1), "L": H(1), "derived": dict(DER)}), ix.Fault)
+    check("11. the error handling is narrow: no bare `except Exception` in the module",
+          "except Exception" not in (ROOT / "scripts" / "research_index.py").read_text())
+
+
 def test_boundary():
     """REVIEW196 boundary items: unknown ancestry, a rewound remote, the anchor's identifiers."""
     site, p, b = published_site()
@@ -754,6 +831,7 @@ def main():
         test_integrity()
         test_boundary()
         test_r2()
+        test_r3()
         test_static()
     except Exception as e:
         import traceback
