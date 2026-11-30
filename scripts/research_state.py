@@ -85,7 +85,10 @@ Checks count now only if: it is the check's current revision; it names the subje
       roles table or policy entry can.
   Its CONFIRMED verdicts also need the check's positive effect (present, not void, redacted or
   withdrawn); its unsupported and unknown verdicts are restrictive and persist (P2).
-  Per claim, current-policy verdicts win; older ones count only with "needs reassessment".
+  Per claim, current-policy verdicts win; older ones count only with "needs reassessment". A
+  ruling on the claim does not lift that: a claim whose counted verdicts are all under older
+  policies needs reassessment whatever its ruling (v4.1; the more conservative reading, found
+  where the reducer and the oracle had disagreed since version 3).
 
 Disputes apply to the whole identity (a revision does not clear them) and close only by an
   accepted resolution or an admin closure; a withdrawn, redacted or missing dispute stays open.
@@ -158,6 +161,9 @@ Transitions and the latch rule (new in version 4; REVIEW179-R3 R3-S8)
   n is still current, and then covers V(k, n, c) only if n is current at its seq (else only the
   witnesses). "The latest clearing ruling" is the one with the greatest seq among those that
   clear now; an unknown verdict always differs from it.
+  A ruling's identity is its resolution record's (id, revision, blob). Episodes, their causes,
+  witnesses and coverage are the reducer's internal record: the output shows only their effect
+  (disputed, and each ruling's decision); a later contract version may publish them.
   Causality: a ruling clears only episodes open at its seq; an episode opened later is never
   cleared by an earlier ruling (P3). An episode, once opened, stays on record; it is closed only
   by a ruling and reopens if every ruling that cleared it loses its positive effect.
@@ -629,10 +635,8 @@ class _State:
             rulings = self.rulings.get((key, n, claim), [])
             if any(kind == "unsupported" for kind, _ in rulings):
                 counted[claim] = {"unsupported"}
-                old_policy = [c for c in old_policy if c != claim]
             elif any(kind == "confirmed" and self.clears(e) for kind, e in rulings):
                 counted[claim] = {"confirmed"}
-                old_policy = [c for c in old_policy if c != claim]
         open_claims = [c for c in required if c not in counted]
         coverage = "none" if len(open_claims) == len(required) else ("partial" if open_claims else "complete")
         if coverage != "complete":

@@ -693,6 +693,20 @@ def test_review_r3(mod=None):
     check("R3 roles a table at a ruling's own seq opens its episode first: the ruling is accepted and clears it",
           o["decisions"][-1]["accepted"] and not o["states"]["idea-note/n1"]["disputed"], o["decisions"][-1])
 
+    # v4.1: a ruling on a claim does not lift older-policy reassessment (found by the extended
+    # universe: the reducer and the oracle had disagreed here since version 3).
+    L, mb, nb = confirmed()
+    L.add("201", check_rec("kx", "idea-note/n1.r1", nb, {"C1": "unsupported"}, maps=["map-entry/m1.r1"]))
+    L.add("777", resolution("z1", "claim-supported", disagreement=dis(nb)))
+    t = copy.deepcopy(TABLE0)
+    t.update(from_seq=L.next, provenance="P2 current", policy=P2, policies=[POLICY, P2])
+    L.roles.append(t)
+    L.next += 1
+    s = S(L)
+    check("R3 a ruling does not lift reassessment of a claim counted only under older policies",
+          any("C1" in x and "older policy" in x for x in s["reassessment_reasons"]) and not s["disputed"]
+          and not s["builder_eligible"], s)
+
     # T7: removing a current-policy verdict exposes an older-policy disagreeing one.
     L, mb, nb = confirmed()
     t = copy.deepcopy(TABLE0)
@@ -1221,6 +1235,9 @@ MUTATIONS = [
      'return self.positive(e) and not (e["record"]["type"] == "resolution" and self.ever_lost(e))', "return self.positive(e)"),
     ("the latch rule applied only at a check's publication (R3-S8)",
      "        s.latch_rule(", "        (kind == 0 and e['record']['type'] == 'check') and s.latch_rule("),
+    ("a ruling lifts older-policy reassessment (v4.1)",
+     '                counted[claim] = {"confirmed"}\n',
+     '                counted[claim] = {"confirmed"}\n                old_policy = [c for c in old_policy if c != claim]\n'),
     ("roles boundaries are not timeline points (R3, T5)",
      'points = [(t["from_seq"], 2, None) for t in roles if t["from_seq"] not in set(change_seqs)] \\', "points = [] \\"),
     ("a table at an event's seq takes its point after the event (R3, T5)",
