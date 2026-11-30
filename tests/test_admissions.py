@@ -25,6 +25,12 @@
      feed counts them apart from the admitted and the unclassified steps, and
      says how many of the proved they are; an unknown or malformed label is
      ignored; the site shows the label line and the counts. Display only.
+  9. Founding batch 3: exactly S062, S067, S069 and S082 are added, each an
+     exercise (exercise: true, difficulty 1, no deps) admitted as kind
+     exercise, class lemma; the admitted kinds are then 8 exercise, 3 library
+     application, 6 program target, and the steps 77. The exercise flag is
+     separate from the kind buckets (S090 and S104 are exercise-flagged library
+     applications).
 """
 
 import importlib.util
@@ -275,6 +281,23 @@ check("8. the site's library-application-exercise line says routine library alge
 check("8. the counts line shows the definitional exercises apart, with how many of the proved they are",
       "4 definitional compatibility exercises (4 of the proved), counted apart" in l8[5]
       and "56 earlier founding steps unclassified" in l8[5] and "definitional" not in l8[6], l8[5:])
+
+# 9.
+B3 = ["S062", "S067", "S069", "S082"]
+by_id = {s["id"]: s for s in steps}
+check("9. batch 3: the four steps exist", all(i in by_id for i in B3), [i for i in B3 if i not in by_id])
+check("9. batch 3: each is an exercise of difficulty 1 with no dependencies, admitted as kind exercise, class lemma",
+      all(by_id[i].get("exercise") is True and by_id[i]["difficulty"] == 1 and by_id[i]["deps"] == []
+          and by_id[i]["admission"]["kind"] == "exercise" and by_id[i]["admission"]["class"] == "lemma"
+          and by_id[i]["admission"]["record"] == f"admissions/{i}.md" for i in B3 if i in by_id))
+kinds = {}
+for s in admitted:
+    kinds[s["admission"]["kind"]] = kinds.get(s["admission"]["kind"], 0) + 1
+check("9. the admitted kinds: 8 exercise, 3 library application, 6 program target; 77 steps",
+      kinds == {"exercise": 8, "library-application": 3, "program-target": 6} and len(steps) == 77, (kinds, len(steps)))
+check("9. the exercise flag is not the kind: S090 and S104 are exercise-flagged library applications",
+      all(by_id[i].get("exercise") is True and by_id[i]["admission"]["kind"] == "library-application"
+          for i in ("S090", "S104")))
 
 print()
 print(f"{len(failures)} failed" if failures else "all passed")
