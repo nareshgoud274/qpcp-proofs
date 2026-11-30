@@ -777,6 +777,19 @@ def main(argv):
     print("Research records: the latch rule, bounded exhaustive (tests/test_research_latch.py)")
     n, bad = fixture_tests()
     check(f"every one of the {n} permanent failing fixtures now gives the ground model's answer", n > 0 and not bad, bad)
+    # The known limitation the contract names (REVIEW179-R4): a lone checker's own revision from
+    # unsupported to confirmed opens no episode. Recorded, not endorsed: if this ever changes, the
+    # contract's builder_eligible guard and this check change together, by review.
+    w = build("A", ["avn", "xU", "xC"])
+    outs = {name: run(impl, w.envelope()) for name, impl in IMPLS.items()}
+    got = {name: (o["states"]["idea-note/n1"]["outcome"], o["states"]["idea-note/n1"]["disputed"],
+                  o["states"]["idea-note/n1"]["builder_eligible"]) for name, o in outs.items()}
+    check("known limitation, recorded: a lone checker's self-revision unsupported -> confirmed opens no episode "
+          "(both implementations: confirmed, undisputed, builder_eligible)",
+          all(v == ("confirmed", False, True) for v in got.values()), got)
+    doc = (ROOT / "scripts" / "research_state.py").read_text()
+    check("the contract forbids any authority from builder_eligible until the predecessor-verdict latch exists",
+          "NO CONSUMER MAY USE builder_eligible FOR ANY AUTHORITY" in doc and "predecessor-verdict latch" in doc)
     runs = [(a, b - 1) for a, b in CI_RUNS] if quick else CI_RUNS + ([("full", 3)] if deep else [])
     for label, bound in runs:
         alphabet = ALPHABETS[label]

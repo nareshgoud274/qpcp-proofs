@@ -195,6 +195,15 @@ Idea notes need every map input current, active and in_snapshot (else "needs rea
   The core is accepted only if listed and every core entry is in_snapshot now.
   builder_eligible = an idea note, active, not held, complete, confirmed, not disputed, not
   closed administratively, no reassessment, core accepted.
+  NO CONSUMER MAY USE builder_eligible FOR ANY AUTHORITY (publication, admission, merging, or any
+  claim equivalent to a specialist's review) until a reviewed predecessor-verdict latch exists, or
+  an explicit conservative guard implemented and tested in its place (REVIEW179-R4). Under this
+  version a lone checker can revise its own "unsupported" to "confirmed" with no latch: T1 replaces
+  the old revision's verdicts, so V never holds both and no episode opens, and the claim ends
+  confirmed, undisputed and builder_eligible. This is the contract as written (the reducer, the
+  oracle and the latch harness's ground model agree; tests/test_research_latch.py records it as a
+  known limitation), not a defect to be relied on. Until then builder_eligible is a computed,
+  displayable value only, and a wiring PR cannot inherit this library's review clearance.
 
 Readings settled against the independent oracle (tests/research_oracle.py, written from this
 contract by an agent that never saw this file; every disagreement found on random histories was
