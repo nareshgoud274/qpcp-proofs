@@ -61,6 +61,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/automerge.py --dry-run
 
+      # The decision model in shadow: read-only GETs, decides and writes nothing (plan revision 2,
+      # sequence item 2). It logs "eligible if enabled" apart from the activation conditions.
+      - name: Shadow report of the decision model (read-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/automerge_shadow.py
+
       # Merges made with the workflow token do not trigger push workflows, so
       # dispatch the ones a merge should start (workflow_dispatch is allowed
       # from the workflow token): the site status and the record check.
