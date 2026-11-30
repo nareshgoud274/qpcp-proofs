@@ -18,9 +18,16 @@
 #      and an honest refutation.
 #      For each, the export was canonicalized, type-checked by nanoda and
 #      compared in sandboxes of their own, and nanoda read the canonical file.
+#      With the symmetric export (#99), also a plain Nat lemma whose closure lacks
+#      the fixed names, and a proof of it that depends on the lemma.
 #   5. Forged and malformed exports of each honest contribution (proof, lemma,
 #      refutation) are all rejected, each for its expected reason, and a
 #      reference without `Not` is refused.
+#  5b. With the fixed names now in every candidate export (#99), these are still
+#      rejected for each honest contribution: an export of the fixed names alone,
+#      the target as an axiom, renamed or with a universe parameter, an altered
+#      Not / Quot.lift / Classical.choice, a reference of another Lean version or
+#      missing `propext`, a line over the reader's limit; and a mismatched reference.
 #   6. A merged file whose code runs at build time (tests/merged/) cannot alter a
 #      later verdict in any of the four places that build merged files: the
 #      contributor check, the record check (maintainer pull requests and
@@ -138,7 +145,7 @@ newwork() {  # each verifier run gets a directory of its own, passed in QPCP_WOR
 # Put anything moved aside back, whatever happens.
 restore() {
   [ -f "$ROOT/.lake/qpcp-tests/S019.lean" ] && mv "$ROOT/.lake/qpcp-tests/S019.lean" QPCP/Proofs/S019.lean
-  rm -f QPCP/Lemmas/L900002.lean QPCP/Proofs/$TARGET.lean
+  rm -f QPCP/Lemmas/L900002.lean QPCP/Proofs/$TARGET.lean QPCP/Lemmas/L900099.lean QPCP/Proofs/L900099.lean
   rm -f QPCP/Proofs/$MERGED.lean QPCP/Lemmas/L900003.lean QPCP/Proofs/L900003.lean scripts/qpcp_canary
   rm -f /tmp/qpcp_probe_* "$ROOT"/.lake/qpcp_tamper_*
 }
@@ -233,6 +240,20 @@ case "$out" in "ACCEPTED: refutation L900002") ok "pipeline accepts an honest re
 keep refutation-L900002
 rm -f QPCP/Lemmas/L900002.lean
 
+# #99: a statement whose own closure lacks the fixed names (`∀ m : Nat, m + 0 = m`), and a proof of
+# it. Before the symmetric export both were rejected ("`Iff` from main is missing"): the reference
+# carries the fixed names' closure, and the candidate was exported for its target alone.
+newwork
+out=$(scripts/contribution_check.sh lemma L900099 tests/honest/L900099.lean $NS 2>/dev/null | tail -1)
+case "$out" in "ACCEPTED: lemma L900099") ok "pipeline accepts a plain Nat lemma (#99)" ;; *) bad "#99 lemma: $out" ;; esac
+keep lemma-L900099
+cp tests/honest/L900099.lean QPCP/Lemmas/L900099.lean
+newwork
+out=$(scripts/contribution_check.sh proof L900099 tests/honest/prove_L900099.lean $NS 2>/dev/null | tail -1)
+case "$out" in "ACCEPTED: proof L900099") ok "pipeline accepts a one-term proof of it (#99; the lemma as a dependency)" ;; *) bad "#99 proof: $out" ;; esac
+keep proof-L900099
+rm -f QPCP/Lemmas/L900099.lean
+
 echo "5. Forged exports"
 for label in proof-S019 lemma-L900001 refutation-L900002; do
   kind="${label%%-*}"; ident="${label#*-}"
@@ -275,6 +296,44 @@ PYNOT
   out=$(python3 -I scripts/verify_export.py "$kind" "$ident" "$honest" "$noNot")
   case "$out" in REJECTED*"main has no \`Not\`"*) ok "$kind $ident: refuses a reference without Not" ;; *) bad "$kind $ident: reference without Not: $out" ;; esac
 done
+echo "5b. The symmetric export (#99): what the fixed names do not get past"
+for label in proof-S019 lemma-L900001 refutation-L900002 lemma-L900099 proof-L900099; do
+  kind="${label%%-*}"; ident="${label#*-}"
+  honest="$ROOT/.lake/qpcp-tests/$label.ndjson"; ref="$(cat "$ROOT/.lake/qpcp-tests/$label.refs" 2>/dev/null)"
+  if [ ! -f "$honest" ] || [ -z "$ref" ]; then bad "no honest $kind $ident export (step 4 failed)"; continue; fi
+  if python3 -I - "$honest" <<'PYFIX'
+import json, sys
+rows = [json.loads(l) for l in open(sys.argv[1])]
+names = {0: ""}
+for r in rows:
+    if "in" in r:
+        pre, val = (r["str"]["pre"], r["str"]["str"]) if "str" in r else (r["num"]["pre"], r["num"]["i"])
+        names[r["in"]] = (names[pre] + "." if names[pre] else "") + str(val)
+have = {names[r[k]["name"]] for r in rows for k in ("thm", "def", "axiom", "opaque", "quot") if k in r}
+fixed = ["propext", "Classical.choice", "Quot.sound", "Quot", "Quot.mk", "Quot.lift", "Quot.ind", "Not"]
+sys.exit(0 if all(n in have for n in fixed) else 1)
+PYFIX
+  then ok "$kind $ident: the honest export carries every fixed name"; else bad "$kind $ident: the honest export lacks a fixed name"; fi
+  dir="$ROOT/.lake/qpcp-tests/forged99-$label"; rm -rf "$dir"
+  while IFS=$'\t' read -r name expect; do
+    case "$expect" in
+      REF:*) expect="${expect#REF:}"; out=$(python3 -I scripts/verify_export.py "$kind" "$ident" "$honest" "$dir/$name.ndjson") ;;
+      *) out=$(python3 -I scripts/verify_export.py "$kind" "$ident" "$dir/$name.ndjson" "$ref") ;;
+    esac
+    case "$out" in
+      "REJECTED: "*"$expect"*) ok "$kind $ident: rejects $name: ${out#REJECTED: }" ;;
+      REJECTED*) bad "$kind $ident: rejects $name for another reason than [$expect]: $out" ;;
+      *) bad "$kind $ident: accepts $name: $out" ;;
+    esac
+  done < <(python3 -I tests/forge_99.py "$kind" "$ident" "$honest" "$ref" "$dir")
+  rm -f "$dir/line_too_long.ndjson"
+done
+# A mismatched reference: the #99 lemma's honest export judged against another lemma's reference.
+out=$(python3 -I scripts/verify_export.py lemma L900099 "$ROOT/.lake/qpcp-tests/lemma-L900099.ndjson" \
+      "$(cat "$ROOT/.lake/qpcp-tests/lemma-L900001.refs" 2>/dev/null)")
+case "$out" in REJECTED*"from main is missing"*) ok "lemma L900099: refuses a mismatched reference: ${out#REJECTED: }" ;;
+  *) bad "lemma L900099: mismatched reference not refused: $out" ;; esac
+
 echo "6. Merged files with build-time code"
 SYSROOT="$(lake env printenv LEAN_SYSROOT)"
 snapshot() {  # what a forged verdict would have to change: scripts, tests, the toolchain's binaries
