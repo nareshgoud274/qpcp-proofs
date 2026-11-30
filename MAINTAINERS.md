@@ -478,7 +478,12 @@ proof text, ever.
   general form, which holds essentially by unfolding definitions (S030 to S033,
   #192). It keeps the exercise designation; the site says so on the step page
   and counts these steps apart, with how many of the proved they are. It
-  changes no statement, status or credit.
+  changes no statement, status or credit. `library-application-exercise`
+  marks an admitted exercise that is a routine consequence of standard library
+  algebra, stated with the project's definitions (S061, S064; the #207 and
+  #208 reviews). It is display only: the step keeps its admission kind
+  (`exercise`) and class, is counted by that kind, and its admission record is
+  not edited.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.

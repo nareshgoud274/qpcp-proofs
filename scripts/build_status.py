@@ -186,8 +186,10 @@ ADMISSION_CLASSES = ("definitional", "lemma", "program-step")
 # steps.json "label" values (#192). "definitional": a definitional compatibility
 # exercise, which states that a phase 1 notion agrees with its general form and
 # holds essentially by unfolding definitions. Display and counting only: it changes
-# no statement, status or credit.
-STEP_LABELS = ("definitional",)
+# no statement, status or credit. "library-application-exercise": an admitted exercise
+# that is a routine consequence of standard library algebra (S061, S064; REVIEW207/208).
+# Display only: an admitted step is still counted by its admission kind.
+STEP_LABELS = ("definitional", "library-application-exercise")
 
 
 def label_of(step):

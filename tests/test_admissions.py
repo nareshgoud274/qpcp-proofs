@@ -215,14 +215,20 @@ check("7a. only `exercise: true` counts: a truthy non-boolean is not an exercise
       and "comment `/claim`" in ci.body_for({k: v for k, v in steps[0].items() if k != "exercise"}))
 
 # 8.
-labelled = [s["id"] for s in steps if "label" in s]
-check("8. exactly S030 to S033 are labelled definitional", labelled == ["S030", "S031", "S032", "S033"]
-      and all(s["label"] == "definitional" for s in steps if "label" in s), labelled)
-check("8. they keep their exercise designation and have no admission",
-      all(s.get("exercise") is True and "admission" not in s for s in steps if "label" in s))
+labelled = {s["id"]: s["label"] for s in steps if "label" in s}
+check("8. exactly S030 to S033 are labelled definitional, and S061 and S064 library-application-exercise",
+      labelled == {"S030": "definitional", "S031": "definitional", "S032": "definitional", "S033": "definitional",
+                   "S061": "library-application-exercise", "S064": "library-application-exercise"}, labelled)
+check("8. definitional steps keep their exercise designation and have no admission",
+      all(s.get("exercise") is True and "admission" not in s for s in steps if s.get("label") == "definitional"))
+check("8. library-application-exercise steps are admitted exercises (kind exercise, class lemma), exercise: true",
+      all(s.get("exercise") is True and s.get("admission", {}).get("kind") == "exercise"
+          and s["admission"].get("class") == "lemma"
+          for s in steps if s.get("label") == "library-application-exercise"))
 check("8. label_of accepts only a known string",
-      [bs.label_of({"label": v}) for v in ("definitional", "Definitional", "x", 1, None, ["definitional"])]
-      == ["definitional", None, None, None, None, None])
+      [bs.label_of({"label": v}) for v in ("definitional", "library-application-exercise", "Definitional",
+                                           "Library-application exercise", "x", 1, None, ["definitional"])]
+      == ["definitional", "library-application-exercise", None, None, None, None, None, None])
 tree8 = json.loads(json.dumps({k: v for k, v in tree.items() if k != "retired"}))
 tree8["retired"] = set()
 tree8["steps"][0]["label"] = "definitional"
@@ -237,16 +243,38 @@ check("8. a step carries its label; others carry none",
 check("8. the label changes no status or credit",
       [(s["id"], s["status"], s["credit"]) for s in doc8["steps"]] ==
       [(s["id"], s["status"], s["credit"]) for s in doc["steps"]])
+# The display label on admitted steps moves no count: the admission kind is counted first.
+def copy_tree(t):
+    out = json.loads(json.dumps({k: v for k, v in t.items() if k != "retired"}))
+    out["retired"] = set(t.get("retired", ()))
+    return out
+
+
+tree8b, unlabelled = copy_tree(tree), copy_tree(tree)
+for st in tree8b["steps"]:
+    if st["id"] == "S900061":           # the fixture's admitted exercise stands in for S061/S064
+        st["label"] = "library-application-exercise"
+docs8b = [bs.assemble(t, [], [], [], [], record={"commit": "d" * 40, "results": []}) for t in (tree8b, unlabelled)]
+lab8b = {st["id"]: st["label"] for st in docs8b[0]["steps"]}
+check("8. the library-application-exercise label reaches the admitted step's feed entry",
+      lab8b.get("S900061") == "library-application-exercise", lab8b)
+check("8. the library-application-exercise label moves no count (admitted, definitional, unclassified)",
+      docs8b[0]["count"] == docs8b[1]["count"] and docs8b[0]["count"]["admitted"]["exercise"] >= 1,
+      (docs8b[0]["count"], docs8b[1]["count"]))
 l8 = run_js("JSON.stringify([window.QPCP.labelLine({label: 'definitional'}), window.QPCP.labelLine({label: 'x'}), "
-            "window.QPCP.labelLine({}), window.QPCP.admissionCounts({admitted: {exercise: 4, 'library-application': 3, "
+            "window.QPCP.labelLine({}), window.QPCP.labelLine({label: 'library-application-exercise'}), "
+            "window.QPCP.labelLine({label: 'constructor'}), window.QPCP.admissionCounts({admitted: {exercise: 4, 'library-application': 3, "
             "'program-target': 6}, unclassified: 56, definitional: {total: 4, proved: 4}}), "
             "window.QPCP.admissionCounts({admitted: {exercise: 1}, unclassified: 3})])")
 check("8. the site's label line names a definitional compatibility exercise, and is empty otherwise",
       l8[0].startswith("Definitional compatibility exercise") and "not a substantive result" in l8[0]
       and l8[1] == "" and l8[2] == "", l8[:3])
+check("8. the site's library-application-exercise line says routine library algebra, not novel, not a target",
+      l8[3].startswith("Library-application exercise") and "not a novel result or a program target" in l8[3]
+      and l8[4] == "", l8[3:5])
 check("8. the counts line shows the definitional exercises apart, with how many of the proved they are",
-      "4 definitional compatibility exercises (4 of the proved), counted apart" in l8[3]
-      and "56 earlier founding steps unclassified" in l8[3] and "definitional" not in l8[4], l8[3:])
+      "4 definitional compatibility exercises (4 of the proved), counted apart" in l8[5]
+      and "56 earlier founding steps unclassified" in l8[5] and "definitional" not in l8[6], l8[5:])
 
 print()
 print(f"{len(failures)} failed" if failures else "all passed")
