@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Merge contributions that have passed the checker, with no human in the loop.
+"""Report which open pull requests the OLD automatic-merge rules would have merged. Report only.
+
+This script no longer has any write path (REVIEW-AUTOMERGE-PLAN-R3 item 6): the dormant title
+rewrite, squash merge, issue labelling, commenting and closing were removed, and it refuses to run
+without --dry-run. automerge.yml runs it with --dry-run, as before; nothing it prints merges or
+changes anything. Responses are parsed strictly (scripts/automerge_model.py's loads_strict). The
+reviewed read-only decision model and its shadow report are scripts/automerge_model.py and
+scripts/automerge_shadow.py; any future merger is a separate, reviewed component.
 
 Runs in GitHub Actions from the main branch with GH_TOKEN and
 GITHUB_REPOSITORY set. It never checks out or runs contributed code; it only
@@ -20,7 +27,7 @@ its reviews: statements, like definitions and the checker, are merged by the
 maintainer by hand (#160). Anything that does not qualify is left alone for a
 person to look at.
 
-Usage: automerge.py [--dry-run]
+Usage: automerge.py --dry-run
 """
 
 import importlib.util
@@ -37,6 +44,10 @@ _spec = importlib.util.spec_from_file_location("qpcp_logsafe", ROOT / "scripts" 
 _logsafe = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_logsafe)
 log_safe = _logsafe.log_safe
+_mspec = importlib.util.spec_from_file_location("qpcp_automerge_model", ROOT / "scripts" / "automerge_model.py")
+_model = importlib.util.module_from_spec(_mspec)
+_mspec.loader.exec_module(_model)
+loads_strict = _model.loads_strict
 
 ID = r"(?:S\d{3,6}|L\d{1,9})"
 PROOF_RE = re.compile(rf"^QPCP/Proofs/({ID})\.lean$")
@@ -66,11 +77,28 @@ query($owner: String!, $name: String!, $cursor: String) {
 
 
 class Api:
-    def __init__(self, token, repo, dry_run):
-        self.token, self.repo, self.dry_run = token, repo, dry_run
+    """Reads only: REST GETs without a body, and the one fixed GraphQL query open_pulls sends (a POST
+    that reads; see _the_fixed_query). No write method exists."""
+    def __init__(self, token, repo):
+        self.token, self.repo = token, repo
         self.owner, self.name = repo.split("/", 1)
 
+    def _the_fixed_query(self, body):
+        """True only for the one GraphQL request open_pulls makes: exactly the QUERY document (the same
+        string, compared whole, not by prefix), and variables that are exactly this repository's owner
+        and name and a cursor that is None or a string. No operationName or any other key: a document
+        is never parsed, so a different document, or a selected operation, is refused outright."""
+        if not isinstance(body, dict) or set(body) != {"query", "variables"} or body["query"] != QUERY:
+            return False
+        v = body["variables"]
+        return (isinstance(v, dict) and set(v) == {"owner", "name", "cursor"} and v["owner"] == self.owner
+                and v["name"] == self.name and (v["cursor"] is None or isinstance(v["cursor"], str)))
+
     def call(self, method, url, body=None):
+        reading = (method == "GET" and body is None) or (
+            method == "POST" and url == "/graphql" and self._the_fixed_query(body))
+        if not reading:
+            raise ValueError(f"automerge.py only reads: refusing {method} {url}")
         if not url.startswith("https://"):
             url = f"https://api.github.com{url}"
         data = json.dumps(body).encode() if body is not None else None
@@ -82,14 +110,7 @@ class Api:
         })
         with urllib.request.urlopen(req, timeout=60) as r:
             raw = r.read()
-            return json.loads(raw) if raw else None
-
-    def write(self, method, path, body=None):
-        """A call that changes something. Skipped, but logged, in a dry run."""
-        if self.dry_run:
-            print(log_safe(f"    [dry run] {method} {path} {json.dumps(body) if body else ''}"))
-            return {}
-        return self.call(method, f"/repos/{self.repo}{path}", body)
+            return loads_strict(raw) if raw else None
 
     def get(self, path):
         return self.call("GET", f"/repos/{self.repo}{path}")
@@ -183,51 +204,25 @@ def decide(pr, api, cache):
     return "skip", f"{path} is not a contribution file"
 
 
-def apply(pr, kind, d, api):
-    if kind not in MERGEABLE:
-        raise ValueError(f"automerge never merges a {kind}")
-    n, issue, ident = pr["number"], d["issue"], d["ident"]
-    # A canonical title, so the record can credit the right step to the author.
-    verb = {"proof": "Prove", "refutation": "Refute"}[kind]
-    try:
-        api.write("PATCH", f"/pulls/{n}", {"title": f"{verb} {ident}"})
-        api.write("PUT", f"/pulls/{n}/merge", {"sha": pr["headRefOid"], "merge_method": "squash"})
-    except urllib.error.HTTPError as e:
-        print(f"    merge refused ({e.code}); leaving it for a person")
-        return False
-
-    verdict = "proved" if kind == "proof" else "refuted"
-    api.write("POST", f"/issues/{issue}/labels", {"labels": [verdict]})
-    try:
-        api.write("DELETE", f"/issues/{issue}/labels/claimed")
-    except urllib.error.HTTPError:
-        pass
-    api.write("POST", f"/issues/{issue}/comments", {"body": (
-        f"**{ident}** was {verdict} by @{d['author']} in pull request #{n}. "
-        "The checker accepted it and it has been merged into the record."
-    )})
-    api.write("PATCH", f"/issues/{issue}", {"state": "closed", "state_reason": "completed"})
-    return True
-
-
 def main(argv):
-    dry_run = "--dry-run" in argv
+    if argv[1:] != ["--dry-run"]:
+        print("automerge.py has no write path; run it as `automerge.py --dry-run` (report only)", file=sys.stderr)
+        return 2
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo:
         print("GH_TOKEN and GITHUB_REPOSITORY must be set", file=sys.stderr)
         return 2
-    api, cache, merged = Api(token, repo, dry_run), {}, 0
+    api, cache = Api(token, repo), {}
     for pr in api.open_pulls():
         kind, detail = decide(pr, api, cache)
         if kind == "skip":
             # File names in `detail` are the contributor's: make them safe to log.
             print(log_safe(f"#{pr['number']}: left alone ({detail})"))
             continue
-        print(log_safe(f"#{pr['number']}: merging {kind} of {detail['ident']} by {detail['author']}"))
-        if apply(pr, kind, detail, api):
-            merged += 1
-    print(f"merged {merged} pull request(s){' (dry run)' if dry_run else ''}")
+        print(log_safe(f"#{pr['number']}: the old rules would merge this {kind} of {detail['ident']} by "
+                       f"{detail['author']}; this script has no write path, so nothing is merged"))
+    print("merged 0 pull request(s) (dry run)")
     return 0
 
 

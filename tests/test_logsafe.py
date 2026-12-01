@@ -82,8 +82,9 @@ with tempfile.TemporaryDirectory() as d:
     check("automerge's lines are safe", safe(buf.getvalue()), buf.getvalue())
     src = (ROOT / "scripts" / "automerge.py").read_text()
     pr_lines = [l for l in src.splitlines() if "print(" in l and ("pr['number']" in l or "[dry run]" in l)]
+    # Two lines since the legacy write path was removed: "left alone", and "the old rules would merge".
     check("automerge passes every pull-request line through log_safe",
-          len(pr_lines) == 3 and all("print(log_safe(" in l for l in pr_lines), pr_lines)
+          len(pr_lines) == 2 and all("print(log_safe(" in l for l in pr_lines), pr_lines)
 
     # The gate prints the pull request's file names.
     repo = Path(d, "repo")

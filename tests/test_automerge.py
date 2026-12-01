@@ -92,16 +92,6 @@ CASES = [
 ]
 
 
-class WriteApi(FakeApi):
-    """Records every write; a statement must be refused before any."""
-    def __init__(self, issues):
-        super().__init__(issues)
-        self.writes = []
-
-    def write(self, method, path, body=None):
-        self.writes.append((method, path))
-
-
 def decide(p, allowed):
     """automerge.decide, with `allowed` as the listed statement reviewers. Since #160 the
     script reads no reviewer list at all; on the code before it, the list is supplied here,
@@ -132,17 +122,128 @@ def main():
     fails += not good
     print(f"  {'ok  ' if good else 'FAIL'}  no lemma pull request of {len(shapes)} shapes is merged: {sorted(kinds)}")
 
-    # And the merge step itself refuses a statement, before any write.
-    api = WriteApi(ISSUES)
-    try:
-        am.apply(pr("QPCP/Lemmas/L70.lean"), "lemma",
-                 {"ident": "L70", "issue": 70, "author": "alice", "reviewers": ["carol"], "title": "Proposal: x"}, api)
-        refused = False
-    except ValueError:
-        refused = True
-    good = refused and api.writes == []
+    # The legacy write path is gone (REVIEW-AUTOMERGE-PLAN-R3 item 6): no write method, no merge,
+    # title, label, comment or close call, no plain json.loads; it refuses to run without --dry-run.
+    src = (HERE.parent / "scripts" / "automerge.py").read_text()
+    body = src.split('"""', 2)[2]          # the source after the module docstring, which explains the removal
+    code = "\n".join(l.split("#", 1)[0] for l in body.splitlines())
+    gone = {"apply()": hasattr(am, "apply"), "Api.write": hasattr(am.Api, "write"),
+            "json.loads": "json.loads(" in code,
+            **{w: (f'"{w}"' in code) for w in ("PATCH", "PUT", "DELETE")},
+            "squash": "squash" in code, "/merge": "/merge" in code, "/labels": "/labels" in code,
+            "/comments": "/comments" in code}
+    good = not any(gone.values())
     fails += not good
-    print(f"  {'ok  ' if good else 'FAIL'}  apply() refuses a statement with no write: refused={refused}, writes={api.writes}")
+    print(f"  {'ok  ' if good else 'FAIL'}  the legacy write path is gone: {[k for k, v in gone.items() if v] or 'nothing left'}")
+    rc = am.main(["automerge.py"])
+    rc2 = am.main(["automerge.py", "--dry-run", "--merge"])
+    good = rc == 2 and rc2 == 2
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  without exactly --dry-run it refuses (exit {rc}, {rc2})")
+    api = am.Api("t", "o/r")
+    refused = []
+    for method, url, body in (("PUT", "/repos/o/r/pulls/1/merge", {"sha": "x"}), ("PATCH", "/repos/o/r/pulls/1", {}),
+                              ("POST", "/repos/o/r/issues/1/comments", {"body": "x"}), ("DELETE", "/repos/o/r/x", None),
+                              ("POST", "/graphql", {"query": "mutation { x }"}), ("GET", "/repos/o/r", {"x": 1})):
+        try:
+            api.call(method, url, body)
+        except ValueError:
+            refused.append(method)
+    good = len(refused) == 6
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  Api.call refuses every write method, a GraphQL mutation and a GET with a body, "
+          f"before any network: {refused}")
+
+    # GraphQL: only the one fixed query document and body shape that open_pulls sends (REVIEW227).
+    # Every refusal must happen before transport: the stand-in counts calls.
+    import io
+    import urllib.request
+    real_open = urllib.request.urlopen
+    sent = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_open(req, timeout=60):
+        sent.append((req.get_method(), req.full_url, req.data))
+        return Resp(b'{"data": {"repository": {"pullRequests": {"pageInfo": {"hasNextPage": false, '
+                    b'"endCursor": null}, "nodes": []}}}}')
+    urllib.request.urlopen = fake_open
+    try:
+        good_body = {"query": am.QUERY, "variables": {"owner": "o", "name": "r", "cursor": None}}
+        api.call("POST", "/graphql", good_body)
+        api.call("POST", "/graphql", {"query": am.QUERY, "variables": {"owner": "o", "name": "r", "cursor": "Y3Vy"}})
+        api.open_pulls()
+        positive = len(sent) == 3 and all(m == "POST" for m, _, _ in sent)
+        sent.clear()
+        mixed = ("query Read { viewer { login } }\n"
+                 "mutation Write { addComment(input: {subjectId: \"x\", body: \"y\"}) { clientMutationId } }")
+        negatives = {
+            "a query-plus-mutation document selecting the mutation": {"query": mixed, "operationName": "Write", "variables": {}},
+            "the same document without operationName": {"query": mixed, "variables": {}},
+            "the fixed query with an operationName added": dict(good_body, operationName="Write"),
+            "the fixed query plus a mutation appended": {"query": am.QUERY + "\nmutation W { x }", "variables": good_body["variables"]},
+            "a bare mutation": {"query": "mutation { x }"},
+            "another query document": {"query": "query { viewer { login } }", "variables": {}},
+            "the fixed query with another repository": {"query": am.QUERY, "variables": {"owner": "x", "name": "r", "cursor": None}},
+            "the fixed query with an extra variable": {"query": am.QUERY, "variables": dict(good_body["variables"], x=1)},
+            "the fixed query with a non-string cursor": {"query": am.QUERY, "variables": dict(good_body["variables"], cursor=1)},
+            "a string body": am.QUERY,
+        }
+        refused_all = []
+        for name, body in negatives.items():
+            try:
+                api.call("POST", "/graphql", body)
+            except ValueError:
+                refused_all.append(name)
+        try:
+            api.call("GET", "/repos/o/r", {"x": 1})
+        except ValueError:
+            refused_all.append("a REST GET with a body")
+    finally:
+        urllib.request.urlopen = real_open
+    good = positive
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  positive control: the fixed query (cursor None or a string) and open_pulls "
+          f"reach the transport")
+    good = len(refused_all) == len(negatives) + 1 and sent == []
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  every other GraphQL document or body shape, including a query-plus-selected-"
+          f"mutation document, and a GET with a body, is refused with zero network calls: refused {len(refused_all)} "
+          f"of {len(negatives) + 1}; calls {len(sent)}")
+    src = (HERE.parent / "scripts" / "automerge.py").read_text()
+    good = 'startswith("query")' not in src and 'body["query"] != QUERY' in src
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  the guard compares the whole document, with no prefix or substring test")
+
+    # Responses are parsed strictly: a duplicate key, NaN, or an overflowing number is refused.
+    import io
+    import urllib.request
+    real_open = urllib.request.urlopen
+    results = {}
+    for name, raw in (("duplicate key", b'{"a":1,"a":2}'), ("NaN", b'{"a":NaN}'), ("overflow", b'{"a":1e9999}'),
+                      ("control", b'{"a":1}')):
+        class R(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        urllib.request.urlopen = lambda req, timeout=60, raw=raw: R(raw)
+        try:
+            results[name] = api.call("GET", "/repos/o/r")
+        except Exception as e:  # the strict parser's own error type
+            results[name] = type(e).__name__
+        finally:
+            urllib.request.urlopen = real_open
+    good = results["control"] == {"a": 1} and all(results[k] != {"a": 1} and isinstance(results[k], str)
+                                                   for k in ("duplicate key", "NaN", "overflow"))
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  responses are parsed strictly: {results}")
     good = "lemma" not in getattr(am, "MERGEABLE", ("lemma",)) and set(getattr(am, "MERGEABLE", ())) == {"proof", "refutation"}
     fails += not good
     print(f"  {'ok  ' if good else 'FAIL'}  the only mergeable kinds are proof and refutation: {getattr(am, 'MERGEABLE', None)}")
