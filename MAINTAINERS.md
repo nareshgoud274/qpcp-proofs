@@ -138,20 +138,29 @@ proofs of a lemma claimed by someone else, and **every statement pull
 request**, which you always merge by hand. Close those or deal with them by
 hand.
 
-### Statement reviewers
+### Admitting a contributed statement (not yet enabled)
 
-A lemma statement merges only when a reviewer listed in `reviewers.json`, who
-is not its author, has approved the pull request's current head commit, and you
-then merge it by hand: `scripts/automerge.py` never merges a statement, whatever
-its reviews (#160). The
-file is a JSON list of GitHub logins, compared without regard to case, and
-starts empty, so at first every statement waits for you. Anyone's approval is
-still shown on the pull request as advice. When the checker accepts a
-statement, the `statement-preview` workflow posts on the pull request the
-kernel's rendering of what was actually built; reviewers should compare that,
-not only the source, with the `PLAIN:` sentence. Add a login only for someone whose
-judgement on statements you trust, and remove it if that changes. You are not
-on the list automatically.
+**Admitting contributed statements is not yet enabled.** The site shows every
+proposal as **proposed, not admitted** (`PROPOSAL_LABEL` in
+`scripts/build_status.py`): the label says only that a proposal issue is open,
+with the pull request that adds its file if there is one. It carries no check
+result. A proposal whose `QPCP/Lemmas/L<N>.lean` is already on main is a step
+row and is not listed as a proposal, even while its issue still carries
+`proposal` (the relabel is manual, #116).
+
+`scripts/automerge.py` never merges a statement, whatever its reviews (#160).
+Approvals, including from anyone listed in `reviewers.json`, are advice: no
+approval opens a statement. `reviewers.json` and `accepting.statementReviewers`
+in `status.json` are legacy, still read by `proposal.yml`; `accepting.statements`
+is `false`.
+
+When it is enabled, admission will be your act alone, as set out in the #160
+plan (revision 2, section 1.4), and only after the dated policy replacement is
+posted on #160 and its listed prerequisites are met. Until then, do not merge a
+file into `QPCP/Lemmas/`: any file merged there is counted and credited as a
+step. When the checker accepts a statement, the `statement-preview` workflow
+posts on the pull request the kernel's rendering of what was actually built;
+compare that, not only the source, with the `PLAIN:` sentence.
 
 Your own pull requests that change other files are not merged
 automatically. Review and merge them yourself.

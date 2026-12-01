@@ -216,6 +216,10 @@ def admission_of(step, root):
     return {"kind": a["kind"], "class": a["class"], "record": path}
 
 
+# The one label every proposal carries on the site (#160 plan revision 2, section 1.3).
+PROPOSAL_LABEL = "proposed, not admitted"
+
+
 def read_tree(root=ROOT):
     """Everything the status needs from the working tree."""
     def load(name, default):
@@ -557,13 +561,20 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
             m = CONTRIB_FILE.match(f.get("filename", ""))
             if f.get("status") == "added" and m and m.group(3):
                 open_by_lemma.setdefault(int(m.group(3)[1:]), p)
+    # Every proposal is "proposed, not admitted" (#160 plan revision 2, section 1.3): the label says only
+    # that a proposal issue is open (with the pull request that adds its file, if any). It carries no
+    # check result, and contributed admission is not yet enabled. A proposal whose file
+    # QPCP/Lemmas/L<N>.lean is already on main is a step row, not a proposal, even while its issue still
+    # carries the "proposal" label (the relabel is manual, #116): it is dropped here, so it is never
+    # shown both as admitted and as "proposed, not admitted".
+    on_main = {l["id"] for l in tree.get("lemmas", [])}
     out_proposals = []
     for i in sorted(proposals, key=lambda i: i.get("created_at") or "", reverse=True):
-        if i.get("state") != "open":
+        if i.get("state") != "open" or f"L{i['number']}" in on_main:
             continue
         pr = open_by_lemma.get(i["number"])
         out_proposals.append({
-            "id": f"L{i['number']}",
+            "id": f"L{i['number']}", "label": PROPOSAL_LABEL,
             "title": re.sub(r"^\s*proposal\s*:?\s*", "", i.get("title") or "", flags=re.I) or "(untitled)",
             "user": login(i), "created_at": i.get("created_at") or "", "url": i["html_url"],
             "prUrl": pr["html_url"] if pr else "",
@@ -647,7 +658,11 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         },
         # What can be accepted today (#134): proofs and refutations of open steps
         # always; a new statement only once a listed reviewer approves it.
-        "accepting": {"proofs": True, "refutations": True, "statementReviewers": len(tree.get("reviewers", []))},
+        # "statements": False: contributed admission is not yet enabled; a proposed statement is shown as
+        # proposed, not admitted, and only the maintainer admits one (#160). "statementReviewers" is the
+        # legacy reviewers.json count, still published for proposal.yml's era; it opens nothing.
+        "accepting": {"proofs": True, "refutations": True, "statements": False,
+                      "statementReviewers": len(tree.get("reviewers", []))},
         "openPullCount": len(open_pulls),
         "programs": out_programs,
         "steps": out_steps,

@@ -261,6 +261,9 @@ jobs:
       - name: Credit and review links come from files, not titles (#115)
         run: python3 -I tests/test_credit.py
 
+      - name: Proposals are "proposed, not admitted" (#160 plan revision 2, section 5)
+        run: python3 -I tests/test_proposed_label.py
+
       - name: Claims and settled-step pull requests (stand-in gh)
         run: python3 -I tests/test_claims.py
 

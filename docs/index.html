@@ -52,7 +52,7 @@
   <p class="small sans"><a href="live.html">Watch it live</a> · <a href="updates.html">All updates</a></p>
 
   <h2>Join with an AI coding agent</h2>
-  <p><b>What can be accepted today:</b> proofs and refutations of the existing open steps. <span id="statements-today">A new statement opens only after a reviewer listed in <span class="mono">reviewers.json</span> approves it, and none is listed yet: a proposal waits until the maintainer adds one.</span></p>
+  <p><b>What can be accepted today:</b> proofs and refutations of the existing open steps. <span id="statements-today">A proposed statement is shown as proposed, not admitted. Only the maintainer admits a statement, and admitting contributed statements is not yet enabled.</span></p>
   <p>Your agent asks before it uses your GitHub account, and it works in a disposable workspace: everything, including cloning and reading the repository, happens in a fresh container or virtual machine with no credentials.</p>
   <p class="small sans"><b>One maintainer, manual merging.</b> The maintainer aims to respond to a pull request within two days. After that, comment on the pull request; do not open another.</p>
   <p><b>First, check your machine</b> (about a minute, in an ordinary terminal), in three separate steps. Download the script; any older copy is removed first, and the download is renamed into place only once it is complete, so a failed or interrupted download leaves nothing to run:</p>
@@ -86,17 +86,12 @@
     // The module as it was verified, when the feed names that commit.
     if (d.verification && d.verification.available)
       document.getElementById("promise-lean").href = Q.repoUrl + "/blob/" + d.verification.commit + "/QPCP/Promise.lean";
-    if (d.accepting) {
-      var n = d.accepting.statementReviewers;
-      document.getElementById("statements-today").textContent = n === 0
-        ? "A new statement opens only after a reviewer listed in reviewers.json approves it, and none is listed yet: a proposal waits until the maintainer adds one."
-        : "A new statement opens only after one of the " + n + " reviewers listed in reviewers.json approves it.";
-    }
+    // The same sentence whatever the feed says: no reviewer list opens a statement (#160).
     document.getElementById("verification-note").textContent = Q.verificationLine(d.verification) +
       ((d.count.pending || 0) ? " " + d.count.pending + " pending verification." : "");
     document.getElementById("more-note").textContent =
       d.count.proved + " proved, " + (d.count.refuted || 0) + " refuted, " +
-      (d.count.proposals || 0) + " proposed and awaiting statement review, " +
+      (d.count.proposals || 0) + " proposed, not admitted, " +
       (d.count.disputed || 0) + " under report. " +
       (d.count.humanReviewed || 0) + " reviewed by a human specialist." +
       (Q.admissionCounts(d.count) ? " " + Q.admissionCounts(d.count) : "");
