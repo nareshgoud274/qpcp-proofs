@@ -391,7 +391,7 @@ def S081 : Prop :=
   ∀ (q n : ℕ) (S : Finset (Fin n)) (A : QOp q n), QActsOn S A → QActsOn S A.conjTranspose
 
 /-- The identity is supported within the empty set of qudits: it depends on no
-site. That is not the zero operator (S002 is the qubit case). -/
+site. Empty support does not mean the operator is zero (S002 is the qubit case). -/
 def S082 : Prop :=
   ∀ (q n : ℕ), QActsOn (∅ : Finset (Fin n)) (1 : QOp q n)
 
