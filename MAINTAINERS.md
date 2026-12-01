@@ -487,6 +487,12 @@ proof text, ever.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.
+- `step-issues.json` maps each step to its issue (activation gate G1). After new issues exist,
+  `python3 scripts/step_issues.py --emit-map` prints a candidate map from the existing issues
+  (read-only: it creates nothing, and reports an ambiguous or missing step instead of choosing);
+  the maintainer reviews it and commits it in a pull request, and `--check-live` confirms every
+  number is an issue, not a pull request, with the step's title prefix. The committed map is the
+  authority; titles are a consistency check only.
 
 ## Upgrading Lean and Mathlib
 
