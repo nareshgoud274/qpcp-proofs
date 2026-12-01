@@ -59,6 +59,17 @@ for _v in $(compgen -e | grep '^GIT_' || true); do unset "$_v"; done
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 cd "$(dirname "$0")/.."
 MODE="${1:-sandbox}"
+# Space and time, logged at each phase (#221): free bytes and free inodes on the filesystem that
+# holds <dir>, and the seconds since this process started.
+space() {  # space <phase> <dir>
+  python3 -I -c 'import os, sys
+s = os.statvfs(sys.argv[2])
+print(f"space: {sys.argv[1]}: {s.f_bavail * s.f_frsize} bytes free, {s.f_favail} inodes free, at {sys.argv[3]} s")' "$1" "$2" "$SECONDS"
+}
+# Before the package copy, refuse unless the filesystem has room for a full copy of .lake/packages
+# (its allocated size; a copy-on-write clone may use less, but a plain copy uses all of it) plus
+# this reserve for the trusted build, the verifier's work folders and the test fixtures.
+RESERVE_BYTES=$((3 * 1024 * 1024 * 1024))
 
 if [ "${QPCP_SUITE_COPY:-}" != "$(pwd -P)" ]; then
   # ------------------------------------------------ the real checkout: read only
@@ -80,6 +91,7 @@ if [ "${QPCP_SUITE_COPY:-}" != "$(pwd -P)" ]; then
   trap 'exit 130' INT
   trap 'exit 143' TERM
   COPY="$SUITE/repo"
+  space "before the package copy" "$SUITE"
   mkdir -p "$COPY/.lake"
   echo "Copying the repository to $COPY"
   python3 -I - "$REAL" "$COPY" <<'PYCOPY' || exit 2
@@ -104,17 +116,31 @@ PYCOPY
   # command in a package whose .git is broken) could change the real packages. Copy-on-write clones
   # where the filesystem has them (GNU cp --reflink=auto; APFS clonefile, cp -c), otherwise an
   # ordinary copy: either way every file in the copy is a new inode.
+  pkg_bytes=$(( $(du -sk "$REAL/.lake/packages" | cut -f1) * 1024 ))
+  free_bytes=$(python3 -I -c 'import os, sys; s = os.statvfs(sys.argv[1]); print(s.f_bavail * s.f_frsize)' "$SUITE")
+  echo "space: .lake/packages allocates $pkg_bytes bytes; the reserve is $RESERVE_BYTES bytes"
+  if [ "$free_bytes" -lt $((pkg_bytes + RESERVE_BYTES)) ]; then
+    echo "REFUSED: not enough free space for the suite's package copy: it needs $((pkg_bytes + RESERVE_BYTES)) bytes"
+    echo "  (.lake/packages, $pkg_bytes bytes, plus a reserve of $RESERVE_BYTES bytes for the build and the tests),"
+    echo "  and $SUITE has $free_bytes bytes free. Free some space there, or set RUNNER_TEMP or XDG_CACHE_HOME"
+    echo "  to a folder on a larger disk, and run the suite again."
+    exit 2
+  fi
   echo "Copying .lake/packages (a real copy, no hard links)"
   if cp --version >/dev/null 2>&1; then
     cp -R -p --reflink=auto "$REAL/.lake/packages" "$COPY/.lake/packages"
   elif ! cp -c -R -p "$REAL/.lake/packages" "$COPY/.lake/packages" 2>/dev/null; then
     rm -rf "$COPY/.lake/packages" && cp -R -p "$REAL/.lake/packages" "$COPY/.lake/packages"
   fi || { echo "FAULT: cannot copy .lake/packages into $COPY"; exit 2; }
+  space "after the package copy (copy allocates $(( $(du -sk "$COPY/.lake/packages" | cut -f1) * 1024 )) bytes)" "$SUITE"
   # A Git discovery ceiling: Git never looks for a repository above a package, so a package whose
   # .git is missing or broken stops there and cannot fall through to the copy's own repository (or
-  # this checkout). Exported, so it holds for lake and for every test run inside the copy.
+  # this checkout). It covers this process's build; the re-entry below scrubs every GIT_* variable,
+  # so the copy sets the ceiling again from its own validated root (see "inside the disposable
+  # copy"). It limits upward discovery only; the preflight refuses .git indirection and shared Git
+  # directories, which a ceiling cannot.
   export GIT_CEILING_DIRECTORIES="$COPY/.lake/packages"
-  python3 -I tests/check_package_copy.py "$REAL/.lake/packages" "$COPY/.lake/packages" || exit 2
+  python3 -I tests/check_package_copy.py "$REAL/lake-manifest.json" "$COPY/.lake/packages" "$REAL/.lake/packages" || exit 2
   ( cd "$COPY" || exit 2
     python3 -I - <<'PYFIX' || exit 2
 import json, re
@@ -138,13 +164,28 @@ PYFIX
     echo "Building the trusted modules in the copy"
     lake build QPCP.Statements > "$SUITE/build.log" 2>&1 || { tail -40 "$SUITE/build.log"; echo "FAULT: the copy does not build"; exit 2; }
   ) || exit 2
+  space "after the trusted build" "$SUITE"
   QPCP_SUITE_COPY="$COPY" bash "$COPY/tests/run_tests.sh" "$@"
-  exit $?
+  rc=$?
+  space "at the end (copy still present)" "$SUITE"
+  exit $rc
 fi
 
 # ---------------------------------------------------- inside the disposable copy
 ROOT="$(pwd -P)"
 [ "$(cat .qpcp-suite-copy 2>/dev/null)" = "$ROOT" ] || { echo "FAULT: not inside the suite's disposable copy"; exit 2; }
+# The package Git ceiling, again (REVIEW221 C1): the scrub at the top removed every inherited GIT_*
+# variable, including the ceiling the first process set, and nothing inherited is restored. It is
+# derived from this validated copy root, before any command that uses a package, and the preflight
+# runs again on the copy's packages.
+export GIT_CEILING_DIRECTORIES="$ROOT/.lake/packages"
+python3 -I tests/check_package_copy.py "$ROOT/lake-manifest.json" "$ROOT/.lake/packages" || exit 2
+if [ "$MODE" = "--isolation-probe" ]; then
+  # For tests/test_package_copy.py only: one package-using command under the real re-entry, then stop.
+  lake env true || exit 2
+  echo "isolation probe: done"
+  exit 0
+fi
 NS=""; [ "$MODE" = "--no-sandbox" ] && NS="--no-sandbox"
 fails=0; passes=0
 ok()   { passes=$((passes + 1)); echo "  ok    $*"; }
@@ -430,4 +471,5 @@ remove_merged; rm -f scripts/qpcp_canary
 rm -rf "$ROOT/.lake/qpcp-tests"
 
 echo "passed $passes, failed $fails"
+space "inside the copy, at the end of the tests" "$ROOT"
 [ "$fails" = 0 ]
