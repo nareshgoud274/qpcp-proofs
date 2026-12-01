@@ -34,6 +34,7 @@
     ["updates.html", "Updates"],
     ["reports.html", "Reports"],
     ["volumes.html", "Research volumes"],
+    ["research.html", "Research"],
     ["how.html", "How it works"],
     ["contributors.html", "Contributors"],
     ["about.html", "What this is and is not"],

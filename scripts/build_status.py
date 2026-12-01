@@ -273,6 +273,69 @@ def admission_of(step, root):
 PROPOSAL_LABEL = "proposed, not admitted"
 
 
+# ------------------------------------------------------------------ research records (display only)
+# Research records on main (research/map, research/notes) and the checks of them (research/checks),
+# shown on their own page. They are never proofs: they stay out of every count and credit total,
+# and the feed grants them no authority. A check counts for a record only if it names the record's
+# current path and blob; a check of an older revision does not.
+RECORD_DIRS = (("research/map", "map entry"), ("research/notes", "note"))
+CLAIM_ID = re.compile(r"^\*\*((?:[A-Z][A-Za-z0-9]*-)?C\d+)\.", re.M)
+# Field names are written with or without bold ("record:" or "**record:**"), as the assignment
+# template and the published checks both do.
+CHECK_RECORD = re.compile(r"^(?:\*\*)?record:(?:\*\*)?\s*\[([^\]]+)\]\([^)]*\)\s*@\s*`([0-9a-f]{40})`", re.M)
+CHECK_CLAIM = re.compile(r"^(?:\*\*)?claim:(?:\*\*)?\s*([A-Za-z0-9-]+)\s*$", re.M)
+CHECK_OUTCOME = re.compile(r"^(?:\*\*)?outcome for this claim:(?:\*\*)?\s*\**\s*(confirmed|unsupported|refuted|unknown)", re.M)
+
+
+def _committed(root, folder):
+    """{path: blob} of the committed .md files directly in `folder` at HEAD."""
+    r = subprocess.run(["git", "-C", str(root), "ls-tree", "HEAD", "--", folder + "/"],
+                       capture_output=True, text=True, check=True)
+    out = {}
+    for line in r.stdout.splitlines():
+        meta, path = line.split("\t", 1)
+        if path.endswith(".md") and meta.split()[1] == "blob":
+            out[path] = meta.split()[2]
+    return out
+
+
+def _show(root, path):
+    return subprocess.run(["git", "-C", str(root), "show", f"HEAD:{path}"], capture_output=True, text=True,
+                          check=True).stdout
+
+
+def read_research(root=ROOT):
+    """The research records committed on main, each with its claims and the checks bound to its blob."""
+    checks = []
+    for path, blob in sorted(_committed(root, "research/checks").items()):
+        text = _show(root, path)
+        rec, claim, outcome = CHECK_RECORD.search(text), CHECK_CLAIM.search(text), CHECK_OUTCOME.search(text)
+        if rec and claim and outcome:
+            checks.append({"path": path, "blob": blob, "record": rec.group(1), "recordBlob": rec.group(2),
+                           "claim": claim.group(1), "outcome": outcome.group(1)})
+    out = []
+    for folder, kind in RECORD_DIRS:
+        for path, blob in sorted(_committed(root, folder).items()):
+            text = _show(root, path)
+            title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), Path(path).stem)
+            claims = list(dict.fromkeys(CLAIM_ID.findall(text)))
+            bound = [c for c in checks if c["record"] == path and c["recordBlob"] == blob]
+            out.append({"path": path, "kind": kind, "title": title, "blob": blob, "claims": claims,
+                        "checks": [{"claim": c["claim"], "outcome": c["outcome"], "path": c["path"]} for c in bound]})
+    return out
+
+
+def research_label(r):
+    """"internal, unchecked", or what has been checked and the coverage."""
+    if not r["checks"]:
+        return "internal, unchecked"
+    order = {c: i for i, c in enumerate(r["claims"])}
+    done = sorted({c["claim"]: c["outcome"] for c in r["checks"]}.items(), key=lambda kv: order.get(kv[0], 1e9))
+    n = len(r["claims"])
+    cov = f"{len(done)} of {n} claims" + (" (partial)" if len(done) < n else "")
+    return "checked: " + ", ".join(f"{c} {o}" for c, o in done) + f"; coverage {cov}"
+
+
 def read_tree(root=ROOT):
     """Everything the status needs from the working tree."""
     def load(name, default):
@@ -306,6 +369,7 @@ def read_tree(root=ROOT):
         "proofs": git_files(root, "QPCP/Proofs"),
         "refutations": git_files(root, "QPCP/Refutations"),
         "lemmaFiles": git_files(root, "QPCP/Lemmas"),
+        "research": read_research(root),
         "commit": subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
                                  text=True, check=True).stdout.strip(),
     }
@@ -700,6 +764,10 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
     return {
         "generated_at": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "count": count,
+        # Research records: display only, outside every count and credit total (see read_research).
+        "research": [dict(r, label=research_label(r), author=(tree.get("researchCredits") or {}).get(r["path"], {}),
+                          url=f"https://github.com/{repo}/blob/{tree.get('commit', '')}/{r['path']}" if repo else "")
+                     for r in tree.get("research", [])],
         # Verdicts are as of this verified commit; `current` says whether it is main's newest.
         "verification": {
             "available": bool(record), "commit": rec_commit, "verifiedAt": (record or {}).get("verifiedAt", ""),
@@ -750,6 +818,11 @@ def main(argv):
         return (c.get("author") or {}).get("login") or name
     tree["credits"] = resolve_credits(added, lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of,
                                       previous_credits(previous))
+    # The author account of each research record: the same rule, from the commit that added it.
+    tree["researchCredits"] = resolve_credits(added_commits(ROOT, [r["path"] for r in tree["research"]]),
+                                              lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of,
+                                              [r.get("author") for r in (previous or {}).get("research", [])
+                                               if isinstance(r.get("author"), dict)])
     open_pulls = api("/pulls?state=open", token, repo)
     for p in open_pulls[:MAX_FEED]:
         p["files"] = api(f"/pulls/{p['number']}/files", token, repo)

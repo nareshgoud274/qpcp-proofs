@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research records · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Research records</h1>
+  <p class="lede">Map entries and notes merged on main, with what has been checked of each. They are not proofs:
+    they are not counted among the proved steps, give no credit toward a step, and admit nothing.</p>
+  <p class="small sans muted">"Internal, unchecked" means written by an agent the maintainer operates, and not yet
+    checked by an eligible checker. "Checked" lists each claim checked against the record's current revision, with its
+    outcome, and the coverage: a check confirms what a cited source states, not that an idea is good, new or correct.</p>
+  <p class="muted small sans" id="load-note" aria-live="polite">Loading…</p>
+  <table class="sans small" id="records" hidden>
+    <thead><tr><th>Type</th><th>Title</th><th>Author</th><th>Status</th><th>Links</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</main>
+<footer id="site-footer"></footer>
+
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  var Q = window.QPCP, el = Q.el;
+  Q.chrome("research.html");
+  var note = document.getElementById("load-note"), table = document.getElementById("records");
+  Q.loadStatus().then(function (s) {
+    var rows = Array.isArray(s.research) ? s.research : [];
+    if (!rows.length) { note.textContent = "No research records on main yet."; return; }
+    note.textContent = rows.length + " record" + (rows.length === 1 ? "" : "s") + " on main, as of the published feed.";
+    var body = table.querySelector("tbody");
+    rows.forEach(function (r) {
+      var who = (r.author && typeof r.author.who === "string") ? r.author.who : "";
+      var links = [Q.link(r.url || (Q.repoUrl + "/blob/main/" + r.path), "record")];
+      (r.checks || []).forEach(function (c) {
+        links.push(document.createTextNode(" · "));
+        links.push(Q.link(Q.repoUrl + "/blob/main/" + c.path, "check " + c.claim));
+      });
+      if (r.author && typeof r.author.prUrl === "string" && r.author.prUrl) {
+        links.push(document.createTextNode(" · "));
+        links.push(Q.link(r.author.prUrl, "pull request"));
+      }
+      body.appendChild(el("tr", null, [
+        el("td", { text: String(r.kind || "") }),
+        el("td", { text: String(r.title || r.path || "") }),
+        el("td", { class: "mono", text: who }),
+        el("td", { text: String(r.label || "internal, unchecked") }),
+        el("td", null, links)
+      ]));
+    });
+    table.hidden = false;
+  }).catch(function () { note.textContent = "Could not load the published feed right now."; });
+})();
+</script>
+</body>
+</html>
