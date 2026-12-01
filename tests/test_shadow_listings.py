@@ -18,6 +18,10 @@ REVIEW-AUTOMERGE-PLAN-R3 item 3). All on a stand-in GitHub; no network.
      the rest are NOT CONSIDERED and complete_view is false.
   8. Strict parsing: a response with a repeated key is a failed read: incomplete, never parsed loosely.
   9. Statically: the client makes GET requests only.
+ 10. REVIEW229: identity is separate from version. The same PR number with a different version on
+     each side of a page boundary (in both passes) is incomplete, not a second PR; duplicate commit
+     shas with a matching total are incomplete; a review whose consumed fields change between the
+     passes (CHANGES_REQUESTED to DISMISSED, same id) is incomplete. Unique controls pass.
 """
 import copy
 import importlib.util
@@ -229,6 +233,41 @@ w.fetch = lambda path: (sh.loads_strict(raw_dup), {}) if path == f"{R}/compare/{
 rep = run(w)
 check("8. a response with a repeated key is refused by the strict parser, and the read is incomplete",
       dup_ok and any("read failed" in r for r in reasons(rep)), reasons(rep))
+
+# 10. identity separate from version (REVIEW229)
+w = World(n_open=100)
+dup_v2 = dict(w.pr(1), head={"sha": "e" * 40, "ref": "prove", "repo": {"full_name": "x/r"}}, updated_at="2026-12-01T00:00:05Z")
+w.open_pass = lambda k: w.open + [dup_v2]            # PR 1 on page 1, another version of PR 1 on page 2, both passes
+rep10 = run(w, max_requests=5000)
+check("10. the same PR number with a different version across a page boundary is incomplete, never a 101st PR",
+      rep10["open_pulls_complete"] is False and "repeats" in rep10.get("incomplete", "") and rep10["complete_view"] is False,
+      (rep10.get("incomplete"), len(rep10["decisions"])))
+w = World(n_open=101)
+rep10c = run(w, max_requests=5000)
+check("10. control: 101 distinct PRs across the same page boundary are complete",
+      rep10c["open_pulls_complete"] is True and len(rep10c["decisions"]) == 101, rep10c.get("incomplete"))
+w = World()
+w.d[f"{R}/compare/{M}...{H}"] = {"total_commits": 2, "commits": [{"sha": H, "commit": {"message": "x"}}] * 2}
+rep10d = run(w)
+check("10. duplicate commit shas with a matching total are incomplete", any("sha twice" in r for r in reasons(rep10d))
+      and rep10d["complete_view"] is False, reasons(rep10d))
+w = World()
+w.d[f"{R}/compare/{M}...{H}"] = {"total_commits": 2, "commits": [{"sha": "f" * 40, "commit": {"message": "x"}},
+                                                                   {"sha": H, "commit": {"message": "Prove S062"}}]}
+rep10e = run(w)
+check("10. control: two distinct commits with a matching total are complete",
+      rep10e["complete_view"] is True and not any(r.startswith("incomplete") for r in reasons(rep10e)), reasons(rep10e))
+w = World()
+w.reviews_pass = lambda n, k: [{"id": 5, "state": "CHANGES_REQUESTED" if k == 0 else "DISMISSED", "user": {"login": "u"},
+                                "commit_id": H, "submitted_at": "2026-12-01T00:00:00Z"}]
+rep10f = run(w)
+check("10. a review whose state changes between passes (same id) is incomplete",
+      any("changed while it was read" in r for r in reasons(rep10f)) and rep10f["complete_view"] is False, reasons(rep10f))
+w = World()
+w.reviews_pass = lambda n, k: [{"id": 5, "state": "DISMISSED", "user": {"login": "u"}, "commit_id": H,
+                                "submitted_at": "2026-12-01T00:00:00Z"}]
+rep10g = run(w)
+check("10. control: an unchanged review in both passes is complete", rep10g["complete_view"] is True, reasons(rep10g))
 
 # 9. statically: GET only
 src = (ROOT / "scripts" / "automerge_shadow.py").read_text()

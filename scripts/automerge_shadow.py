@@ -17,19 +17,23 @@ INCOMPLETE, reported as such, and never stands in for a complete one.
   input            source                                   limit / count               identity
   ---------------  ---------------------------------------  --------------------------  ---------------------------------
   M (main)         GET /commits/main, once per sweep        -                           a full commit sha, immutable
-  open PRs         GET /pulls?state=open&base=main, all     <= 10 pages of 100; read    (number, head sha, updated_at);
-                   pages, enumerated TWICE                  twice; no total exists      a repeated entry, or a difference
-                                                                                        between the two passes: incomplete
+  open PRs         GET /pulls?state=open&base=main, all     <= 10 pages of 100; read    identity: the PR NUMBER (a second
+                   pages, enumerated TWICE                  twice; no total exists      entry for a number, whatever its
+                                                                                        version: incomplete); version:
+                                                                                        (head sha, updated_at), which must
+                                                                                        be equal in both passes
   the PR           GET /pulls/{n}, read first and again     -                           head sha and updated_at must not
                    at the end                                                           change during collection
   files            Git trees, not /pulls/{n}/files (3,000   recursive tree: truncated   blob sha and mode per path, from
                    cap): the trees of M and of the test     means incomplete            immutable commits; the test merge's
                    merge commit, compared path by path                                  parents must be exactly [M, H]
-  commits          GET /compare/M...H (immutable inputs),   250 listed; total_commits   commit shas; listed must equal
-                   not /pulls/{n}/commits (250 cap)         must equal the number       total, else incomplete
-                                                            listed
-  reviews          GET /pulls/{n}/reviews, all pages,       <= 10 pages of 100          review id; a repeated id, or a
-                   enumerated TWICE                                                     difference between passes: incomplete
+  commits          GET /compare/M...H (immutable inputs),   250 listed; total_commits   commit shas, each listed ONCE
+                   not /pulls/{n}/commits (250 cap)         must equal the number       (a repeated sha with a matching
+                                                            listed                      count is incomplete)
+  reviews          GET /pulls/{n}/reviews, all pages,       <= 10 pages of 100          identity: review id (a repeat is
+                   enumerated TWICE                                                     incomplete); version: the consumed
+                                                                                        fields (state, user, commit_id,
+                                                                                        submitted_at), equal in both passes
   closing links    NOT READ (GraphQL is a POST; this        -                           closing_issues_complete stays false
                    client makes GETs only)
   lifecycle,       NOT READ here (gate G4)                  -                           unknown: the model waits
@@ -40,9 +44,11 @@ INCOMPLETE, reported as such, and never stands in for a complete one.
                    incomplete. Nothing is cached across sweeps; nothing stale substitutes.
 
 WHAT "COMPLETE" ASSERTS. listing_complete (one pull request) asserts that its files, commits and
-reviews were each enumerated to the end within bounds, the files from Git objects at the captured
-M and the test merge [M, H], and that the PR's head and updated_at did not change during
-collection. complete_view (the sweep) asserts that the open pull requests were enumerated to the
+reviews were each enumerated to the end within bounds, with every identity unique (a PR number, a
+review id, a commit sha: a duplicate is incomplete, never deduplicated), the files from Git objects
+at the captured M and the test merge [M, H]; that the reviews' consumed fields (state, user,
+commit_id, submitted_at) were the same in both passes; and that the PR's head and updated_at did
+not change during collection. complete_view (the sweep) asserts that the open pull requests were enumerated to the
 end twice with the same result, and that every one received such a snapshot within the budget.
 Neither asserts an atomic observation of mutable inputs (labels, reviews, body, lifecycle): those
 can change after they were read, which is a stated residual. Neither covers the inputs not read
@@ -122,8 +128,10 @@ class Reader:
         return data
 
 
-def all_pages(reader, path, ident):
-    """Every page of `path`, until a short page; a repeated identity or more than MAX_PAGES is Incomplete."""
+def all_pages(reader, path, uniq):
+    """Every page of `path`, until a short page. `uniq` is the entry's IDENTITY (a PR number, a review
+    id): a second entry with the same identity, whatever its other fields, is Incomplete, never
+    deduplicated. More than MAX_PAGES is Incomplete."""
     sep = "&" if "?" in path else "?"
     out, seen = [], set()
     for page in range(1, MAX_PAGES + 1):
@@ -131,7 +139,7 @@ def all_pages(reader, path, ident):
         if not isinstance(rows, list):
             raise Incomplete(f"{path}: page {page} is not a list")
         for r in rows:
-            k = ident(r)
+            k = uniq(r)
             if k in seen:
                 raise Incomplete(f"{path}: an entry repeats across pages ({k})")
             seen.add(k)
@@ -141,13 +149,20 @@ def all_pages(reader, path, ident):
     raise Incomplete(f"{path}: more than {MAX_PAGES} pages")
 
 
-def stable_pages(reader, path, ident):
-    """all_pages twice; the two enumerations must name the same entries in the same order."""
-    a = all_pages(reader, path, ident)
-    b = all_pages(reader, path, ident)
-    if [ident(x) for x in a] != [ident(x) for x in b]:
+def stable_pages(reader, path, uniq, version):
+    """all_pages twice. Identity (uniq) and version are separate: each pass must have unique
+    identities, and the two passes must hold the same identities in the same order with the same
+    VERSION of each (the fields the snapshot consumes). Any difference is Incomplete."""
+    a = all_pages(reader, path, uniq)
+    b = all_pages(reader, path, uniq)
+    if [(uniq(x), version(x)) for x in a] != [(uniq(x), version(x)) for x in b]:
         raise Incomplete(f"{path}: the listing changed while it was read")
     return b
+
+
+def review_version(r):
+    """The review fields the snapshot consumes: a change in any of them between passes is refused."""
+    return (r.get("state"), (r.get("user") or {}).get("login"), r.get("commit_id"), r.get("submitted_at"))
 
 
 def tree_of(reader, repo, commit_sha):
@@ -196,7 +211,10 @@ def collect(reader, repo, number, main_sha, base_tree):
     commits = cmp["commits"]
     if cmp["total_commits"] != len(commits):
         raise Incomplete(f"compare lists {len(commits)} of {cmp['total_commits']} commits")
-    reviews = stable_pages(reader, f"{R}/pulls/{number}/reviews", lambda r: r["id"])
+    shas = [c["sha"] for c in commits]
+    if len(set(shas)) != len(shas):
+        raise Incomplete("compare lists a commit sha twice: the count matches, the set does not")
+    reviews = stable_pages(reader, f"{R}/pulls/{number}/reviews", lambda r: r["id"], review_version)
     again = reader.get(f"{R}/pulls/{number}")
     if (again["head"]["sha"], again["updated_at"]) != (head, pr["updated_at"]):
         raise Incomplete("the pull request changed while it was read")
@@ -255,7 +273,7 @@ def sweep(reader, repo, numbers, model, now):
             listed = [{"number": n} for n in numbers]
         else:
             listed = stable_pages(reader, f"{R}/pulls?state=open&base=main",
-                                  lambda p: (p["number"], p["head"]["sha"], p["updated_at"]))
+                                  lambda p: p["number"], lambda p: (p["head"]["sha"], p["updated_at"]))
             report["open_pulls_complete"] = True
     except Incomplete as e:
         report["incomplete"] = str(e)
