@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""The shadow's listings are complete, bounded and strictly parsed, or reported incomplete (gate G3;
+REVIEW-AUTOMERGE-PLAN-R3 item 3). All on a stand-in GitHub; no network.
+
+  1. A complete positive control: every listing read to the end; complete_view is true; the snapshot
+     conforms to the model's schema, and the model still WAITS (unread inputs): coverage is not
+     agreement.
+  2. Open pull requests: 0, 1, 100, 101 and 250 are read completely, twice; a repeated entry across
+     pages, a difference between the two passes (an update, a deletion replaced so the count is
+     unchanged), and more than the page bound are incomplete.
+  3. Files from Git objects: a regular added proof is "added"; an executable, a symbolic link and a
+     submodule are not; a truncated tree, a test merge that is not exactly [M, H], no test merge,
+     and a tree count that disagrees with the PR's are incomplete.
+  4. Commits from compare M...H: fewer listed than total_commits is incomplete.
+  5. Reviews: a repeated review id across pages, or a difference between passes, is incomplete.
+  6. The pull request changing during collection (its head or updated_at) is incomplete.
+  7. Budget: when the request budget is spent, or the rate-limit header falls below the reserve,
+     the rest are NOT CONSIDERED and complete_view is false.
+  8. Strict parsing: a response with a repeated key is a failed read: incomplete, never parsed loosely.
+  9. Statically: the client makes GET requests only.
+"""
+import copy
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("automerge_shadow", ROOT / "scripts" / "automerge_shadow.py")
+sh = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sh)
+model = sh._model()
+fails = 0
+
+
+def check(desc, okay, detail=""):
+    global fails
+    fails += not okay
+    print(f"  {'ok  ' if okay else 'FAIL'}  {desc}" + ("" if okay else f": {str(detail)[:700]}"))
+
+
+REPO = "o/r"
+R = f"/repos/{REPO}"
+M, H, MERGE = "a" * 40, "b" * 40, "c" * 40
+import base64
+b64 = lambda s: base64.b64encode(s.encode()).decode()
+
+
+class World:
+    """A stand-in GitHub: a dict of path -> body, with overrides for pages and passes."""
+    def __init__(self, n_open=1, proof_mode="100644"):
+        self.calls, self.pass_no = [], {}
+        self.headers = {"X-RateLimit-Remaining": "5000"}
+        base_files = [{"path": "QPCP/Statements.lean", "mode": "100644", "type": "blob", "sha": "1" * 40},
+                      {"path": "QPCP", "mode": "040000", "type": "tree", "sha": "2" * 40}]
+        merged_files = base_files + [{"path": "QPCP/Proofs/S062.lean", "mode": proof_mode, "type": "blob", "sha": "3" * 40}]
+        self.d = {
+            f"{R}/commits/main": {"sha": M},
+            f"{R}/contents/.github/workflows/check.yml?ref={M}": {"sha": "4" * 40},
+            f"{R}/contents/steps.json?ref={M}": {"content": b64(json.dumps([{"id": "S062"}]))},
+            f"{R}/contents/QPCP/Statements.lean?ref={M}": {"content": b64("def S062 : Prop := True\n")},
+            f"{R}/contents/status.json?ref=site-data": {"content": b64(json.dumps({"steps": [{"id": "S062", "status": "open"}]}))},
+            f"{R}/git/commits/{M}": {"sha": M, "tree": {"sha": "5" * 40}, "parents": []},
+            f"{R}/git/trees/{'5' * 40}?recursive=1": {"truncated": False, "tree": base_files},
+            f"{R}/git/commits/{MERGE}": {"sha": MERGE, "tree": {"sha": "6" * 40}, "parents": [{"sha": M}, {"sha": H}]},
+            f"{R}/git/trees/{'6' * 40}?recursive=1": {"truncated": False, "tree": merged_files},
+            f"{R}/compare/{M}...{H}": {"total_commits": 1, "commits": [{"sha": H, "commit": {"message": "Prove S062"}}]},
+        }
+        self.open = [self.pr(n) for n in range(1, n_open + 1)]
+        self.reviews = {n: [] for n in range(1, n_open + 1)}
+        self.pr_override = {}
+
+    def pr(self, n):
+        return {"number": n, "state": "open", "draft": False, "changed_files": 1, "body": "", "labels": [],
+                "author_association": "NONE", "user": {"id": 7}, "updated_at": "2026-12-01T00:00:00Z",
+                "merge_commit_sha": MERGE, "base": {"ref": "main", "sha": M, "repo": {"id": 1, "full_name": REPO}},
+                "head": {"sha": H, "ref": "prove", "repo": {"full_name": "x/r"}}}
+
+    def fetch(self, path):
+        self.calls.append(path)
+        m = re.match(rf"^{R}/pulls\?state=open&base=main&per_page=100&page=(\d+)$", path)
+        if m:
+            k = self.pass_no.setdefault(("open", m.group(1)), 0)
+            self.pass_no[("open", m.group(1))] += 1
+            rows = self.open_pass(k)
+            p = int(m.group(1))
+            return rows[(p - 1) * 100:p * 100], self.headers
+        m = re.match(rf"^{R}/pulls/(\d+)/reviews\?per_page=100&page=(\d+)$", path)
+        if m:
+            n, p = int(m.group(1)), int(m.group(2))
+            k = self.pass_no.setdefault(("rev", n, p), 0)
+            self.pass_no[("rev", n, p)] += 1
+            rows = self.reviews_pass(n, k)
+            return rows[(p - 1) * 100:p * 100], self.headers
+        m = re.match(rf"^{R}/pulls/(\d+)$", path)
+        if m:
+            n = int(m.group(1))
+            k = self.pass_no.setdefault(("pr", n), 0)
+            self.pass_no[("pr", n)] += 1
+            return self.pr_override.get((n, k), self.pr(n)), self.headers
+        if path not in self.d:
+            raise KeyError(path)
+        return copy.deepcopy(self.d[path]), self.headers
+
+    def open_pass(self, k):
+        return self.open
+
+    def reviews_pass(self, n, k):
+        return self.reviews[n]
+
+
+def run(world, numbers=(), **budget):
+    return sh.sweep(sh.Reader(world.fetch, **budget), REPO, list(numbers), model, "2026-12-01T00:00:00Z")
+
+
+def reasons(rep):
+    return [r for d in rep["decisions"] for r in d["case_reasons"]]
+
+
+# 1. a complete positive control
+w = World()
+rep = run(w)
+d = rep["decisions"][0] if rep["decisions"] else {}
+check("1. complete: every listing read to the end, complete_view true", rep["complete_view"] is True and
+      rep["open_pulls_complete"] is True and not any(r.startswith("incomplete") for r in reasons(rep)), rep)
+pr, files, commits, reviews = sh.collect(sh.Reader(World().fetch), REPO, 1, M, sh.tree_of(sh.Reader(World().fetch), REPO, M)[1])
+snap = sh.snapshot(pr, files, commits, reviews, REPO, M, "4" * 40, [{"id": "S062"}], "def S062 : Prop", {"steps": []},
+                   "2026-12-01T00:00:00Z")
+check("1. the snapshot conforms to the model's schema, with the proof file 'added' from Git objects",
+      model.schema_errors(snap) == [] and files == [{"filename": "QPCP/Proofs/S062.lean", "status": "added", "sha": "3" * 40}],
+      (model.schema_errors(snap), files))
+check("1. ... and the model still waits (lifecycle, claims, evidence unread): coverage is not agreement",
+      d.get("decision") == "wait" and d.get("eligible_if_enabled") is False, d)
+
+# 2. open pull requests
+for n in (0, 1, 100, 101, 250):
+    w = World(n_open=n)
+    rep = run(w, max_requests=5000)
+    check(f"2. {n} open pull requests are read completely, twice", rep["open_pulls_complete"] is True
+          and len(rep["decisions"]) == n, (rep.get("incomplete"), len(rep["decisions"])))
+w = World(n_open=150)
+w.open_pass = lambda k: w.open[:100] + [w.open[99]] + w.open[101:]
+rep = run(w, max_requests=5000)
+check("2. an entry repeated across pages is incomplete", rep["open_pulls_complete"] is False and "repeats" in rep.get("incomplete", ""), rep.get("incomplete"))
+w = World(n_open=3)
+w.open_pass = lambda k: w.open if k == 0 else [w.open[0], dict(w.open[1], updated_at="2026-12-01T00:00:01Z"), w.open[2]]
+rep = run(w)
+check("2. an update between the two passes is incomplete", "changed while it was read" in rep.get("incomplete", ""), rep.get("incomplete"))
+w = World(n_open=3)
+w.open_pass = lambda k: w.open if k == 0 else [w.open[0], w.pr(9), w.open[2]]
+rep = run(w)
+check("2. a deletion replaced by another entry (same count) is incomplete", "changed while it was read" in rep.get("incomplete", ""), rep.get("incomplete"))
+w = World(n_open=1100)
+rep = run(w, max_requests=50000)
+check("2. more than the page bound (10 pages) is incomplete", "more than 10 pages" in rep.get("incomplete", ""), rep.get("incomplete"))
+
+# 3. files from Git objects
+for mode, label in (("100755", "an executable"), ("120000", "a symbolic link"), ("160000", "a submodule")):
+    w = World(proof_mode=mode)
+    w.d[f"{R}/git/trees/{'6' * 40}?recursive=1"]["tree"][-1]["type"] = "commit" if mode == "160000" else "blob"
+    rep = run(w)
+    st = [f["status"] for f in sh.collect(sh.Reader(w.fetch), REPO, 1, M, sh.tree_of(sh.Reader(w.fetch), REPO, M)[1])[1]]
+    check(f"3. {label} ({mode}) is not 'added'", st == [f"added-mode-{mode}"] and rep["decisions"][0]["decision"] != "eligible", st)
+w = World()
+w.d[f"{R}/git/trees/{'6' * 40}?recursive=1"]["truncated"] = True
+rep = run(w)
+check("3. a truncated tree is incomplete", any("truncated" in r for r in reasons(rep)) and rep["complete_view"] is False, reasons(rep))
+w = World()
+w.d[f"{R}/git/commits/{MERGE}"]["parents"] = [{"sha": "9" * 40}, {"sha": H}]
+rep = run(w)
+check("3. a test merge that is not exactly [M, H] (main moved) is incomplete", any("[M, H]" in r for r in reasons(rep)), reasons(rep))
+w = World()
+w.pr_override[(1, 0)] = dict(w.pr(1), merge_commit_sha=None)
+rep = run(w)
+check("3. no test merge yet is incomplete", any("no test merge" in r for r in reasons(rep)), reasons(rep))
+w = World()
+w.pr_override[(1, 0)] = dict(w.pr(1), changed_files=2)
+rep = run(w)
+check("3. a tree count that disagrees with the pull request's count is incomplete", any("changed files" in r for r in reasons(rep)), reasons(rep))
+
+# 4. commits
+w = World()
+w.d[f"{R}/compare/{M}...{H}"] = {"total_commits": 251, "commits": [{"sha": H, "commit": {"message": "x"}}] * 250}
+rep = run(w)
+check("4. compare listing fewer commits than total_commits is incomplete", any("250 of 251" in r for r in reasons(rep)), reasons(rep))
+
+# 5. reviews
+w = World()
+rv = [{"id": i, "state": "COMMENTED", "user": {"login": "u"}} for i in range(1, 101)]
+w.reviews[1] = rv + [rv[5]]
+rep = run(w)
+check("5. a review id repeated across pages is incomplete", any("repeats" in r for r in reasons(rep)), reasons(rep))
+w = World()
+w.reviews_pass = lambda n, k: [] if k == 0 else [{"id": 1, "state": "CHANGES_REQUESTED", "user": {"login": "u"}}]
+rep = run(w)
+check("5. a review added between the two passes is incomplete", any("changed while it was read" in r for r in reasons(rep)), reasons(rep))
+
+# 6. the pull request changing during collection
+for what, over in (("its head", {"head": {"sha": "d" * 40, "ref": "prove", "repo": {"full_name": "x/r"}}}),
+                   ("its updated_at", {"updated_at": "2026-12-01T00:00:09Z"})):
+    w = World()
+    w.pr_override[(1, 1)] = dict(w.pr(1), **over)
+    rep = run(w)
+    check(f"6. the pull request changing {what} during collection is incomplete",
+          any("changed while it was read" in r for r in reasons(rep)), reasons(rep))
+
+# 7. budget and rate limit
+w = World(n_open=5)
+rep = run(w, max_requests=20)
+check("7. a spent request budget leaves the rest NOT CONSIDERED, and the view incomplete",
+      rep["not_considered"] and rep["complete_view"] is False and rep["requests"] <= 20, (rep["not_considered"], rep["requests"]))
+w = World(n_open=3)
+w.headers = {"X-RateLimit-Remaining": "150"}
+rep = run(w)
+check("7. a rate limit below the reserve stops reading: incomplete, never a guess",
+      rep["complete_view"] is False and ("rate limit" in rep.get("incomplete", "") or rep["not_considered"]), rep.get("incomplete"))
+
+# 8. strict parsing (through the real parser)
+raw_dup = b'{"sha": "' + M.encode() + b'", "sha": "' + H.encode() + b'"}'
+try:
+    sh.loads_strict(raw_dup)
+    dup_ok = False
+except Exception:
+    dup_ok = True
+w = World()
+real_fetch = w.fetch
+w.fetch = lambda path: (sh.loads_strict(raw_dup), {}) if path == f"{R}/compare/{M}...{H}" else real_fetch(path)
+rep = run(w)
+check("8. a response with a repeated key is refused by the strict parser, and the read is incomplete",
+      dup_ok and any("read failed" in r for r in reasons(rep)), reasons(rep))
+
+# 9. statically: GET only
+src = (ROOT / "scripts" / "automerge_shadow.py").read_text()
+code = "\n".join(l.split("#", 1)[0] for l in src.split('"""', 2)[2].splitlines())
+check("9. the client makes GET requests only (no POST, PATCH, PUT or DELETE; no GraphQL)",
+      'method="GET"' in code and not re.search(r"\b(POST|PATCH|PUT|DELETE)\b|graphql", code))
+
+print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")
+sys.exit(1 if fails else 0)

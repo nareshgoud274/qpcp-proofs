@@ -28,8 +28,8 @@
      is kept as a permanent fixture in tests/automerge_cases/malformed/ (written once with
      --write-fixtures, never rewritten): every fixture file is checked, and every table entry
      must have its fixture, byte-identical to the mutation.
-  7. The shadow's snapshot conforms to the schema, waits, and its output says it reads first
-     pages only and is not a complete view.
+  7. The shadow's snapshot conforms to the schema, waits, and its output says what it reads (complete
+     listings, or reported incomplete) and what it does not read.
 """
 
 import copy
@@ -558,36 +558,24 @@ def test_shadow():
     spec.loader.exec_module(sh)
     rec = CASES["187"]["recorded"]
     repo = "nareshgoud274/qpcp-proofs"
-    responses = {
-        f"/repos/{repo}/pulls/187": {"state": "open", "draft": False, "changed_files": 1, "body": "Closes #62\n",
-                                     "labels": [], "author_association": "NONE", "user": {"id": 84180901},
-                                     "base": {"ref": "main", "sha": rec["base_sha_at_merge_time_of_api"],
-                                              "repo": {"id": 1469443592, "full_name": repo}},
-                                     "head": {"sha": rec["head_sha"], "ref": "prove-S031",
-                                              "repo": {"full_name": "ApoorvaKatragadda/qpcp-proofs"}}},
-        f"/repos/{repo}/pulls/187/files?per_page=100": rec["files"],
-        f"/repos/{repo}/pulls/187/commits?per_page=100": [{"sha": rec["head_sha"], "commit": {"message": "Prove S031"}}],
-        f"/repos/{repo}/pulls/187/reviews?per_page=100": [],
-        f"/repos/{repo}/contents/.github/workflows/check.yml?ref={'a' * 40}": {"sha": "b" * 40},
-    }
-    real = sh.get
-    sh.get = lambda path, token: responses[path]
-    try:
-        snap = sh.snapshot(repo, 187, "t", "a" * 40, [{"id": "S031"}], "def S031 : Prop", {"steps": [
-            {"id": "S031", "status": "open"}]}, "2026-11-30T00:00:00Z")
-    finally:
-        sh.get = real
+    pr = {"number": 187, "state": "open", "draft": False, "changed_files": 1, "body": "Closes #62\n",
+          "labels": [], "author_association": "NONE", "user": {"id": 84180901},
+          "base": {"ref": "main", "sha": rec["base_sha_at_merge_time_of_api"], "repo": {"id": 1469443592, "full_name": repo}},
+          "head": {"sha": rec["head_sha"], "ref": "prove-S031", "repo": {"full_name": "ApoorvaKatragadda/qpcp-proofs"}}}
+    files = [{"filename": f["filename"], "status": f["status"], "sha": f["sha"]} for f in rec["files"]]
+    snap = sh.snapshot(pr, files, [{"sha": rec["head_sha"], "commit": {"message": "Prove S031"}}], [], repo, "a" * 40,
+                       "b" * 40, [{"id": "S031"}], "def S031 : Prop", {"steps": [{"id": "S031", "status": "open"}]},
+                       "2026-11-30T00:00:00Z")
     check("7. the shadow's snapshot conforms to the schema", model.schema_errors(snap) == [], model.schema_errors(snap))
     d = model.decide(snap)
     check("7. ... and waits, with the unknown generation, claims and evidence among its reasons",
           d["decision"] == "wait" and any("generation is unknown" in r for r in d["case_reasons"])
           and any("claims" in r for r in d["case_reasons"]), d["case_reasons"])
-    check("7. a full first page of files is not a complete listing",
-          "len(x) < PAGE" in (ROOT / "scripts" / "automerge_shadow.py").read_text())
     src = (ROOT / "scripts" / "automerge_shadow.py").read_text()
-    check("7. the shadow's output says it reads first pages only and is not a complete view",
-          "first pages only, not a complete view" in sh.LIMITS and "print(f\"Shadow report, read-only: {LIMITS}.\")" in src
-          and '"complete_view": False' in src)
+    check("7. the shadow reads complete listings or reports them incomplete (tests/test_shadow_listings.py), and "
+          "says what it does not read", "every listing complete or reported incomplete" in sh.LIMITS
+          and "not read: manual closing links, the lifecycle generation, the claims replay and evidence" in sh.LIMITS
+          and 'print(f"Shadow report, read-only: {LIMITS}.")' in src and '"complete_view": False' in src)
 
 
 # ---------------------------------------------------------------- review 195-R2: M3, M4, M5, strict JSON

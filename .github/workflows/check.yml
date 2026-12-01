@@ -258,6 +258,9 @@ jobs:
       - name: The automatic-merge decision model (read-only; known cases, adversarial cases, never would-merge today)
         run: python3 -I tests/test_automerge_model.py
 
+      - name: The shadow's listings are complete, bounded and strictly parsed, or reported incomplete
+        run: python3 -I tests/test_shadow_listings.py
+
       - name: Credit and review links come from files, not titles (#115)
         run: python3 -I tests/test_credit.py
 
