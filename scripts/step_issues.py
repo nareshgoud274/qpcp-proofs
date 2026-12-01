@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """The main-controlled map from step id to issue (gate G1 of the activation plan; REVIEW-AUTOMERGE-PLAN-R3 item 1).
 
-    step_issues.py --check            validate step-issues.json against steps.json (no network)
+    step_issues.py --check            validate step-issues.json against steps.json (no network); a valid
+                                      map may cover a SUBSET of the known steps: unmapped steps are
+                                      listed as missing coverage, and the exit is 0
+    step_issues.py --audit-complete   the same, but every step of steps.json must be mapped (exit 1 if
+                                      any is missing): a separate complete-inventory audit
     step_issues.py --check-live       also confirm, read-only, that every mapped number is an ISSUE of
                                       this repository (not a pull request) whose title starts with
                                       "<id>:" (a consistency check only; the map is the authority)
@@ -11,16 +15,30 @@
                                       on stderr and never chosen; exit 1 if any.
 
 AUTHORITY. The reviewed step-issues.json on main is the authority. Discovery (--emit-map) only
-proposes a candidate for a maintainer pull request to review; it supplies no authority. A title is
-a consistency check, never the source of the mapping. Creating issues is scripts/create_issues.py,
-a separate tool that is invoked explicitly and never by automation.
+proposes a candidate for a maintainer pull request to review; it supplies no authority, and its
+output (even a complete one, and never a partial one printed with exit 1) is not approval. A title
+is a consistency check, never the source of the mapping. Creating issues is
+scripts/create_issues.py, a separate tool that is invoked explicitly and never by automation.
+
+THE CONTRACT FOR CONSUMERS (REVIEW228). A step with no entry in the map at the captured main M has
+no known issue: automatic admission for that step WAITS, with a missing-mapping reason. Authority
+is never discovered from an issue's title, from a pull request's closing line, or from anything
+but this reviewed file at M. A missing step stays in coverage reports; it is never silently
+dropped. Manual review continues meanwhile.
+
+THE ORDER OF A NEW BATCH (MAINTAINERS.md): (1) the reviewed statements and steps merge; (2) their
+issues are created, explicitly, with create_issues.py; (3) --emit-map's candidate is inspected and
+the verified entries are committed in a reviewed maintainer pull request. Between (1) and (3) the
+new steps are valid but unmapped: --check passes and lists them as missing coverage, and
+--audit-complete fails until (3). Mapped history is kept: a closed or retired step stays mapped.
 
 SCHEMA (strict; anything else is refused):
   {"schema": "qpcp-step-issues/1", "repository_id": <positive int>, "steps": {"S001": <positive int>, ...}}
   - exactly these three keys; strict JSON (no repeated key at any depth, no NaN or Infinity);
   - repository_id: the repository's numeric id (a positive int, never a bool or float);
-  - steps: keys are canonical step ids (S followed by three to six digits), in increasing order,
-    exactly the ids of steps.json; values are positive ints (never bools or floats), one-to-one;
+  - steps: keys are canonical step ids (S followed by three to six digits), sorted as the canonical
+    form sorts them, each a step of steps.json (a subset is valid; an unknown id is refused);
+    values are positive ints (never bools or floats), one-to-one;
   - the file is in its canonical bytes: json.dumps(indent=1, sort_keys=True) plus a newline.
 """
 
@@ -64,7 +82,8 @@ def canonical(doc):
 
 
 def validate(text, step_ids, repository_id=None):
-    """The parsed map, or MapError. `step_ids`: the ids of steps.json, in order."""
+    """(the parsed map, the steps of steps.json it does not map), or MapError. `step_ids`: the ids of
+    steps.json. A valid map may cover a subset of them; an id that is not a step is refused."""
     doc = loads_strict(text)
     if not isinstance(doc, dict) or set(doc) != {"schema", "repository_id", "steps"}:
         raise MapError("the map is exactly schema, repository_id and steps")
@@ -82,9 +101,10 @@ def validate(text, step_ids, repository_id=None):
         raise MapError(f"non-canonical step ids: {bad[:5]}")
     if list(steps) != sorted(steps):
         raise MapError("step ids are not in sorted order (the canonical form sorts keys)")
-    missing, extra = sorted(set(step_ids) - set(steps)), sorted(set(steps) - set(step_ids))
-    if missing or extra:
-        raise MapError(f"the map's steps differ from steps.json: missing {missing[:5]}, not steps {extra[:5]}")
+    extra = sorted(set(steps) - set(step_ids))
+    if extra:
+        raise MapError(f"ids that are not steps of steps.json: {extra[:5]}")
+    missing = [s for s in step_ids if s not in steps]
     nonint = [k for k, v in steps.items() if not _posint(v)]
     if nonint:
         raise MapError(f"issue numbers that are not positive integers: {nonint[:5]}")
@@ -95,7 +115,7 @@ def validate(text, step_ids, repository_id=None):
         seen[v] = k
     if text != canonical(doc):
         raise MapError("the map is not in its canonical bytes")
-    return doc
+    return doc, missing
 
 
 def step_ids():
@@ -160,13 +180,20 @@ def live_mismatches(doc, issues):
 
 
 def main(argv):
-    if argv[1:] == ["--check"]:
+    if argv[1:] in (["--check"], ["--audit-complete"]):
         try:
-            doc = validate(MAP.read_text(), step_ids())
+            doc, missing = validate(MAP.read_text(), step_ids())
         except (OSError, MapError) as e:
             print(f"REFUSED: step-issues.json: {e}")
             return 1
-        print(f"step-issues.json: {len(doc['steps'])} steps, one issue each, one-to-one")
+        print(f"step-issues.json: valid; {len(doc['steps'])} steps mapped, one issue each, one-to-one")
+        if missing:
+            print(f"MISSING COVERAGE: {len(missing)} step(s) of steps.json have no entry yet: {', '.join(missing)} "
+                  f"(automatic admission waits for them)")
+            if argv[1] == "--audit-complete":
+                return 1
+        else:
+            print("coverage: every step of steps.json is mapped")
         return 0
     if argv[1:] in (["--emit-map"], ["--check-live"]):
         repo = subprocess.run(["gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"],
@@ -191,7 +218,9 @@ def main(argv):
             print(canonical({"schema": SCHEMA, "repository_id": rid, "steps": found}), end="")
             return 1 if (ambiguous or missing) else 0
         try:
-            doc = validate(MAP.read_text(), ids, repository_id=rid)
+            doc, missing = validate(MAP.read_text(), ids, repository_id=rid)
+            for sid in missing:
+                print(f"MISSING COVERAGE: {sid} has no entry yet")
         except (OSError, MapError) as e:
             print(f"REFUSED: step-issues.json: {e}")
             return 1

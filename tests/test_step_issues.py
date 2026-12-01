@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The step-to-issue map (scripts/step_issues.py, step-issues.json; activation gate G1).
 
-  1. The committed map is valid: strict schema, the repository id, exactly the steps of
-     steps.json, canonical ids, positive integers, one-to-one, canonical bytes.
+  1. The committed map is valid: strict schema, the repository id, known steps only, canonical ids,
+     positive integers, one-to-one, canonical bytes; its coverage is reported (no fixed count).
   2. Every refusal: a repeated key at any depth, NaN, a missing or extra top-level key, another
      schema, a bool, float, zero, negative or string issue number or repository id, a
-     non-canonical id, a missing step, a step not in steps.json, two steps on one issue, keys out of
-     order, non-canonical bytes, and the wrong repository id.
+     non-canonical id, a step not in steps.json, two steps on one issue, keys out of order,
+     non-canonical bytes, and the wrong repository id. A step of steps.json with no entry is NOT
+     refused: it is valid and reported as missing coverage.
   3. Read-only discovery (--emit-map, on a stand-in API): pull requests are excluded; a step whose
      title prefix two issues share is reported AMBIGUOUS and never chosen; a step with no issue is
      MISSING; a repeated page and a listing past its page bound are refused, not truncated.
@@ -14,6 +15,10 @@
      mismatch, are reported.
   5. Statically, the tool only reads: every gh call is `gh api --method GET`; no issue, label,
      comment or edit command; it never imports or calls create_issues.py.
+  6. REVIEW228's three-stage sequence for a new batch: (1) the statements merge, so steps.json gains
+     a step with no issue yet: --check passes and reports the gap, --audit-complete fails; (2) its
+     issue is created: discovery proposes it; (3) the reviewed map update adds it: --check and
+     --audit-complete both pass. The contract text is in the module.
 """
 import importlib.util
 import json
@@ -45,9 +50,10 @@ def refused(text, ids, rid=None):
 # 1.
 ids = si.step_ids()
 text = si.MAP.read_text()
-doc = si.validate(text, ids)
-check("1. step-issues.json is valid: exactly the steps of steps.json, one issue each, one-to-one",
-      len(doc["steps"]) == len(ids) == 77 and len(set(doc["steps"].values())) == 77, len(doc["steps"]))
+doc, missing_now = si.validate(text, ids)
+check("1. step-issues.json is valid: known steps only, one issue each, one-to-one",
+      set(doc["steps"]) <= set(ids) and len(set(doc["steps"].values())) == len(doc["steps"]), len(doc["steps"]))
+print(f"        (coverage: {len(doc['steps'])} of {len(ids)} steps mapped; missing: {missing_now or 'none'})")
 check("1. it names this repository's numeric id", doc["repository_id"] == 1469443592, doc["repository_id"])
 check("1. it is in canonical bytes", text == si.canonical(doc))
 
@@ -74,7 +80,6 @@ cases = {
     "a float repository id": mk(repository_id=7.0),
     "a non-canonical id": mk(steps={"S1": 11, "S002": 12}),
     "a lower-case id": mk(steps={"s001": 11, "S002": 12}),
-    "a missing step": mk(steps={"S001": 11}),
     "a step not in steps.json": mk(steps={"S001": 11, "S002": 12, "S003": 13}),
     "two steps on one issue": mk(steps={"S001": 11, "S002": 11}),
     "keys out of order": '{\n "repository_id": 7,\n "schema": "qpcp-step-issues/1",\n "steps": {\n  "S002": 12,\n  "S001": 11\n }\n}\n',
@@ -85,6 +90,9 @@ for name, t in cases.items():
     r = refused(t, small_ids)
     check(f"2. refused: {name}", r is not None, r)
 check("2. refused: the wrong repository id", refused(good, small_ids, rid=8) is not None)
+d2, miss2 = si.validate(mk(steps={"S001": 11}), small_ids)
+check("2. NOT refused: a valid map missing a known step; the gap is reported as missing coverage",
+      d2["steps"] == {"S001": 11} and miss2 == ["S002"], (d2, miss2))
 
 # 3. discovery on a stand-in API
 def issue(n, title, pr=False):
@@ -140,6 +148,42 @@ check("5. every gh call is either `gh api --method GET` or `gh repo view`",
       gh_calls and all(('"api", "--method", "GET"' in c) or ('"repo", "view"' in c) for c in gh_calls), gh_calls)
 check("5. no create, edit, label, comment, close, POST, PATCH, PUT or DELETE, and no create_issues",
       not re.search(r'"(create|edit|close|comment|label)"|POST|PATCH|PUT|DELETE|create_issues', code))
+
+# 6. the three-stage sequence of a new batch (REVIEW228), through the real CLI on a temporary copy
+import os, shutil, subprocess, tempfile
+tmp = Path(tempfile.mkdtemp())
+(tmp / "scripts").mkdir()
+shutil.copy2(ROOT / "scripts" / "step_issues.py", tmp / "scripts" / "step_issues.py")
+shutil.copy2(ROOT / "steps.json", tmp / "steps.json")
+shutil.copy2(si.MAP, tmp / "step-issues.json")
+def cli(*a):
+    r = subprocess.run([sys.executable, "-I", str(tmp / "scripts" / "step_issues.py"), *a], capture_output=True, text=True)
+    return r.returncode, r.stdout
+steps = json.loads((tmp / "steps.json").read_text())
+new_id = "S" + str(max(int(s["id"][1:]) for s in steps) + 900).zfill(3)
+# stage 1: the statements merge; the new step has no issue and no map entry yet
+(tmp / "steps.json").write_text(json.dumps(steps + [{"id": new_id, "title": "new"}]))
+rc1, out1 = cli("--check")
+rca, outa = cli("--audit-complete")
+check("6. stage 1 (statements merged, no issue yet): --check passes and reports the new step as missing coverage",
+      rc1 == 0 and "MISSING COVERAGE" in out1 and new_id in out1, (rc1, out1))
+check("6. stage 1: the separate complete-inventory audit fails until the map is updated", rca == 1 and new_id in outa, (rca, outa))
+# stage 2: its issue is created; discovery proposes it (never authority)
+next_issue = max(json.loads(si.MAP.read_text())["steps"].values()) + 1
+get, _ = api([[issue(next_issue, f"{new_id}: new")]])
+found, amb, miss = si.candidate(si.list_issues(get, "o/r"), [new_id])
+check("6. stage 2 (its issue created): discovery proposes the new mapping as a candidate only",
+      found == {new_id: next_issue} and not amb and not miss, (found, amb, miss))
+# stage 3: the reviewed map update adds it
+m = json.loads(si.MAP.read_text())
+m["steps"][new_id] = next_issue
+(tmp / "step-issues.json").write_text(si.canonical(m))
+rc3, out3 = cli("--check")
+rcb, outb = cli("--audit-complete")
+check("6. stage 3 (the reviewed map update): --check and --audit-complete both pass, full coverage",
+      rc3 == 0 and rcb == 0 and "every step of steps.json is mapped" in outb, (rc3, out3, rcb, outb))
+check("6. the module states the consumer contract: no entry means admission waits; never from a title or closing line",
+      "automatic admission for that step WAITS" in src and "never discovered from an issue's title, from a pull request's closing line" in src)
 
 print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")
 sys.exit(1 if fails else 0)
