@@ -154,6 +154,72 @@ def main():
     print(f"  {'ok  ' if good else 'FAIL'}  Api.call refuses every write method, a GraphQL mutation and a GET with a body, "
           f"before any network: {refused}")
 
+    # GraphQL: only the one fixed query document and body shape that open_pulls sends (REVIEW227).
+    # Every refusal must happen before transport: the stand-in counts calls.
+    import io
+    import urllib.request
+    real_open = urllib.request.urlopen
+    sent = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_open(req, timeout=60):
+        sent.append((req.get_method(), req.full_url, req.data))
+        return Resp(b'{"data": {"repository": {"pullRequests": {"pageInfo": {"hasNextPage": false, '
+                    b'"endCursor": null}, "nodes": []}}}}')
+    urllib.request.urlopen = fake_open
+    try:
+        good_body = {"query": am.QUERY, "variables": {"owner": "o", "name": "r", "cursor": None}}
+        api.call("POST", "/graphql", good_body)
+        api.call("POST", "/graphql", {"query": am.QUERY, "variables": {"owner": "o", "name": "r", "cursor": "Y3Vy"}})
+        api.open_pulls()
+        positive = len(sent) == 3 and all(m == "POST" for m, _, _ in sent)
+        sent.clear()
+        mixed = ("query Read { viewer { login } }\n"
+                 "mutation Write { addComment(input: {subjectId: \"x\", body: \"y\"}) { clientMutationId } }")
+        negatives = {
+            "a query-plus-mutation document selecting the mutation": {"query": mixed, "operationName": "Write", "variables": {}},
+            "the same document without operationName": {"query": mixed, "variables": {}},
+            "the fixed query with an operationName added": dict(good_body, operationName="Write"),
+            "the fixed query plus a mutation appended": {"query": am.QUERY + "\nmutation W { x }", "variables": good_body["variables"]},
+            "a bare mutation": {"query": "mutation { x }"},
+            "another query document": {"query": "query { viewer { login } }", "variables": {}},
+            "the fixed query with another repository": {"query": am.QUERY, "variables": {"owner": "x", "name": "r", "cursor": None}},
+            "the fixed query with an extra variable": {"query": am.QUERY, "variables": dict(good_body["variables"], x=1)},
+            "the fixed query with a non-string cursor": {"query": am.QUERY, "variables": dict(good_body["variables"], cursor=1)},
+            "a string body": am.QUERY,
+        }
+        refused_all = []
+        for name, body in negatives.items():
+            try:
+                api.call("POST", "/graphql", body)
+            except ValueError:
+                refused_all.append(name)
+        try:
+            api.call("GET", "/repos/o/r", {"x": 1})
+        except ValueError:
+            refused_all.append("a REST GET with a body")
+    finally:
+        urllib.request.urlopen = real_open
+    good = positive
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  positive control: the fixed query (cursor None or a string) and open_pulls "
+          f"reach the transport")
+    good = len(refused_all) == len(negatives) + 1 and sent == []
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  every other GraphQL document or body shape, including a query-plus-selected-"
+          f"mutation document, and a GET with a body, is refused with zero network calls: refused {len(refused_all)} "
+          f"of {len(negatives) + 1}; calls {len(sent)}")
+    src = (HERE.parent / "scripts" / "automerge.py").read_text()
+    good = 'startswith("query")' not in src and 'body["query"] != QUERY' in src
+    fails += not good
+    print(f"  {'ok  ' if good else 'FAIL'}  the guard compares the whole document, with no prefix or substring test")
+
     # Responses are parsed strictly: a duplicate key, NaN, or an overflowing number is refused.
     import io
     import urllib.request

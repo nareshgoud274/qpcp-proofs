@@ -77,15 +77,26 @@ query($owner: String!, $name: String!, $cursor: String) {
 
 
 class Api:
-    """Reads only: REST GETs, and GraphQL queries (a POST that reads). No write method exists."""
+    """Reads only: REST GETs without a body, and the one fixed GraphQL query open_pulls sends (a POST
+    that reads; see _the_fixed_query). No write method exists."""
     def __init__(self, token, repo):
         self.token, self.repo = token, repo
         self.owner, self.name = repo.split("/", 1)
 
+    def _the_fixed_query(self, body):
+        """True only for the one GraphQL request open_pulls makes: exactly the QUERY document (the same
+        string, compared whole, not by prefix), and variables that are exactly this repository's owner
+        and name and a cursor that is None or a string. No operationName or any other key: a document
+        is never parsed, so a different document, or a selected operation, is refused outright."""
+        if not isinstance(body, dict) or set(body) != {"query", "variables"} or body["query"] != QUERY:
+            return False
+        v = body["variables"]
+        return (isinstance(v, dict) and set(v) == {"owner", "name", "cursor"} and v["owner"] == self.owner
+                and v["name"] == self.name and (v["cursor"] is None or isinstance(v["cursor"], str)))
+
     def call(self, method, url, body=None):
         reading = (method == "GET" and body is None) or (
-            method == "POST" and url == "/graphql" and isinstance(body, dict)
-            and str(body.get("query", "")).lstrip().startswith("query"))
+            method == "POST" and url == "/graphql" and self._the_fixed_query(body))
         if not reading:
             raise ValueError(f"automerge.py only reads: refusing {method} {url}")
         if not url.startswith("https://"):
