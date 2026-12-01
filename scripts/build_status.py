@@ -274,17 +274,70 @@ PROPOSAL_LABEL = "proposed, not admitted"
 
 
 # ------------------------------------------------------------------ research records (display only)
-# Research records on main (research/map, research/notes) and the checks of them (research/checks),
-# shown on their own page. They are never proofs: they stay out of every count and credit total,
-# and the feed grants them no authority. A check counts for a record only if it names the record's
-# current path and blob; a check of an older revision does not.
+# Research records on main (research/map, research/notes) and the per-claim check reports of them
+# (research/checks), shown on their own page (REVIEW231). They are never proofs: they stay out of
+# every count and credit total, and the feed grants them no authority. What the page shows is
+# published per-claim reports bound to a record blob: not a certification of a checker's
+# independence or eligibility, not a whole-record outcome, and not specialist review.
+#
+#   - A report counts for a record only if it names the record's current path and blob, AND a claim
+#     the record itself declares. A report naming any other claim is shown as "names a claim the
+#     record does not have" and counts toward nothing. A record whose claims cannot be read has no
+#     coverage at all.
+#   - Reports are never merged by filename: two reports on one claim with different outcomes make
+#     that claim "disputed", and both are kept with their own links. Agreeing reports share one
+#     covered claim and keep their separate links.
+#   - A report is read only from unambiguous fields: "record:", "claim:" and "outcome for this
+#     claim:" must each start exactly one line, and the outcome must be one token. Anything else is
+#     "unreadable" (listed, never counted); prose cannot manufacture a verdict.
+#   - Attribution: the publisher (the author of the merged pull request that added the file) is
+#     not the author. A record's author is what it declares, labelled as a declaration, or
+#     "unavailable". A report's checker is what it declares (if it does), and the account whose
+#     commit added it; neither is ever shown as the record's author.
 RECORD_DIRS = (("research/map", "map entry"), ("research/notes", "note"))
+SPECIALIST = {"note": "agent-written research note, not reviewed by a specialist",
+              "map entry": "not reviewed by a specialist"}
 CLAIM_ID = re.compile(r"^\*\*((?:[A-Z][A-Za-z0-9]*-)?C\d+)\.", re.M)
-# Field names are written with or without bold ("record:" or "**record:**"), as the assignment
-# template and the published checks both do.
-CHECK_RECORD = re.compile(r"^(?:\*\*)?record:(?:\*\*)?\s*\[([^\]]+)\]\([^)]*\)\s*@\s*`([0-9a-f]{40})`", re.M)
-CHECK_CLAIM = re.compile(r"^(?:\*\*)?claim:(?:\*\*)?\s*([A-Za-z0-9-]+)\s*$", re.M)
-CHECK_OUTCOME = re.compile(r"^(?:\*\*)?outcome for this claim:(?:\*\*)?\s*\**\s*(confirmed|unsupported|refuted|unknown)", re.M)
+OUTCOMES = ("confirmed", "unsupported", "refuted", "unknown")
+
+
+def _field(name):
+    # "name:" or "**name:**" at the start of a line; the rest of the line is the value.
+    return re.compile(r"^(?:\*\*)?" + re.escape(name) + r":(?:\*\*)?[ \t]*(.*)$", re.M)
+
+
+F_RECORD, F_CLAIM, F_OUTCOME, F_CHECKER, F_PROVENANCE = (
+    _field("record"), _field("claim"), _field("outcome for this claim"), _field("checker"), _field("provenance"))
+V_RECORD = re.compile(r"^\[([^\]\s]+)\]\([^)\s]*\)\s*@\s*`([0-9a-f]{40})`\s*$")
+V_CLAIM = re.compile(r"^([A-Za-z0-9-]+)\s*$")
+V_OUTCOME = re.compile(r"^\**(" + "|".join(OUTCOMES) + r")\**(?=$|[\s\u2014\u2013.,;:-])")
+V_AUTHOR = re.compile(r"^\|\s*(?:Author|Author's account|Author\u2019s account)\s*\|\s*(.+?)\s*\|\s*$", re.M)
+V_AUTHOR_LINE = re.compile(r"^(?:\*\*)?Author(?:'s|\u2019s)? account:(?:\*\*)?[ \t]*(.+)$", re.M)
+
+
+def _one(rx, text):
+    m = rx.findall(text)
+    return m[0].strip() if len(m) == 1 else None
+
+
+def read_check(text):
+    """{record, recordBlob, claim, outcome, checker, provenance}, or a dict with "unreadable"."""
+    rec, claim, outcome = _one(F_RECORD, text), _one(F_CLAIM, text), _one(F_OUTCOME, text)
+    r = V_RECORD.match(rec or "")
+    c = V_CLAIM.match(claim or "")
+    o = V_OUTCOME.match(outcome or "")
+    out = {"record": r.group(1) if r else "", "recordBlob": r.group(2) if r else ""}
+    if not (r and c and o):
+        return dict(out, unreadable="record:, claim: and outcome for this claim: must each start exactly one line, "
+                                    "with one record link and blob, one claim id and one outcome token")
+    return dict(out, claim=c.group(1), outcome=o.group(1), checker=(_one(F_CHECKER, text) or "")[:120],
+                provenance=(_one(F_PROVENANCE, text) or "")[:200])
+
+
+def declared_author(text):
+    """What a record declares as its author (a declaration, never verified here), or ""."""
+    m = V_AUTHOR.search(text) or V_AUTHOR_LINE.search(text)
+    return m.group(1).strip()[:200] if m else ""
 
 
 def _committed(root, folder):
@@ -305,14 +358,10 @@ def _show(root, path):
 
 
 def read_research(root=ROOT):
-    """The research records committed on main, each with its claims and the checks bound to its blob."""
+    """The research records committed on main, each with its claims and the reports bound to its blob."""
     checks = []
     for path, blob in sorted(_committed(root, "research/checks").items()):
-        text = _show(root, path)
-        rec, claim, outcome = CHECK_RECORD.search(text), CHECK_CLAIM.search(text), CHECK_OUTCOME.search(text)
-        if rec and claim and outcome:
-            checks.append({"path": path, "blob": blob, "record": rec.group(1), "recordBlob": rec.group(2),
-                           "claim": claim.group(1), "outcome": outcome.group(1)})
+        checks.append(dict(read_check(_show(root, path)), path=path, blob=blob))
     out = []
     for folder, kind in RECORD_DIRS:
         for path, blob in sorted(_committed(root, folder).items()):
@@ -320,20 +369,51 @@ def read_research(root=ROOT):
             title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), Path(path).stem)
             claims = list(dict.fromkeys(CLAIM_ID.findall(text)))
             bound = [c for c in checks if c["record"] == path and c["recordBlob"] == blob]
+            rows = []
+            for c in bound:
+                row = {k: c[k] for k in ("path", "blob") }
+                if "unreadable" in c:
+                    row.update(status="unreadable")
+                else:
+                    row.update(claim=c["claim"], outcome=c["outcome"], checker=c["checker"],
+                               provenance=c["provenance"], status="counted" if c["claim"] in claims else "unknown claim")
+                rows.append(row)
             out.append({"path": path, "kind": kind, "title": title, "blob": blob, "claims": claims,
-                        "checks": [{"claim": c["claim"], "outcome": c["outcome"], "path": c["path"]} for c in bound]})
+                        "declaredAuthor": declared_author(text), "specialist": SPECIALIST[kind], "checks": rows})
     return out
 
 
 def research_label(r):
-    """"internal, unchecked", or what has been checked and the coverage."""
-    if not r["checks"]:
-        return "internal, unchecked"
-    order = {c: i for i, c in enumerate(r["claims"])}
-    done = sorted({c["claim"]: c["outcome"] for c in r["checks"]}.items(), key=lambda kv: order.get(kv[0], 1e9))
-    n = len(r["claims"])
-    cov = f"{len(done)} of {n} claims" + (" (partial)" if len(done) < n else "")
-    return "checked: " + ", ".join(f"{c} {o}" for c, o in done) + f"; coverage {cov}"
+    """The record's status: "published, unchecked", or the per-claim reports and their coverage.
+
+    Never a whole-record verdict: complete coverage, even all "confirmed", says only that every
+    declared claim has a report bound to this blob."""
+    claims = r.get("claims") or []
+    counted = [c for c in r.get("checks", []) if c.get("status") == "counted"]
+    extra = []
+    unknown = sum(c.get("status") == "unknown claim" for c in r.get("checks", []))
+    unreadable = sum(c.get("status") == "unreadable" for c in r.get("checks", []))
+    if unknown:
+        extra.append(f"{unknown} report{'s' if unknown > 1 else ''} name{'' if unknown > 1 else 's'} a claim "
+                     "the record does not have (not counted)")
+    if unreadable:
+        extra.append(f"{unreadable} report{'s' if unreadable > 1 else ''} unreadable (not counted)")
+    tail = "".join("; " + e for e in extra)
+    if not claims:
+        return "published, unchecked; its claims could not be read, so no report counts" + tail
+    if not counted:
+        return "published, unchecked" + tail
+    by = {}
+    for c in counted:
+        by.setdefault(c["claim"], [])
+        if c["outcome"] not in by[c["claim"]]:
+            by[c["claim"]].append(c["outcome"])
+    parts = [f"{k} {v[0]}" if len(v) == 1 else f"{k} disputed ({', '.join(v)})"
+             for k, v in sorted(by.items(), key=lambda kv: claims.index(kv[0]))]
+    n, k = len(claims), len(by)
+    if k < n:
+        return f"published, unchecked; check reports: {', '.join(parts)}; reports cover {k} of {n} claims (partial)" + tail
+    return f"published; check reports: {', '.join(parts)}; reports cover all {n} claims" + tail
 
 
 def read_tree(root=ROOT):
@@ -453,6 +533,22 @@ def verified_results(record):
         if it.get("verdict") == "ACCEPTED" and it.get("kind") in ("proof", "refutation"):
             out[(it["kind"], it["id"])] = it
     return out
+
+
+def research_row(r, tree, repo):
+    """One research record for the feed: links pinned to the feed's source commit; publisher, declared
+    author and each report's checker kept apart (REVIEW231)."""
+    commit = tree.get("commit", "")
+    pub = (tree.get("researchCredits") or {}).get(r["path"], {})
+    pin = (lambda p: f"https://github.com/{repo}/blob/{commit}/{p}") if repo and commit else (lambda p: "")
+    checks = []
+    for c in r.get("checks", []):
+        cp = (tree.get("researchCheckCredits") or {}).get(c["path"], {})
+        checks.append(dict(c, url=pin(c["path"]), addedBy=cp.get("commitAuthor", ""),
+                           publisher=cp.get("who", ""), prUrl=cp.get("prUrl", "")))
+    return dict(r, checks=checks, label=research_label(r), url=pin(r["path"]), commit=commit,
+                publisher=pub.get("who", ""), prUrl=pub.get("prUrl", ""),
+                author=("declared, unverified: " + r["declaredAuthor"]) if r.get("declaredAuthor") else "unavailable")
 
 
 def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=None, repo=""):
@@ -765,9 +861,7 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         "generated_at": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "count": count,
         # Research records: display only, outside every count and credit total (see read_research).
-        "research": [dict(r, label=research_label(r), author=(tree.get("researchCredits") or {}).get(r["path"], {}),
-                          url=f"https://github.com/{repo}/blob/{tree.get('commit', '')}/{r['path']}" if repo else "")
-                     for r in tree.get("research", [])],
+        "research": [research_row(r, tree, repo) for r in tree.get("research", [])],
         # Verdicts are as of this verified commit; `current` says whether it is main's newest.
         "verification": {
             "available": bool(record), "commit": rec_commit, "verifiedAt": (record or {}).get("verifiedAt", ""),
@@ -818,11 +912,17 @@ def main(argv):
         return (c.get("author") or {}).get("login") or name
     tree["credits"] = resolve_credits(added, lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of,
                                       previous_credits(previous))
-    # The author account of each research record: the same rule, from the commit that added it.
+    # Research records and their reports: the PUBLISHER is the author of the merged pull request that
+    # added the file (the same rule as proof credit). That is provenance, not authorship (REVIEW231):
+    # the record's author is what it declares, and a report's checker is the account whose commit added
+    # it (and what it declares), shown separately.
     tree["researchCredits"] = resolve_credits(added_commits(ROOT, [r["path"] for r in tree["research"]]),
-                                              lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of,
-                                              [r.get("author") for r in (previous or {}).get("research", [])
-                                               if isinstance(r.get("author"), dict)])
+                                              lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of)
+    check_added = added_commits(ROOT, [c["path"] for r in tree["research"] for c in r["checks"]])
+    tree["researchCheckCredits"] = {
+        p: dict(c, commitAuthor=author_of(check_added[p]))
+        for p, c in resolve_credits(check_added, lambda sha: api(f"/commits/{sha}/pulls", token, repo),
+                                    author_of).items()}
     open_pulls = api("/pulls?state=open", token, repo)
     for p in open_pulls[:MAX_FEED]:
         p["files"] = api(f"/pulls/{p['number']}/files", token, repo)
