@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volumes ledger · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Volumes ledger</h1>
+  <p class="lede">A navigation index of the numbered propositions, lemmas, theorems and corollaries in the
+    <a href="volumes.html">research volumes</a>: where each one is, and what the document itself says about it.</p>
+
+  <ul class="sans small">
+    <li><b>Agent-written; unverified; not reviewed by a specialist.</b> Every row is an item of an internal,
+      agent-written manuscript. A row is not a result, a proof, an admitted step or an opportunity to verify.</li>
+    <li><b>Document-stated status (unverified).</b> The status column quotes the document's own words about an
+      item. Those words are the document's claims, not review outcomes.</li>
+    <li><b>Formal statements.</b> A step listed under a row states that item, or a narrower part of it, in Lean
+      (steps.json, after the usual admission). "Proved" means only that Lean accepted the step's proof in the
+      latest verification record, under the project's draft definitions. A proof of a part, a special case or an
+      algebraic core does not establish the item. A full claim, formalised and proved, is still a formal statement
+      only: its correspondence to the source and its mathematics are not reviewed by a specialist.</li>
+    <li><b>Not a measure.</b> Remarks, definitions, hypotheses, examples and unnumbered claims are not listed, so
+      the rows are no denominator for anything. Nothing on this page adds to the proved steps or to anyone's
+      credit.</li>
+  </ul>
+  <p class="small sans">Source PDF SHA-256: <span class="mono" id="ledger-sha256"></span>
+    (<a href="volumes/ledger.json">ledger.json</a>, <a href="volumes/ledger.csv">ledger.csv</a>)</p>
+  <p class="muted small sans" id="load-note" aria-live="polite">Loading…</p>
+  <nav class="sans small" id="volume-links" aria-label="Volumes"></nav>
+  <div id="ledger"></div>
+</main>
+<footer id="site-footer"></footer>
+
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  var Q = window.QPCP, el = Q.el;
+  Q.chrome("volumes.html");
+  var PDF = "volumes/quantum_pcp_research_volumes_I_VII_openai_agents.pdf";
+  var SHA = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc";
+  var ROW_LABEL = "agent-written; unverified; not reviewed by a specialist";
+  // The same words and rule as build_status.py (volumes_scope, volumes_formal_line); tests compare them.
+  var FULL_PROVED = "full claim formalised and proved — formal statement only; not specialist-reviewed";
+  var PART_PROVED = "proved — this does not verify the source claim";
+  var RELATIONS = ["full statement", "special case", "consequence", "core inequality", "conditional statement"];
+  var PART = /^[a-z][a-z0-9 ()-]{0,39}$/;
+  var note = document.getElementById("load-note");
+  document.getElementById("ledger-sha256").textContent = SHA;
+
+  function scopeOf(relation, part) {
+    if (RELATIONS.indexOf(relation) < 0 || typeof part !== "string" || !PART.test(part)) return null;
+    if (relation === "full statement") return part === "whole" ? "full claim" : "part: " + part;
+    var words = relation === "core inequality" ? "algebraic core" : relation;
+    return part === "whole" ? words : words + ", part: " + part;
+  }
+  function formalLine(f, stepsById) {
+    if (!f || typeof f.step !== "string") return null;
+    var scope = scopeOf(f.relation, f.part);
+    var st = Object.prototype.hasOwnProperty.call(stepsById, f.step) ? stepsById[f.step] : null;
+    if (scope === null || !st) return null;
+    var v = st.verified;
+    var proved = f.proved === true && st.status === "proved" && !!v && !!v.path && !!v.blob;
+    if (!proved) return f.step + " — " + scope + " — not proved";
+    if (scope === "full claim") return f.step + " — " + FULL_PROVED;
+    return f.step + " (" + scope + ") " + PART_PROVED;
+  }
+
+  function render(ledger, feed) {
+    var stepsById = {}, formal = {};
+    // An older feed without volumesFormal says nothing about formal statements: show them as unavailable.
+    var known = !!feed && Array.isArray(feed.volumesFormal);
+    if (known) {
+      feed.steps.forEach(function (st) { stepsById[st.id] = st; });
+      feed.volumesFormal.forEach(function (f) {
+        var line = formalLine(f, stepsById);
+        if (line !== null && typeof f.ledgerId === "string") (formal[f.ledgerId] = formal[f.ledgerId] || []).push([f.step, line]);
+      });
+    }
+    var box = document.getElementById("ledger"), links = document.getElementById("volume-links"), table = null;
+    ledger.rows.forEach(function (r) {
+      if (!table || table.getAttribute("data-volume") !== r.volume) {
+        links.appendChild(Q.link("#volume-" + r.volume, "Volume " + r.volume));
+        links.appendChild(document.createTextNode(" "));
+        box.appendChild(el("h2", { id: "volume-" + r.volume, text: "Volume " + r.volume }));
+        table = el("table", { class: "sans small", "data-volume": r.volume }, [el("tr", null, [
+          el("th", { text: "Item" }), el("th", { text: "Pages" }),
+          el("th", { text: "Document-stated status (unverified)" }), el("th", { text: "Formal statements" })])]);
+        box.appendChild(table);
+      }
+      var pages = el("td", null, [Q.link(PDF + "#page=" + r.pdfPage, "PDF p. " + r.pdfPage),
+        el("br"), el("span", { class: "muted", text: "printed p. " + r.printedPage })]);
+      var status = el("details", null, [el("summary", { text: "document-stated status (unverified)" }),
+        el("p", { text: r.documentStatus })]);
+      var lines = formal[r.id] || [];
+      var cell = lines.length ? el("ul", null, lines.map(function (x) {
+        return el("li", null, [Q.link(Q.stepUrl(x[0]), x[0]), document.createTextNode(x[1].slice(x[0].length))]);
+      })) : el("span", { class: "muted", text: known ? "no formal mapping recorded" : "formal statements unavailable" });
+      table.appendChild(el("tr", { id: r.id }, [
+        el("td", null, [el("b", { class: "mono", text: r.id }), document.createTextNode(" " + r.kind + " " + r.number + ". "),
+          el("span", { text: r.title }), el("br"), el("span", { class: "muted", text: ROW_LABEL })]),
+        pages, el("td", null, [status]), el("td", null, [cell])]));
+    });
+  }
+
+  Q.getJson("volumes/ledger.json", 600000).then(function (ledger) {
+    if (!ledger || ledger.schema !== "qpcp-volumes-ledger/1" || ledger.pdfSha256 !== SHA || !Array.isArray(ledger.rows)) {
+      throw new Error("bad ledger");
+    }
+    return Q.loadVerifiedStatus().then(function (feed) {
+      note.textContent = "Formal statements as of the record's verification. " + Q.stamp(feed.generated_at);
+      render(ledger, feed);
+    }, function () {
+      note.textContent = "The record could not be read: formal statements are unavailable, and none is shown as proved.";
+      render(ledger, null);
+    });
+  }).catch(function () { Q.fail(note); });
+})();
+</script>
+</body>
+</html>

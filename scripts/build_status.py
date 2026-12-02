@@ -253,9 +253,10 @@ def label_of(step):
 
 # steps.json "derivedFrom" (optional): the claim of the research volumes I to VII (an internally
 # generated manuscript, identified by the SHA-256 of its PDF) that a founding step states, in whole or
-# in a named part, and how (the review vocabulary of REVIEW265). Recorded so that the site can later
-# LIST which volume claims have a verified formal counterpart, never as a percentage. Not yet shown or
-# counted anywhere: tests/test_admissions.py validates every entry with derivation_of.
+# in a named part, and how (the review vocabulary of REVIEW265). tests/test_admissions.py validates every
+# entry with derivation_of. The feed lists them as "volumesFormal" (volumes_formal), joined with each step's
+# status, for the volumes ledger page: a list, never a count or a percentage, and outside every count, credit
+# and program total.
 VOLUMES_SOURCE = "research-volumes-I-VII"
 VOLUMES_SHA256 = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc"
 DERIVED_RELATIONS = ("full statement", "special case", "consequence", "core inequality", "conditional statement")
@@ -282,6 +283,59 @@ def derivation_of(step):
           and isinstance(d["part"], str) and DERIVED_PART.fullmatch(d["part"])
           and d["relation"] in DERIVED_RELATIONS)
     return {k: (list(v) if isinstance(v, list) else v) for k, v in d.items()} if ok else None
+
+
+def volumes_formal(steps, status_of):
+    """[{ledgerId, step, part, relation, proved}] for each step whose derivedFrom is valid (derivation_of),
+    sorted by step. Computed from steps.json and the verification record only: the feed never reads the
+    volumes or their ledger. The ledger page joins the entries with the ledger's rows in the browser, so an
+    item that is not a ledger id is shown nowhere. `proved` is the step's own status in this feed
+    ("proved": the verification record accepts its file on main), never anything else. One entry per step:
+    nothing is added up across steps or parts."""
+    out = []
+    for s in steps:
+        d = derivation_of(s)
+        if d:
+            out.append({"ledgerId": d["item"], "step": s["id"], "part": d["part"], "relation": d["relation"],
+                        "proved": status_of.get(s["id"]) == "proved"})
+    return sorted(out, key=lambda e: e["step"])
+
+
+# How the ledger page words a formal entry (the page mirrors this exactly; tests compare
+# the two). Only a proved "full statement" of the "whole" item may say "full claim"; anything narrower, or
+# anything unproved, says so, and no line calls a source claim checked.
+VOLUMES_FULL_PROVED = "full claim formalised and proved — formal statement only; not specialist-reviewed"
+VOLUMES_PART_PROVED = "proved — this does not verify the source claim"
+
+
+def volumes_scope(relation, part):
+    """The scope words for a (relation, part): "full claim" only for a full statement of the whole item."""
+    if relation not in DERIVED_RELATIONS or not isinstance(part, str) or not DERIVED_PART.fullmatch(part):
+        return None
+    if relation == "full statement":
+        return "full claim" if part == "whole" else f"part: {part}"
+    words = "algebraic core" if relation == "core inequality" else relation
+    return words if part == "whole" else f"{words}, part: {part}"
+
+
+def volumes_formal_line(entry, steps_by_id):
+    """The page's line for one volumesFormal entry of a feed, or None to show nothing. The step must be in
+    the same feed, and counts as proved only if that feed shows it proved with its verified file (the
+    site's own rule, site.js enforceVerified) and the entry says proved."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("step"), str):
+        return None
+    scope = volumes_scope(entry.get("relation"), entry.get("part"))
+    step = steps_by_id.get(entry["step"])
+    if scope is None or not isinstance(step, dict):
+        return None
+    v = step.get("verified")
+    proved = (entry.get("proved") is True and step.get("status") == "proved"
+              and isinstance(v, dict) and bool(v.get("path")) and bool(v.get("blob")))
+    if not proved:
+        return f"{entry['step']} — {scope} — not proved"
+    if scope == "full claim":
+        return f"{entry['step']} — {VOLUMES_FULL_PROVED}"
+    return f"{entry['step']} ({scope}) {VOLUMES_PART_PROVED}"
 
 
 def admission_of(step, root):
@@ -633,6 +687,10 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         s["deps"] = [{"id": d, "status": state_of.get(d, "unknown")} for d in s["deps"]]
         s["background"] = [{"id": d, "status": state_of.get(d, "unknown")} for d in s["background"]]
 
+    # The volumes' claims that steps state (steps.json derivedFrom), with each step's status: a list for the
+    # ledger page, outside every count, credit and program total.
+    out_volumes = volumes_formal(tree["steps"], state_of)
+
     out_programs = [{
         "id": p["id"], "title": p["title"], "open": p.get("open") is True,
         "goal": p.get("goal", ""), "wanted": p.get("wanted", ""),
@@ -752,6 +810,7 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
         "openPullCount": len(open_pulls),
         "programs": out_programs,
         "steps": out_steps,
+        "volumesFormal": out_volumes,
         "people": people,
         "proposals": out_proposals[:MAX_FEED],
         "mandates": out_mandates,
