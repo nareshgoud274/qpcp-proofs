@@ -414,8 +414,8 @@ def test_card():
     check("2. a proposal's card: State L701, Proposal #701, and no Closes",
           p["title"] == "State L701" and p["body"] == "Proposal #701" and p["path"] == "QPCP/Lemmas/L701.lean"
           and "Closes #" not in p["text"], p)
-    check("2. the feed says how many statement reviewers are listed",
-          doc["accepting"] == {"proofs": True, "refutations": True,
+    check("2. the feed says contributed statements are not accepted, and how many (legacy) statement reviewers are listed",
+          doc["accepting"] == {"proofs": True, "refutations": True, "statements": False,
                                "statementReviewers": len(json.loads((ROOT / "reviewers.json").read_text()))}, doc["accepting"])
     page = (ROOT / "docs" / "step.html").read_text()
     check("2. the step page shows the feed's card text and has no card of its own making",

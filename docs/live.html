@@ -17,7 +17,7 @@
   <p class="small sans muted">Lemmas someone has claimed. A claim lapses after 24 hours without activity.</p>
   <ul class="feed" id="working"></ul>
 
-  <h2>Awaiting statement review</h2>
+  <h2>Proposed, not admitted</h2>
   <p class="small sans muted">Proposed lemmas. Each needs a contributor other than its proposer to confirm that the Lean statement says what the plain sentence says. <a href="how.html">How to review</a>.</p>
   <ul class="feed" id="proposals"></ul>
 
@@ -64,7 +64,8 @@
           el("span", { class: "what" }, [
             el("span", { class: "mono", text: p.id + " " }), Q.link(p.prUrl || p.url, p.title),
             el("span", { class: "muted", text: p.user ? " · proposed by " + p.user : "" }),
-            el("span", { class: "tag " + (p.prUrl ? "warn" : ""), text: p.prUrl ? "needs a reviewer" : "statement not yet submitted" })
+            el("span", { class: "tag", text: typeof p.label === "string" && p.label ? p.label : "proposed, not admitted" }),
+            el("span", { class: "tag", text: p.prUrl ? "statement submitted" : "statement not yet submitted" })
           ])
         ]);
       }), "No proposals are waiting.", d.count.proposals);
