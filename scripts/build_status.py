@@ -306,6 +306,73 @@ def admission_of(step, root):
 PROPOSAL_LABEL = "proposed, not admitted"
 
 
+# ------------------------------------------------------------------ research records (display only)
+# Research records on main (research/map, research/notes) and the check reports in research/checks,
+# shown on their own page. They are never proofs: they stay out of every count and credit total, and the
+# feed grants them no authority.
+#
+# MARKDOWN IS NOT AN AUTHORITY FOR COUNTING (REVIEW231 round 4). No claim inventory, report field,
+# outcome, coverage, dispute or record-to-report binding is read from Markdown: a line-oriented reader
+# cannot tell a real claim or field from one in a code fence, an HTML comment, a table or a look-alike,
+# so any such reading could advertise an incomplete or conflicting inventory as covered. Until a
+# canonical, versioned structured form exists, every record shows COVERAGE_UNAVAILABLE.
+#
+# What is shown, all display only: for a record, its title (its first "# " line, or the file name), its
+# kind, its declared author (labelled "declared, unverified: ...", or "unavailable"), its publisher (the
+# author of the merged pull request that added the file; provenance, not authorship), its blob and a
+# link pinned to the feed's commit, and the specialist line. For a check report, its path, blob, pinned
+# link, the account whose commit added it and its publisher. Reports are listed on their own and are
+# NOT bound to a record: a binding read from the report's Markdown would be the same unanchored reading
+# as above, so the reader follows the pinned link to see what the report says it covers.
+RECORD_DIRS = (("research/map", "map entry"), ("research/notes", "note"))
+REPORT_DIR = "research/checks"
+SPECIALIST = {"note": "agent-written research note, not reviewed by a specialist",
+              "map entry": "not reviewed by a specialist"}
+COVERAGE_UNAVAILABLE = "coverage unavailable: no canonical claim inventory or report"
+V_AUTHOR = re.compile(r"^\|\s*(?:Author|Author's account|Author’s account)\s*\|\s*(.+?)\s*\|\s*$", re.M)
+V_AUTHOR_LINE = re.compile(r"^(?:\*\*)?Author(?:'s|’s)? account:(?:\*\*)?[ \t]*(.+)$", re.M)
+
+
+def declared_author(text):
+    """What a record declares as its author: displayed as a declaration, never verified, never counted."""
+    m = V_AUTHOR.search(text) or V_AUTHOR_LINE.search(text)
+    return m.group(1).strip()[:200] if m else ""
+
+
+def _committed(root, folder):
+    """{path: blob} of the committed .md files directly in `folder` at HEAD."""
+    r = subprocess.run(["git", "-C", str(root), "ls-tree", "HEAD", "--", folder + "/"],
+                       capture_output=True, text=True, check=True)
+    out = {}
+    for line in r.stdout.splitlines():
+        meta, path = line.split("\t", 1)
+        if path.endswith(".md") and meta.split()[1] == "blob":
+            out[path] = meta.split()[2]
+    return out
+
+
+def _show(root, path):
+    return subprocess.run(["git", "-C", str(root), "show", f"HEAD:{path}"], capture_output=True, text=True,
+                          check=True).stdout
+
+
+def read_research(root=ROOT):
+    """The research records committed on main: path, kind, title, blob, declared author, specialist line."""
+    out = []
+    for folder, kind in RECORD_DIRS:
+        for path, blob in sorted(_committed(root, folder).items()):
+            text = _show(root, path)
+            title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), Path(path).stem)
+            out.append({"path": path, "kind": kind, "title": title[:200], "blob": blob,
+                        "declaredAuthor": declared_author(text), "specialist": SPECIALIST[kind]})
+    return out
+
+
+def read_research_reports(root=ROOT):
+    """The check reports committed on main: path and blob only. Their content is never read."""
+    return [{"path": path, "blob": blob} for path, blob in sorted(_committed(root, REPORT_DIR).items())]
+
+
 def read_tree(root=ROOT):
     """Everything the status needs from the working tree."""
     def load(name, default):
@@ -339,6 +406,8 @@ def read_tree(root=ROOT):
         "proofs": git_files(root, "QPCP/Proofs"),
         "refutations": git_files(root, "QPCP/Refutations"),
         "lemmaFiles": git_files(root, "QPCP/Lemmas"),
+        "research": read_research(root),
+        "researchReports": read_research_reports(root),
         "commit": subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
                                  text=True, check=True).stdout.strip(),
     }
@@ -422,6 +491,28 @@ def verified_results(record):
         if it.get("verdict") == "ACCEPTED" and it.get("kind") in ("proof", "refutation"):
             out[(it["kind"], it["id"])] = it
     return out
+
+
+def _pinner(tree, repo):
+    commit = tree.get("commit", "")
+    return (lambda p: f"https://github.com/{repo}/blob/{commit}/{p}") if repo and commit else (lambda p: "")
+
+
+def research_row(r, tree, repo):
+    """One research record for the feed: a link pinned to the feed's source commit; publisher and declared
+    author kept apart; coverage always unavailable (no claim or outcome is read from Markdown)."""
+    pub = (tree.get("researchCredits") or {}).get(r["path"], {})
+    return dict(r, coverage=COVERAGE_UNAVAILABLE, url=_pinner(tree, repo)(r["path"]), commit=tree.get("commit", ""),
+                publisher=pub.get("who", ""), prUrl=pub.get("prUrl", ""),
+                author=("declared, unverified: " + r["declaredAuthor"]) if r.get("declaredAuthor") else "unavailable")
+
+
+def research_report_row(c, tree, repo):
+    """One check report for the feed: its path, blob, pinned link, the account whose commit added it and
+    its publisher. Not bound to a record, and no outcome or claim is read from it."""
+    cp = (tree.get("researchCheckCredits") or {}).get(c["path"], {})
+    return dict(c, url=_pinner(tree, repo)(c["path"]), commit=tree.get("commit", ""),
+                addedBy=cp.get("commitAuthor", ""), publisher=cp.get("who", ""), prUrl=cp.get("prUrl", ""))
 
 
 def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=None, repo=""):
@@ -733,6 +824,10 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
     return {
         "generated_at": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "count": count,
+        # Research records and check reports: display only, outside every count and credit total, and no
+        # coverage (see read_research).
+        "research": [research_row(r, tree, repo) for r in tree.get("research", [])],
+        "researchReports": [research_report_row(c, tree, repo) for c in tree.get("researchReports", [])],
         # Verdicts are as of this verified commit; `current` says whether it is main's newest.
         "verification": {
             "available": bool(record), "commit": rec_commit, "verifiedAt": (record or {}).get("verifiedAt", ""),
@@ -783,6 +878,17 @@ def main(argv):
         return (c.get("author") or {}).get("login") or name
     tree["credits"] = resolve_credits(added, lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of,
                                       previous_credits(previous))
+    # Research records and their reports: the PUBLISHER is the author of the merged pull request that
+    # added the file (the same rule as proof credit). That is provenance, not authorship (REVIEW231):
+    # the record's author is what it declares (unverified), and for a report the account whose commit
+    # added it is shown separately from its publisher.
+    tree["researchCredits"] = resolve_credits(added_commits(ROOT, [r["path"] for r in tree["research"]]),
+                                              lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of)
+    check_added = added_commits(ROOT, [c["path"] for c in tree["researchReports"]])
+    tree["researchCheckCredits"] = {
+        p: dict(c, commitAuthor=author_of(check_added[p]))
+        for p, c in resolve_credits(check_added, lambda sha: api(f"/commits/{sha}/pulls", token, repo),
+                                    author_of).items()}
     open_pulls = api("/pulls?state=open", token, repo)
     for p in open_pulls[:MAX_FEED]:
         p["files"] = api(f"/pulls/{p['number']}/files", token, repo)
