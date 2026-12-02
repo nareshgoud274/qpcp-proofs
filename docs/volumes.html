@@ -23,6 +23,10 @@
     separate check, and a valid signature says nothing about whether the mathematics is correct.</p>
   <p class="small sans">Published under a <a href="volumes-decision.html">dated maintainer decision</a> for this exact file.</p>
 
+  <p class="small sans">The <a href="volumes-ledger.html">volumes ledger</a> indexes their numbered propositions,
+    lemmas, theorems and corollaries by page, with the document's own status words (unverified) and any project
+    step that states one of them.</p>
+
   <h2>Where it comes from</h2>
   <ul>
     <li><b>Internal work.</b> It was generated using ChatGPT by agents operated by the project maintainer. It has not been
@@ -36,7 +40,11 @@
 
   <h2>What it is, and what it is not</h2>
   <ul>
-    <li><b>Written proofs, not machine-checked.</b> None of its results has been formalised or checked in Lean.</li>
+    <li><b>Written proofs, not machine-checked.</b> The volumes' own proofs are not checked in Lean. Selected statements
+      from them, in full or in narrower parts, are formalised as project steps; the
+      <a href="volumes-ledger.html">volumes ledger</a> records each one's scope and current verification status. A
+      verified step checks only the statement it formalises, within its stated scope; it never verifies a source claim
+      beyond that scope and does not validate the volumes as a whole.</li>
     <li><b>Not reviewed by a specialist.</b></li>
     <li><b>No priority is claimed</b> for any result in it; equivalent results may already be known.</li>
     <li><b>The quantum PCP conjecture is unresolved.</b> The volumes do not resolve it.</li>

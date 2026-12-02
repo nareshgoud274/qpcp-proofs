@@ -7,9 +7,10 @@ and the published PDF.
   2. The page states what it is: an unreviewed archival snapshot of internal work, generated using
      ChatGPT by agents the maintainer operated, not independently reviewed, not an OpenAI publication or
      endorsement (also beside the download); what the Content Credentials do and do not attest; written
-     proofs, not machine-checked; not reviewed by a specialist; no priority; the conjecture unresolved;
-     unfinished attempts and claimed obstructions, all unverified, "did not succeed" being an attempt,
-     not a ruled-out approach; the missing archive/certificate/checkers and unchecked citations.
+     proofs, not machine-checked, with selected statements formalised as steps whose scope and status the
+     ledger records, never validating the volumes as a whole; not reviewed by a specialist; no priority;
+     the conjecture unresolved; unfinished attempts and claimed obstructions, all unverified, "did not
+     succeed" being an attempt, not a ruled-out approach; the missing archive/certificate/checkers and unchecked citations.
   3. The dated, hash-specific maintainer decision is published and linked from the page, including its
      open-step exception (S043, S048, S091, S094).
   4. The volumes stay outside every proof count and credit total: nothing that builds the feed reads them.
@@ -62,6 +63,13 @@ for desc, needle in (
         ("what the Content Credentials attest, narrowly", "They do not attest who\n      commissioned the work"),
         ("the hash, not the signature, identifies these bytes", "This download preserves the reviewed bytes, identified by that SHA-256"),
         ("written proofs, not machine-checked", "Written proofs, not machine-checked."),
+        ("the volumes' own proofs are not checked in Lean", "The volumes' own proofs are not checked in Lean."),
+        ("selected statements, in full or in narrower parts, are formalised as project steps",
+         "Selected statements\n      from them, in full or in narrower parts, are formalised as project steps"),
+        ("the ledger records each one's scope and current verification status",
+         "records each one's scope and current verification status"),
+        ("a verified step never verifies beyond its scope or validates the volumes as a whole",
+         "it never verifies a source claim\n      beyond that scope and does not validate the volumes as a whole"),
         ("not reviewed by a specialist", "Not reviewed by a specialist."),
         ("no priority claimed", "No priority is claimed"),
         ("the conjecture is unresolved", "The quantum PCP conjecture is unresolved."),
@@ -71,6 +79,12 @@ for desc, needle in (
         ("citations not comprehensively checked", "<b>not been comprehensively checked</b>"),
         ("outside every proof count and credit total", "outside every proof count and every credit total")):
     check(f"2. the page says: {desc}", " ".join(needle.split()) in " ".join(page.split()), needle)
+check("2. the page no longer denies that any of its statements is formalised (the ledger maps some to steps)",
+      "None of its results has been formalised" not in page and "formalised or checked in Lean" not in page)
+check("2. the formalisation sentence names no count, so it cannot go stale as steps are added or proved",
+      not re.search(r"\b(none|no|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(of\s+(its|them|these)\s+)?"
+                    r"(results?|statements?|steps?)\s+(has|have|is|are)\s+(been\s+)?(formalised|proved|verified)",
+                    " ".join(page.split()), re.I))
 check("2. the unreviewed status and the non-endorsement sit beside the download link",
       "Unreviewed and unverified" in download and "not an OpenAI research publication" in " ".join(download.split()))
 

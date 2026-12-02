@@ -611,10 +611,18 @@ proof text, ever.
   `inequality` or `sharpness`) and `relation` (`full statement`, `special case`,
   `consequence`, `core inequality` or `conditional statement`, relative to that
   part). `build_status.derivation_of` validates it and `tests/test_admissions.py`
-  checks every entry. It is not shown or counted yet; a later site change may
-  list which volume claims have a verified formal counterpart, as a list and
-  never as a percentage, and an item counts as covered in full only when every
-  part is. The admission record gives the same provenance in words.
+  checks every entry. The feed lists it as `volumesFormal` (each entry with the
+  step's own proved status, outside every count and credit total) and the
+  volumes ledger page (`docs/volumes-ledger.html`) shows it beside the item's
+  row: a list, never a count or a percentage. Only a proved `full statement`
+  of part `whole` reads "full claim formalised and proved"; a proved part,
+  special case, consequence, core inequality or conditional statement reads
+  "proved — this does not verify the source claim". The feed is built
+  from steps.json and the verification record only; the page joins it with
+  the ledger (`docs/volumes/ledger.json`, made by
+  `scripts/volumes_ledger.py`) in the browser, so an `item` that is not a
+  ledger id is shown on no row. The admission
+  record gives the same provenance in words.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.
