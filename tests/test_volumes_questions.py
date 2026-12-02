@@ -11,7 +11,14 @@
      rejection effect, and calligraphic 𝓡_x, the decoding channel, kept distinct; the root over the
      whole A-term; in (22) one C over the whole sum), and no other row shows a formula: text outside
      those two formula fields has no relation, root, sum or trace symbol, and a row with an omitted
-     formula carries "formula not yet checked against the PDF page".
+     formula carries, visibly on the page, "formula held: not yet checked against the rendered PDF page".
+  4a. The decoding channel / decoder of I-2, II-3 and IV-4 produces a normalized decoded state, in the
+     question, the definition list and the gloss; no row offers a map that can shrink or discard the
+     state (trace-nonincreasing, subnormalized, postselected) as a reading of it (specialist-brief review).
+  5a. Short question cards keep inherited premises and uncertainty: the NO-side condition in I-2 and
+     II-3, VI-1..VI-5 as one compatible family, VII-13 written out in full with its overlap with VII-11.
+  6a. An empty list renders as "no additional modelling choice identified in this row" (definitions)
+     and, on a too-vague row, "unspecified (unknown)" (quantitative choices), never "none listed".
   5. The flags match the reviewed by-combination sets of the input report.
   6. No row appears in steps, status or any count: steps.json and every builder, workflow, Lean file
      and research record never name the questions, and no row id is a step id.
@@ -33,7 +40,7 @@ PAGE = ROOT / "docs" / "volumes-questions.html"
 PDF = ROOT / "docs" / "volumes" / "quantum_pcp_research_volumes_I_VII_openai_agents.pdf"
 SHA = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc"
 LABEL = "unformalised research question; unproved; may be false"
-NOTE = "formula not yet checked against the PDF page"
+NOTE = "formula held: not yet checked against the rendered PDF page"
 EQ25 = "Tr(R_x \U0001D4E1_x(ρ)) ≤ c₁ Tr(B_x ρ) + c₂ √Tr(A_x ρ)"
 EQ22 = "Tr(R_x \U0001D4E1_x(ρ)) ≤ C (Tr(B_x ρ) + √Tr(A_x ρ))"
 fails = 0
@@ -86,11 +93,32 @@ check("4. no other row shows a formula", all(r["formula"] is None for r in rows 
 MATH = re.compile(r"[≤≥=<>√Σ‖†]|Tr\(")
 bad = [(r["id"], k) for r in rows for k, v in r.items() if k != "formula" and MATH.search(json.dumps(v, ensure_ascii=False))]
 check("4. text outside the two formula fields has no relation, root, sum or trace symbol", not bad, bad)
-check("4. a row with an omitted formula says it was not yet checked against the PDF page",
+check("4. a row with an omitted formula says the formula is held, not yet checked against the rendered PDF page",
       all(r["formulaNote"] == (NOTE if r["formulaNotChecked"] else "") for r in rows))
 check("4. the formula glosses keep the two objects apart",
-      all("an operator" in by[i]["formula"]["words"] and "a map on states" in by[i]["formula"]["words"]
+      all("an operator" in by[i]["formula"]["words"] and "normalized decoded state" in by[i]["formula"]["words"]
           for i in ("I-2", "II-3")) and "whole sum" in by["II-3"]["formula"]["words"])
+WEAK = re.compile(r"trace-non|nonincreasing|subnormali|postselect|positive map|map on states", re.I)
+for i in ("I-2", "II-3", "IV-4"):
+    r = by[i]
+    check(f"4a. {i}: the channel produces a normalized decoded state (question and definition list)",
+          "normalized decoded state" in r["question"] and any("normalized decoded state" in x for x in r["needsDefinitions"]))
+    check(f"4a. {i}: no weakened reading of the channel is offered",
+          not WEAK.search(json.dumps(r, ensure_ascii=False)), WEAK.findall(json.dumps(r, ensure_ascii=False)))
+check("4a. the page explains that a map that can shrink or discard the state is not an admissible reading",
+      "normalized decoded state" in page and "is not an admissible reading" in page)
+check("4. the held-formula note is rendered visibly (a note paragraph), not only stored",
+      'var HELD = "formula held: not yet checked against the rendered PDF page"' in page
+      and 'el("p", { class: "note" }, [el("b", { text: HELD' in page)
+check("5a. I-2 and II-3 keep the NO-side condition and the uncertainty",
+      all("NO instances" in by[i]["question"] and "may be no" in by[i]["question"] for i in ("I-2", "II-3")))
+check("5a. VI-1..VI-5 each say they are one of five parts of one compatible family",
+      all("one compatible family" in by[f"VI-{k}"]["question"] for k in range(1, 6)))
+check("5a. VII-13 is written out in full and shows its overlap with VII-11",
+      not by["VII-13"]["question"].startswith("As ") and "VII-11" in by["VII-13"]["question"]
+      and "overlaps VII-11" in by["VII-13"]["title"])
+check("5a. rows that build on another row restate its premises",
+      all("not yet designed" in by["IV-3"]["question"] and "fixed family" in by["IV-5"]["question"] for _ in [0]))
 
 combos = {
     (True, False, False): {"I-1", "IV-1"},
@@ -135,6 +163,13 @@ text = raw.decode("utf-8")
 check("7. the data's text has none of those words either", not words.search(text), words.findall(text))
 check("7. the page shows no count and no credit",
       not re.search(r"\b48\b|rows\.length|\bcount|credit", script))
+check("6a. empty lists render as 'no additional modelling choice identified' / 'unspecified (unknown)', never 'none listed'",
+      'var NO_DEFS = "no additional modelling choice identified in this row"' in page
+      and 'var UNKNOWN_QUANT = "unspecified (unknown)"' in page
+      and 'r.tooVague === true ? UNKNOWN_QUANT : NO_QUANT' in page and "none listed" not in page
+      and "admissible now" not in page)
+check("2/3. no stale or overclaiming process statements (#273 open, supersession for free)",
+      not re.search(r"#273|for free", page + text))
 INTERNAL = re.compile(r"OPEN-TARGETS|REVIEW|vol\.txt|[Ee]arlier row|see §1|§2 of|Basis")
 check("7. no row points at internal review files", not INTERNAL.search(text), INTERNAL.findall(text))
 check("7. no email address or account name", not re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", page + text)

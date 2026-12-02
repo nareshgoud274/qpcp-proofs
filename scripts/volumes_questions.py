@@ -10,8 +10,8 @@ Rules enforced here (tests/test_volumes_questions.py checks the output too):
   - every row has every field, a unique id, and a label built from one fixed text;
   - a formula appears only in a row's "formula" field, and only for Volume I eq. (25) (row I-2) and
     Volume II eq. (22) (row II-3), both read from rendered PDF pages. Every other formula is omitted
-    and named in "formulaNotChecked", which the page shows as "formula not yet checked against the
-    PDF page".
+    and named in "formulaNotChecked", which the page shows visibly as "formula held: not yet checked
+    against the rendered PDF page".
 
 Usage: volumes_questions.py [<output-path>]   (default: docs/volumes/questions.json)
 """
@@ -28,7 +28,7 @@ SHA = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc"
 SCHEMA = "qpcp-volumes-questions/1"
 LABEL = "unformalised research question; unproved; may be false"
 NOT_A_THEOREM = "not a theorem"
-FORMULA_NOTE = "formula not yet checked against the PDF page"
+FORMULA_NOTE = "formula held: not yet checked against the rendered PDF page"
 VOLUMES = ("I", "II", "III", "IV", "V", "VI", "VII")
 # The only formulas shown, each read from a rendered page of the PDF.
 FORMULA_ROWS = {"I-2": "(25)", "II-3": "(22)"}

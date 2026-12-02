@@ -37,12 +37,12 @@
       "pdfPage": "23",
       "printedPage": "19",
       "title": "A decoding channel satisfying eq. (25)",
-      "question": "For the A_x and B_x of a construction of the Hypothesis 6.1 type, is there a decoding channel (a map on states, written calligraphic 𝓡_x; it need not be efficient) such that, for every physical state and with one globally consistent decoded witness, the rejection probability of a sound amplified QMA verifier (its rejection effect, an operator written italic R_x) in the decoded state is bounded as in eq. (25)?",
+      "question": "Take A_x and B_x from a construction of the Hypothesis 6.1 type: normalized local Hamiltonians built by a classical polynomial-time map from a QMA-complete problem. Is there a decoding channel, written calligraphic 𝓡_x (a channel taking each physical state to a normalized decoded state, one globally consistent decoded witness common to all local tests; it need not be efficient), such that, for every physical state, the rejection effect of a sound amplified QMA verifier (an operator, written italic R_x) in the decoded state is bounded as in eq. (25)? The bound gives soundness only if, on NO instances, every decoded witness is still rejected with probability bounded away from zero; YES completeness must separately lie below the derived constant. The source does not fix the physical model of the channel, and the answer may be no.",
       "sourceWording": "A more operational way to approach it is to construct a decoding channel 𝓡_x and prove, for every physical state, (25)",
       "wouldGive": "On the same page the source derives, if every decoded NO witness is rejected with probability at least s₀, a constant lower bound on the energy of the mixture F_x of A_x and B_x. YES completeness must separately lie below that constant. The source calls this \"another formulation of the robustness target, not an independently constructed verifier\".",
       "tried": "Not stated beyond the sufficiency calculation.",
       "needsDefinitions": [
-        "the decoding channel (the class of map is not chosen by the source)",
+        "the decoding channel: a channel producing a normalized decoded state, common to all local tests (its precise physical model is to be settled through the qualified-definition process)",
         "mixed states",
         "an amplified QMA verifier",
         "the verifier's rejection effect (an operator between 0 and the identity)",
@@ -60,7 +60,7 @@
         "pdfPage": "23",
         "printedPage": "19",
         "text": "Tr(R_x 𝓡_x(ρ)) ≤ c₁ Tr(B_x ρ) + c₂ √Tr(A_x ρ)",
-        "words": "The rejection effect of the verifier (italic R_x, an operator), in the decoded state produced by the decoding channel (calligraphic 𝓡_x, a map on states), is at most c₁ times the B-energy plus c₂ times the square root of the A-energy. The square root covers the whole A-energy. c₁ and c₂ are two separate positive constants.",
+        "words": "The rejection effect of the verifier (italic R_x, an operator), in the normalized decoded state produced by the decoding channel (calligraphic 𝓡_x, a channel on physical states), is at most c₁ times the B-energy plus c₂ times the square root of the A-energy. The square root covers the whole A-energy. c₁ and c₂ are two separate positive constants.",
         "checkedAgainst": "rendered PDF page 23"
       },
       "formulaNotChecked": [],
@@ -130,7 +130,7 @@
       "pdfPage": "24",
       "printedPage": "20",
       "title": "One amplification round with a gain factor above one (\"intermediate theorem to aim for\")",
-      "question": "For one fixed amplification parameter, is there a local replacement that preserves the input class, gives an output energy at least a fixed factor greater than one times the input energy (up to a small error, below a fixed cap), works for all system sizes with a uniform polynomial encoding, and has an upper bound compatible with tiny but nonzero YES energy?",
+      "question": "Starting from a QMA-hard promise in the input class, for one fixed amplification parameter, is there a local replacement that preserves the input class, gives on every instance an output energy at least a fixed factor greater than one times the input energy (up to a small error, below a fixed cap), works for all system sizes with a uniform polynomial encoding, and has an upper bound compatible with tiny but nonzero YES energy? The source reports that no such replacement was obtained, and the answer may be no.",
       "sourceWording": "No such replacement was obtained here.",
       "wouldGive": "It \"would permit the bootstrap theorem\" (Proposition 3.6).",
       "tried": "Not stated beyond \"not obtained\".",
@@ -154,7 +154,7 @@
       "formulaNotChecked": [
         "eq. (14)"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "I-6",
@@ -163,7 +163,7 @@
       "pdfPage": "24",
       "printedPage": "20",
       "title": "A uniform all-state profile bound for an actual amplification output family (Priority 3)",
-      "question": "For the actual output family of an amplification construction, does every state satisfy a uniform lower bound on its violation profile (eq. (16)), with constants that do not collapse as the instance grows?",
+      "question": "For the actual output family of an amplification construction (normalized projector Hamiltonians; the family is not yet fixed), does every physical state satisfy a uniform lower bound on its violation profile (eq. (16)), with constants that do not collapse as the instance grows? The answer may be no.",
       "sourceWording": "",
       "wouldGive": "A constant lower bound on the ground energy (Volume I §4.1). That abstract implication is a much smaller statement than this question.",
       "tried": "Proposition 4.1: a support-count argument cannot work, and a guarantee on the profile at zero alone gives no bound.",
@@ -182,7 +182,7 @@
         "eq. (16)",
         "the target profile bound"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "I-7",
@@ -191,7 +191,7 @@
       "pdfPage": "24",
       "printedPage": "20",
       "title": "Repair to exact satisfaction for an actual output family",
-      "question": "For an actual output family, can every state of energy e be converted into one that exactly satisfies all checks except a weight bounded by a fixed power of e, with uniform constants?",
+      "question": "For an actual normalized output family (not yet fixed), can every physical state of energy e be converted into one that exactly satisfies all checks except a weight bounded by a fixed power of e, with uniform constants? The source shows the constant must diverge in a small-angle example, and the answer may be no.",
       "sourceWording": "",
       "wouldGive": "A lower bound on the energy in terms of the combinatorial violation (Volume I §4.1).",
       "tried": "In the small-angle example of Proposition 4.1 the required constant must diverge as the angle tends to zero.",
@@ -209,7 +209,7 @@
       "formulaNotChecked": [
         "the §4.1 repair bound"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "I-8",
@@ -413,12 +413,12 @@
       "pdfPage": "45",
       "printedPage": "16",
       "title": "A structured energetic BNZ upgrade: the all-state inequality (22)",
-      "question": "On the actual fault-tolerant tensor-network family of Bafna, Nguyen and Zhang, is there an input-dependent decoder (a map on states, written calligraphic 𝓡_x) and a locally measurable rejection test B_x (an operator) such that, for every physical state, with a constant C and a common decoded state, the amplified QMA rejection effect (a separate operator, written italic R_x) in the decoded state is bounded as in eq. (22)?",
+      "question": "On the actual output instances of the fault-tolerant tensor-network family of Bafna, Nguyen and Zhang, with A_x and B_x its normalized local terms, is there an input-dependent decoder, written calligraphic 𝓡_x (a channel taking each physical state to a normalized decoded state, common to all local tests), and a locally measurable rejection test B_x (an operator) such that, for every physical state and with one constant C, the amplified QMA rejection effect (a separate operator, written italic R_x) in the decoded state is bounded as in eq. (22)? The bound gives soundness only if, on NO instances, the decoded state is still rejected with probability bounded away from zero; normalization after nonunitary filters must be accounted for. A correct generic trace inequality alone would not settle the all-state result for this construction, and the answer may be no.",
       "sourceWording": "A concrete target is an input-dependent decoder 𝓡_x and locally measurable rejection test B_x satisfying, for every physical state, (22)",
       "wouldGive": "Not stated directly. §6.1: \"The right goal is now an additional property of the actual output instances, not a generic theorem about combinatorial energy.\" A correct generic trace inequality alone would not settle the all-state result for this construction.",
       "tried": "\"A universal combinatorial repair statement has now been ruled out even at a fixed two-projector alphabet\" (Theorem 2.1).",
       "needsDefinitions": [
-        "the decoder (a map on states)",
+        "the decoder: a channel producing a normalized decoded state, common to all local tests (its precise physical model is to be settled through the qualified-definition process)",
         "mixed states",
         "the BNZ fault-tolerant tensor-network family",
         "the QMA verifier's rejection effect",
@@ -437,7 +437,7 @@
         "pdfPage": "43",
         "printedPage": "14",
         "text": "Tr(R_x 𝓡_x(ρ)) ≤ C (Tr(B_x ρ) + √Tr(A_x ρ))",
-        "words": "The amplified QMA rejection effect (italic R_x, an operator), in the decoded state produced by the decoder (calligraphic 𝓡_x, a map on states), is at most C times the sum of the B-energy and the square root of the A-energy. The one constant C multiplies the whole sum, and the square root covers the whole A-energy.",
+        "words": "The amplified QMA rejection effect (italic R_x, an operator), in the normalized decoded state produced by the decoder (calligraphic 𝓡_x, a channel on physical states), is at most C times the sum of the B-energy and the square root of the A-energy. The one constant C multiplies the whole sum, and the square root covers the whole A-energy.",
         "checkedAgainst": "rendered PDF page 43"
       },
       "formulaNotChecked": [],
@@ -468,7 +468,7 @@
       "formulaNotChecked": [
         "the §6.1 postselection bound"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "III-1",
@@ -501,7 +501,7 @@
         "the conditions of Corollary 6.5",
         "the ratio threshold of Theorem 5.1"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "III-2",
@@ -595,7 +595,7 @@
       "formulaNotChecked": [
         "the ratio threshold of Theorem 5.1"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "IV-2",
@@ -625,7 +625,7 @@
       "formulaNotChecked": [
         "eq. (9)"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "IV-3",
@@ -634,7 +634,7 @@
       "pdfPage": "79",
       "printedPage": "14",
       "title": "A uniform sparse right-inverse or weighted repair inequality",
-      "question": "Does a uniform sparse right-inverse or weighted repair inequality hold for the actual family of row IV-2, without a global normal-form expansion?",
+      "question": "For the actual family of row IV-2 (a signed-Pauli encoding of an amplified QMA verifier with a non-hyperfinite active graph and a constant relative promise; that family is not yet designed), does a uniform sparse right-inverse or weighted repair inequality hold, without a global normal-form expansion? The inequality is not displayed in the source, and the answer may be no.",
       "sourceWording": "a uniform sparse right-inverse or weighted repair inequality for the actual family, without a global normal-form expansion",
       "wouldGive": "An intermediate result toward row IV-2.",
       "tried": "Not stated.",
@@ -661,13 +661,13 @@
       "pdfPage": "79",
       "printedPage": "14",
       "title": "A clockless energetic fault interface",
-      "question": "For a structured fault-tolerant tensor-network family, is the rejection probability of the ideal verifier (its rejection effect, an operator), evaluated on the decoder's output (the decoder is a map on states), bounded for every state of local energy density ε by the ideal verifier's error plus a modulus g(ε) that tends to zero uniformly in circuit depth and size, while respecting coherent faults and a common witness and handling temporal concentration beyond the average bound (19)?",
+      "question": "For a structured fault-tolerant tensor-network family encoding an ideal QMA verifier, is the rejection probability of the ideal verifier (its rejection effect, an operator), evaluated on the decoder's output (the decoder is a channel taking each physical state to a normalized decoded state, with a common witness), bounded for every physical state of local energy density ε by the ideal verifier's error plus a modulus g(ε) that tends to zero uniformly in circuit depth and size, while respecting coherent faults and handling temporal concentration beyond the average bound (19)? Soundness on NO instances needs the decoded output to stay a normalized witness of the ideal verifier. The family is not yet fixed, and the answer may be no.",
       "sourceWording": "prove that arbitrary physical states with local energy density ε have decoded output rejection bounded by the ideal verifier error plus a modulus g(ε) …",
       "wouldGive": "It \"could bypass the signed-Pauli ratio obstruction entirely\".",
       "tried": "\"Not implied by the combinatorial amplifier or adversarial per-layer fault tolerance alone.\" Proposition 5.2: the average bound (19) loses a factor. \"No proof of either hardness source has been obtained.\"",
       "needsDefinitions": [
         "fault-tolerant tensor-network families",
-        "the decoder (a map on states)",
+        "the decoder: a channel producing a normalized decoded state with a common witness (its precise physical model is to be settled through the qualified-definition process)",
         "the ideal verifier and its rejection effect (an operator)",
         "mixed states",
         "local energy density",
@@ -685,7 +685,7 @@
         "eq. (19)",
         "the loss factor of Proposition 5.2"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "IV-5",
@@ -694,7 +694,7 @@
       "pdfPage": "79",
       "printedPage": "14",
       "title": "Alphabet reduction after IV-4",
-      "question": "After row IV-4, can alphabet reduction be done, either through an actual local Pauli shared-center structure or by a different proof, under the earlier volumes' relative-gain and normalization checks?",
+      "question": "After a clockless energetic fault interface (row IV-4) is in place for a fixed family, can alphabet reduction be done, either through an actual local Pauli shared-center structure or by a different proof, while keeping the NO-side energy gap, the normalization and the earlier volumes' relative-gain checks? The target is not specified further in the source, and the answer may be no.",
       "sourceWording": "Then address alphabet reduction, either through an actual local Pauli shared-center structure or by a different proof.",
       "wouldGive": "Not stated.",
       "tried": "Not stated.",
@@ -790,7 +790,7 @@
         "eq. (20)",
         "eq. (34)"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "V-4",
@@ -988,7 +988,7 @@
       "formulaNotChecked": [
         "the parent Hamiltonian and its rotation matrix (§8)"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "VII-3",
@@ -1161,7 +1161,7 @@
       "formulaNotChecked": [
         "the cut-and-replace energy bound"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "VII-10",
@@ -1170,7 +1170,7 @@
       "pdfPage": "268",
       "printedPage": "91",
       "title": "The success-weighted comparison (112) and surjectivity for the distributed construction",
-      "question": "For the encoding map W of the Bafna–Nguyen–Zhang distributed construction, does the success-weighted comparison eq. (112) between the bad-view projectors and the compressed raw Hamiltonian hold, and is W onto all candidate low-energy states?",
+      "question": "For the encoding map W of the Bafna–Nguyen–Zhang distributed construction, does the success-weighted comparison eq. (112) between the bad-view projectors and the compressed raw Hamiltonian hold, and is W onto all candidate low-energy states, so that NO instances keep an energy lower bound for every physical state? The answer may be no.",
       "sourceWording": "That comparison and all-state coverage remain unproved for the distributed construction.",
       "wouldGive": "Proposition 31.4 gives an operator comparison; if W is onto, the source says this is all-state energetic soundness with a constant NO-energy lower bound and no global postselection lower bound needed.",
       "tried": "\"The new decoders establish neither (112) … nor surjectivity.\" The matrix implication of Proposition 31.4 is a separate, smaller statement.",
@@ -1191,7 +1191,7 @@
         "eq. (112)",
         "the comparison of Proposition 31.4"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "VII-11",
@@ -1200,7 +1200,7 @@
       "pdfPage": "268",
       "printedPage": "91",
       "title": "The compressed edge/output lower bound (109) for grouped vertex projectors",
-      "question": "On the product of the vertex kernels, does the compressed edge/output lower bound eq. (109) hold with a positive constant, for the grouped vertex projectors?",
+      "question": "For the Bafna–Nguyen–Zhang grouped vertex projectors, on the product of the vertex kernels, does the compressed edge/output lower bound eq. (109) hold with a positive constant, uniformly as the local dimension grows? The answer may be no.",
       "sourceWording": "Proving (109) for this computational edge problem is the remaining task.",
       "wouldGive": "Proposition 30.1 then gives a full-space operator lower bound.",
       "tried": "Independent edge repairs can disturb neighbouring kernels (a three-qubit example). A full-space gap does not bound the compressed spectrum (a three-state example).",
@@ -1220,7 +1220,7 @@
         "eq. (109)",
         "the bound of Proposition 30.1"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     },
     {
       "id": "VII-12",
@@ -1247,8 +1247,8 @@
       "section": "§34.2 (also the end of §33)",
       "pdfPage": "267-268",
       "printedPage": "90-91",
-      "title": "The missing grouped computational inequality and an energetic analysis of the general grouped BNZ parent",
-      "question": "As row VII-11 (with which it overlaps), together with a computationally sound readout, a fixed-alphabet composition and an energetic analysis of the general grouped parent.",
+      "title": "The missing grouped computational inequality and an energetic analysis of the general grouped BNZ parent (overlaps VII-11)",
+      "question": "For the general grouped Bafna–Nguyen–Zhang parent Hamiltonian: does the grouped computational inequality hold (this overlaps row VII-11, eq. (109)), together with a computationally sound readout, a fixed-alphabet composition and an energetic analysis giving a NO-side energy lower bound for every physical state? The inequality is not displayed at this place in the source, and the answer may be no.",
       "sourceWording": "supplies neither the missing grouped computational inequality nor a general upper bound on quantum PCP promise gaps",
       "wouldGive": "Not stated.",
       "tried": "For the isotropic chain, the source finds that preserving a fixed contrast forces the raw gap and the averaged-parent gap to shrink as the chain grows.",
@@ -1264,7 +1264,7 @@
       "formulaNotChecked": [
         "the gap bounds for the isotropic chain (end of §33)"
       ],
-      "formulaNote": "formula not yet checked against the PDF page"
+      "formulaNote": "formula held: not yet checked against the rendered PDF page"
     }
   ]
 }
