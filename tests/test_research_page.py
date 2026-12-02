@@ -209,6 +209,10 @@ check("6. the page shows exactly the unavailable text for coverage, and reads no
 check("6. the page separates Publisher from Author and shows each report's adding account",
       "<th>Publisher</th>" in page and "<th>Author</th>" in page and "<th>Added by</th>" in page and "c.addedBy" in script)
 
+check("the page says the earlier automatic 'C1 confirmed, C3 confirmed' display was withdrawn as an unsupported "
+      "computation, not that the reports were retracted",
+      'id="withdrawn-display"' in page and "unsupported computation" in page and "were not retracted" in page)
+
 hermetic_git.self_check(Path(__file__).resolve(), check)
 print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")
 sys.exit(1 if fails else 0)
