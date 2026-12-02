@@ -33,6 +33,7 @@
     ["live.html", "Live"],
     ["updates.html", "Updates"],
     ["reports.html", "Reports"],
+    ["volumes.html", "Research volumes"],
     ["how.html", "How it works"],
     ["contributors.html", "Contributors"],
     ["about.html", "What this is and is not"],
