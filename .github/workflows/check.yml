@@ -288,6 +288,9 @@ jobs:
       - name: Actions and elan are pinned
         run: python3 -I tests/test_pins.py
 
+      - name: The elan installer retries the pinned download only (bounded; checksum and install never retried)
+        run: python3 -I tests/test_install_elan_retry.py
+
       - name: The research-intake validator, report-only, against a stand-in API (#176, PR C)
         run: python3 -I tests/test_research_intake.py
 
