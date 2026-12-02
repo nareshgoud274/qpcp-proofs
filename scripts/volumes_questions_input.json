@@ -8,7 +8,7 @@
       "section": "§7.1 (hypothesis in §6.1)",
       "pdfPage": "23",
       "printedPage": "19",
-      "title": "Hypothesis 6.1, uniform robust checking (\"the main target\")",
+      "title": "Hypothesis 6.1, uniform robust checking (\"The main target\")",
       "question": "Is there a classical polynomial-time map from a QMA-complete problem to pairs of normalized local Hamiltonians A_x and B_x such that every YES instance has a state with zero A-energy and B-energy at most a, and on every NO instance every physical state has one common repair density r for which its A-energy is at least s times r and its B-energy is at least b minus L times the square root of r, with all constants uniform in the input and the system size?",
       "sourceWording": "Weights and matrix entries can be produced to polynomial precision, and the constants are uniform in x and system size.",
       "wouldGive": "Theorem 6.2, established in the source only conditionally on this hypothesis: an optimized robust-mixture bound, that is, a constant-gap compiler.",
@@ -33,7 +33,7 @@
       "printedPage": "19",
       "title": "A decoding channel satisfying eq. (25)",
       "question": "Take A_x and B_x from a construction of the Hypothesis 6.1 type: normalized local Hamiltonians built by a classical polynomial-time map from a QMA-complete problem. Is there a decoding channel, written calligraphic 𝓡_x (a channel taking each physical state to a normalized decoded state, one globally consistent decoded witness common to all local tests; it need not be efficient), such that, for every physical state, the rejection effect of a sound amplified QMA verifier (an operator, written italic R_x) in the decoded state is bounded as in eq. (25)? The bound gives soundness only if, on NO instances, every decoded witness is still rejected with probability bounded away from zero; YES completeness must separately lie below the derived constant. The source does not fix the physical model of the channel, and the answer may be no.",
-      "sourceWording": "A more operational way to approach it is to construct a decoding channel 𝓡_x and prove, for every physical state, (25)",
+      "sourceWording": "A more operational way to approach it is to construct a decoding channel 𝓡_x and prove, for every physical state, … (25)",
       "formula": {
         "equation": "(25)",
         "pdfPage": "23",
@@ -65,10 +65,10 @@
       "section": "§7.1",
       "pdfPage": "23",
       "printedPage": "19",
-      "title": "A repair bound for output observables (\"a tractable intermediate question\")",
+      "title": "A repair bound for output observables (\"A tractable intermediate question\")",
       "question": "For some fixed structured tensor-network or fault-tolerant computation family, do coherent low-energy states satisfy a repair bound on the output observables, with constants independent of circuit depth?",
       "sourceWording": "Start with a fixed structured tensor-network or fault-tolerant computation family. Prove a repair bound only for its output observables …",
-      "wouldGive": "\"Substantive progress even before full alphabet reduction.\"",
+      "wouldGive": "In the source's words, it \"would be substantive progress even before full alphabet reduction\".",
       "tried": "Lemma 5.4 rules out trace-norm proximity of the whole state to the code space at constant normalized coercivity. The circuit construction of [ABN24] is motivation only and \"does not settle this target\".",
       "needsDefinitions": [
         "tensor-network or fault-tolerant computation families",
@@ -93,7 +93,7 @@
       "title": "A low-loss reducer after amplification (Priority 2)",
       "question": "Is there a reducer with fixed output locality and dimension, constant-factor size growth, adequate completeness and an effective soundness factor above one after normalization, sound against entangled states of its auxiliary registers, giving the accounting invariant of Proposition 3.6?",
       "sourceWording": "Its outstanding object is a reducer with fixed output locality and dimension, constant-factor size growth, adequate completeness, …",
-      "wouldGive": "The reducer that \"the quantum route needs\" for \"a comparable accounting invariant, precisely as in proposition 3.6\".",
+      "wouldGive": "The reducer that \"The quantum route needs\" for \"a comparable accounting invariant, precisely as in proposition 3.6\".",
       "tried": "\"Equivalence on honest encoded states is not soundness.\" Iterating an arbitrary polynomial-size reduction fails (Volume I §7.4 ledger).",
       "needsDefinitions": [
         "reductions",
@@ -118,11 +118,11 @@
       "section": "§7.2",
       "pdfPage": "24",
       "printedPage": "20",
-      "title": "One amplification round with a gain factor above one (\"intermediate theorem to aim for\")",
+      "title": "One amplification round with a gain factor above one (\"Intermediate theorem to aim for\")",
       "question": "Starting from a QMA-hard promise in the input class, for one fixed amplification parameter, is there a local replacement that preserves the input class, gives on every instance an output energy at least a fixed factor greater than one times the input energy (up to a small error, below a fixed cap), works for all system sizes with a uniform polynomial encoding, and has an upper bound compatible with tiny but nonzero YES energy? The source reports that no such replacement was obtained, and the answer may be no.",
       "sourceWording": "No such replacement was obtained here.",
       "wouldGive": "It \"would permit the bootstrap theorem\" (Proposition 3.6).",
-      "tried": "Not stated beyond \"not obtained\".",
+      "tried": "Not stated beyond the source's report that no such replacement was obtained.",
       "needsDefinitions": [
         "an amplification round",
         "the input class",
@@ -219,10 +219,10 @@
       "section": "§7.3",
       "pdfPage": "24",
       "printedPage": "20",
-      "title": "The \"missing bridge\" of Figure 2",
+      "title": "The \"Missing bridge\" of Figure 2",
       "question": "Is there a construction with all-state energetic soundness, constant local dimension, compatible completeness and controlled cumulative description size at once, leading to fixed-locality, constant-density-gap QMA-hardness?",
-      "sourceWording": "all-state energetic soundness + constant local dimension + compatible completeness + controlled cumulative description size",
-      "wouldGive": "The desired conclusion. Figure 2 is \"a dependency map, not an implication theorem\".",
+      "sourceWording": "all-state energetic soundness + constant local dimension compatible completeness + controlled cumulative description size",
+      "wouldGive": "The desired conclusion. Figure 2 is \"A dependency map, not an implication theorem\".",
       "tried": "Not stated.",
       "needsDefinitions": [
         "QMA-hardness",
@@ -288,7 +288,7 @@
       "printedPage": "21",
       "title": "Logical width under extensive perturbations",
       "question": "Does a logical-width suppression result hold for extensive perturbations?",
-      "sourceWording": "only in the small-total-norm stabilizer regime; extensive perturbations remain outside it",
+      "sourceWording": "Theorem 5.5 suppresses that width in the small-total-norm stabilizer regime. Extensive perturbations remain outside its scope.",
       "wouldGive": "Not stated.",
       "tried": "Using a weak perturbation to restore logical width; Theorem 5.5 covers only the small-total-norm stabilizer regime.",
       "needsDefinitions": [
@@ -311,9 +311,9 @@
       "printedPage": "21",
       "title": "Matching decoder guarantees for the interactive-code substitution",
       "question": "Do the cited codes supply the decoder guarantees the interactive-code substitution needs? (The decoder here is a code decoder, not a decoding channel on states.)",
-      "sourceWording": "The interactive-code substitution was left conditional on matching decoder guarantees",
+      "sourceWording": "the interactive-code substitution was left conditional on matching decoder guarantees",
       "wouldGive": "Not stated.",
-      "tried": "Not stated. The source notes that \"the recent code claims were not fully proof-audited\".",
+      "tried": "Not stated. The source notes: \"The recent code claims were not fully proof-audited\".",
       "needsDefinitions": [
         "interactive codes",
         "decoder guarantees"
@@ -381,7 +381,7 @@
       "printedPage": "16",
       "title": "A structured energetic BNZ upgrade: the all-state inequality (22)",
       "question": "On the actual output instances of the fault-tolerant tensor-network family of Bafna, Nguyen and Zhang, with A_x and B_x its normalized local terms, is there an input-dependent decoder, written calligraphic 𝓡_x (a channel taking each physical state to a normalized decoded state, common to all local tests), and a locally measurable rejection test B_x (an operator) such that, for every physical state and with one constant C, the amplified QMA rejection effect (a separate operator, written italic R_x) in the decoded state is bounded as in eq. (22)? The bound gives soundness only if, on NO instances, the decoded state is still rejected with probability bounded away from zero; normalization after nonunitary filters must be accounted for. A correct generic trace inequality alone would not settle the all-state result for this construction, and the answer may be no.",
-      "sourceWording": "A concrete target is an input-dependent decoder 𝓡_x and locally measurable rejection test B_x satisfying, for every physical state, (22)",
+      "sourceWording": "A concrete target is an input-dependent decoder 𝓡_x and locally measurable rejection test B_x satisfying, for every physical state, … (22)",
       "formula": {
         "equation": "(22)",
         "pdfPage": "43",
@@ -441,7 +441,7 @@
       "printedPage": "15",
       "title": "QMA-hardness of a bounded-degree signed Pauli family with a constant relative promise (establish or refute)",
       "question": "Is a bounded-degree signed Pauli family with a constant relative promise, preserving local representatives of the noncommuting quotient by the radical, QMA-hard? Either answer is the target.",
-      "sourceWording": "Establish or refute QMA-hardness … while preserving local representatives of the noncommuting quotient by the radical.",
+      "sourceWording": "establish or refute QMA-hardness … while preserving local representatives of the noncommuting quotient by the radical.",
       "wouldGive": "A positive answer that also meets the conditions of Corollary 6.5 \"would yield a complete proof of the stated Hamiltonian qPCP conjecture\". A structural theorem would instead rule out that class under a noncollapse assumption.",
       "tried": "Theorem 5.1 places promises with a wide enough separation between the two thresholds in PromiseNP.",
       "needsDefinitions": [
@@ -474,7 +474,7 @@
       "question": "For some structured Pauli algebra, is there a local normal form in which the central signs stay classical and every quantum generator has constant support?",
       "sourceWording": "an appropriate structured Pauli algebra",
       "wouldGive": "Not stated.",
-      "tried": "\"General symplectic elimination is not such a theorem.\"",
+      "tried": "In the source's words, \"general symplectic elimination is not such a theorem\".",
       "needsDefinitions": [
         "Pauli algebras",
         "normal forms"
@@ -560,7 +560,7 @@
       "question": "Is there a signed-Pauli encoding of an already amplified QMA verifier whose active graph is non-hyperfinite, whose canonical promise has constant relative separation outside the known stabilizer-rounding easy regime, and whose shared-center penalty obeys eq. (9), with the relative promise also established?",
       "sourceWording": "Design a signed-Pauli encoding of an already amplified QMA verifier whose active graph is non-hyperfinite, whose canonical promise has constant relative separation (but is not in the known stabilizer-rounding easy regime), and whose shared-center penalty obeys (9).",
       "wouldGive": "One of \"two precise, mathematically testable interfaces\" for \"the hardness source\" (row IV-1).",
-      "tried": "\"A local realization alone is insufficient.\" Theorem 5.1 shows why padding a verifier clock does not suffice.",
+      "tried": "\"A local realization alone is insufficient\". Theorem 5.1 shows why padding a verifier clock does not suffice.",
       "needsDefinitions": [
         "signed-Pauli encodings of a verifier",
         "hyperfiniteness",
@@ -613,7 +613,7 @@
       "question": "For a structured fault-tolerant tensor-network family encoding an ideal QMA verifier, is the rejection probability of the ideal verifier (its rejection effect, an operator), evaluated on the decoder's output (the decoder is a channel taking each physical state to a normalized decoded state, with a common witness), bounded for every physical state of local energy density ε by the ideal verifier's error plus a modulus g(ε) that tends to zero uniformly in circuit depth and size, while respecting coherent faults and handling temporal concentration beyond the average bound (19)? Soundness on NO instances needs the decoded output to stay a normalized witness of the ideal verifier. The family is not yet fixed, and the answer may be no.",
       "sourceWording": "prove that arbitrary physical states with local energy density ε have decoded output rejection bounded by the ideal verifier error plus a modulus g(ε) …",
       "wouldGive": "It \"could bypass the signed-Pauli ratio obstruction entirely\".",
-      "tried": "\"Not implied by the combinatorial amplifier or adversarial per-layer fault tolerance alone.\" Proposition 5.2: the average bound (19) loses a factor. \"No proof of either hardness source has been obtained.\"",
+      "tried": "In the source's words, \"This is not implied by the combinatorial amplifier or adversarial per-layer fault tolerance alone.\" Proposition 5.2: the average bound (19) loses a factor. \"No proof of either hardness source has been obtained.\"",
       "needsDefinitions": [
         "fault-tolerant tensor-network families",
         "the decoder: a channel producing a normalized decoded state with a common witness (its precise physical model is to be settled through the qualified-definition process)",
@@ -709,7 +709,7 @@
       "printedPage": "14",
       "title": "Avoid or control global reweighting",
       "question": "For general corruptions, do a transcript-conditional moment bound (Definition 5.1), or a stronger pointwise likelihood comparison, and an exponential ideal output tail hold, so that on NO instances the outcome laws equal the tilted marginal of Theorem 5.2?",
-      "sourceWording": "The decisive unsolved work is hypothesis (ii).",
+      "sourceWording": "The decisive unsolved work is hypothesis (ii), in a construction that also escapes the structural obstruction.",
       "wouldGive": "With hypotheses (i) and (iii) of §6.2, the energy lower bound eq. (34) of the source. With strict separation and a polynomial-time QMA reduction with fixed dimension and locality, the source says \"this would prove qPCP\".",
       "tried": "The rare-transcript construction rules out relying on unconditional local-stochastic noise alone. Proposition 5.3 covers only independent randomized readout.",
       "needsDefinitions": [
@@ -894,7 +894,7 @@
       "question": "Does small energy of the rotated parent Hamiltonian of §8 obstruct the full Born-distribution factorization condition in every Clifford frame, uniformly over ancillary registers?",
       "sourceWording": "turn small energy of such a parent into an obstruction to the full Born-distribution factorization condition in every Clifford frame, uniformly over ancillary registers",
       "wouldGive": "It would obstruct the hybrid certificate route of §8.",
-      "tried": "The two-copy block-swap equations fail for general diagonal-phase hybrids. Pseudorandom phase states rule out assuming a copy-only tester. \"No lower bound against all Clifford bases or all purifying ancillas is claimed.\"",
+      "tried": "The two-copy block-swap equations fail for general diagonal-phase hybrids. Pseudorandom phase states rule out assuming a copy-only tester. The source adds that \"no lower bound against all Clifford bases or all purifying ancillas is claimed\".",
       "needsDefinitions": [
         "Clifford frames",
         "Born-distribution factorization",
@@ -1054,7 +1054,7 @@
       "printedPage": "91",
       "title": "An energetic, fixed-alphabet gap from the Section 28 coding interface",
       "question": "Is there an all-state energetic composition at fixed alphabet from the Section 28 coding interface?",
-      "sourceWording": "its resulting gap is combinatorial and its alphabet grows with the input size",
+      "sourceWording": "Its resulting gap is combinatorial and its alphabet grows with the input size",
       "wouldGive": "Not stated beyond the completion of the positive route.",
       "tried": "qLTC soundness does not control wrong logical values. Cut-and-replace gives an energy that shrinks with the time depth. The sufficient operator condition of §28.3 is not a unique complete target.",
       "needsDefinitions": [
@@ -1080,9 +1080,9 @@
       "printedPage": "91",
       "title": "The success-weighted comparison (112) and surjectivity for the distributed construction",
       "question": "For the encoding map W of the Bafna–Nguyen–Zhang distributed construction, does the success-weighted comparison eq. (112) between the bad-view projectors and the compressed raw Hamiltonian hold, and is W onto all candidate low-energy states, so that NO instances keep an energy lower bound for every physical state? The answer may be no.",
-      "sourceWording": "That comparison and all-state coverage remain unproved for the distributed construction.",
+      "sourceWording": "that comparison and all-state coverage remain unproved for the distributed construction.",
       "wouldGive": "Proposition 31.4 gives an operator comparison; if W is onto, the source says this is all-state energetic soundness with a constant NO-energy lower bound and no global postselection lower bound needed.",
-      "tried": "\"The new decoders establish neither (112) … nor surjectivity.\" The matrix implication of Proposition 31.4 is a separate, smaller statement.",
+      "tried": "\"The new decoders establish neither (112) … nor surjectivity onto all candidate low-energy states.\" The matrix implication of Proposition 31.4 is a separate, smaller statement.",
       "needsDefinitions": [
         "the BNZ distributed Hamiltonian",
         "the encoding map W and the raw Hamiltonian",
@@ -1108,7 +1108,7 @@
       "printedPage": "91",
       "title": "The compressed edge/output lower bound (109) for grouped vertex projectors",
       "question": "For the Bafna–Nguyen–Zhang grouped vertex projectors, on the product of the vertex kernels, does the compressed edge/output lower bound eq. (109) hold with a positive constant, uniformly as the local dimension grows? The answer may be no.",
-      "sourceWording": "Proving (109) for this computational edge problem is the remaining task.",
+      "sourceWording": "Proving (109) for this computational edge problem is the remaining task",
       "wouldGive": "Proposition 30.1 then gives a full-space operator lower bound.",
       "tried": "Independent edge repairs can disturb neighbouring kernels (a three-qubit example). A full-space gap does not bound the compressed spectrum (a three-state example).",
       "needsDefinitions": [
@@ -1136,8 +1136,8 @@
       "title": "Clarifying the transmission-boundary support convention",
       "question": "In reference [7], §8.2, is a transmission-adjacent Bell-filter box assigned to an edge or to its endpoint vertex?",
       "sourceWording": "The intended convention requires clarification",
-      "wouldGive": "Not stated. \"The abstract repair inequalities do not depend on it.\"",
-      "tried": "Not stated. The source adds: \"No refutation of the published theorem is claimed.\"",
+      "wouldGive": "Not stated. The source adds that \"the abstract repair inequalities do not depend on it\".",
+      "tried": "Not stated. The source adds that \"no refutation of the published theorem is claimed\".",
       "needsDefinitions": [],
       "needsQuantitativeChoices": [],
       "tooVague": true,

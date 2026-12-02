@@ -24,6 +24,12 @@
   <h2>How to read a row</h2>
   <ul class="sans small">
     <li><b>Volume and page:</b> where the question is, as the PDF page and the printed page number.</li>
+    <li><b>Source wording:</b> a short literal quotation from the source PDF, inside quotation marks, possibly from
+      a page other than the one listed for the row. "…" marks omitted text, including an omitted displayed formula.
+      Nothing inside the quotation marks is a paraphrase; any paraphrase is written outside them and attributed to
+      the source.</li>
+    <li><b>What the source reports it tried or rules out:</b> the source's own account, attributed to it. It is not a
+      reviewed impossibility result.</li>
     <li><b>Needs definitions:</b> notions the question uses that need a reviewed model choice before any formal
       statement can exist. On a row marked too vague, supplying them would still not make it precise. Where none is
       listed, no additional modelling choice was identified in that row; that does not mean a formal statement is
@@ -40,6 +46,8 @@
       the decoding channel, which takes each physical state to a normalized decoded state common to all local tests.
       They are different objects. A map that can shrink or discard the state is not an admissible reading of the
       channel: it would satisfy the bound without giving any NO-side soundness.</li>
+    <li><b>Row ids:</b> a row keeps its id and its place in the source. A later correction is a new reviewed change to
+      that row, and an id is not reused for a different question.</li>
     <li>Rows VI-1 to VI-5 are five parts of one requirement that must all hold in one compatible family. Row VII-13
       overlaps row VII-11.</li>
   </ul>
@@ -100,7 +108,7 @@
     var unchecked = list(r.formulaNotChecked);
     if (unchecked.length) kids.push(el("p", { class: "note" }, [el("b", { text: HELD + ": " }), el("span", { text: unchecked.join("; ") })]));
     kids.push(field("What it would give, per the source", str(r.wouldGive)));
-    kids.push(field("What the source tried or rules out", str(r.tried)));
+    kids.push(field("What the source reports it tried or rules out", str(r.tried)));
     kids.push(el("ul", { class: "sans small" }, [
       flag("Needs definitions", defs, NO_DEFS),
       flag("Needs quantitative choices", quant, r.tooVague === true ? UNKNOWN_QUANT : NO_QUANT),

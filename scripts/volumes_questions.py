@@ -13,6 +13,20 @@ Rules enforced here (tests/test_volumes_questions.py checks the output too):
     and named in "formulaNotChecked", which the page shows visibly as "formula held: not yet checked
     against the rendered PDF page".
 
+Editorial rules this script does not check (they are kept by review of the input):
+  - "sourceWording", shown on the page inside quotation marks, is a short literal quotation from the
+    source PDF (possibly from a page other than the row's listed page), with "…" for omitted text
+    (an omitted displayed formula included). A paraphrase is never put there; it goes outside
+    quotation marks, attributed to the source. Quotations inside other fields are literal too. "tried" is the source's own account, not a reviewed impossibility result.
+  - Row ids are stable. A correction is a new reviewed commit to the same row, which keeps its id and
+    its source location; an id is not reused for an unrelated target. There is no automatic
+    supersession or withdrawal scheme.
+
+This is a static build tool for maintainer-reviewed input, not a defensive validator. It does not
+type-check every text or page field, bound its lengths, or bind formula text by itself (the pinned
+equation strings in tests/test_volumes_questions.py catch the two known formulas). Do not run it on
+untrusted or contributed submissions without further schema, bounds and error handling.
+
 Usage: volumes_questions.py [<output-path>]   (default: docs/volumes/questions.json)
 """
 import hashlib
