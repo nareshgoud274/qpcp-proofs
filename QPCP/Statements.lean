@@ -323,6 +323,7 @@ def S060 : Prop :=
 Batch 1 (S061, S063, S064, S080, S081, S086, S098, S104) was admitted
 2026-11-29. Batch 2 (S071, S072, S090, S091, S094) was requested 2026-11-30.
 Batch 3 (S062, S067, S069, S082) was requested 2026-11-30.
+Batch 4 (S070, S076, S077, S096, S097, S101) was requested 2026-12-02.
 Maintainer-admitted statements; unproved; not reviewed by a specialist. Each
 has an admission record, `admissions/<id>.md`, with its elaborated form,
 hypotheses, degenerate cases, relationship to existing steps and to the pinned
@@ -367,6 +368,12 @@ def S069 : Prop :=
   ∀ (ι : Type) [Fintype ι] (A : Matrix ι ι ℂ) (c : ℂ) (ψ : ι → ℂ),
     energyOn A (c • ψ) = Complex.normSq c * energyOn A ψ
 
+/-- The ground energy of the identity is one, on any nonempty finite index type
+(S062 is the energy of each state). On an empty type there is no state and the
+ground energy is `sInf ∅ = 0`. -/
+def S070 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] [Nonempty ι], groundEnergyOn (1 : Matrix ι ι ℂ) = 1
+
 /-- The ground energy scales with nonnegative real multiples, on any finite
 index type (S021 is the qubit case). -/
 def S071 : Prop :=
@@ -379,6 +386,20 @@ gap amplification. -/
 def S072 : Prop :=
   ∀ (ι : Type) [Fintype ι] [DecidableEq ι] [Nonempty ι] (c : ℝ) (A : Matrix ι ι ℂ),
     groundEnergyOn (A + (c : ℂ) • (1 : Matrix ι ι ℂ)) = groundEnergyOn A + c
+
+/-- Relabelling the computational basis by a bijection `e` changes no energy:
+reindexing both the operator and the vector along `e`. A bijective relabelling,
+not invariance under arbitrary unitaries. -/
+def S076 : Prop :=
+  ∀ (ι κ : Type) [Fintype ι] [Fintype κ] (e : κ ≃ ι) (A : Matrix ι ι ℂ) (ψ : ι → ℂ),
+    energyOn (A.submatrix e e) (ψ ∘ e) = energyOn A ψ
+
+/-- Relabelling the computational basis by a bijection `e` does not change the
+ground energy. Beyond S076, normalized states must be carried along `e` in both
+directions. -/
+def S077 : Prop :=
+  ∀ (ι κ : Type) [Fintype ι] [Fintype κ] (e : κ ≃ ι) (A : Matrix ι ι ℂ),
+    groundEnergyOn (A.submatrix e e) = groundEnergyOn A
 
 /-- Complex multiples of an operator on a set of qudits act on that set (S005
 is the qubit case). -/
@@ -434,6 +455,22 @@ def S094 : Prop :=
         r * H.numTerms
 
 
+/-- A list of Boolean constraints has ground energy zero exactly when some
+assignment violates none of them (the empty list included). A semantic bridge
+from the diagonal Hamiltonian, not a theorem about SAT. -/
+def S096 : Prop :=
+  ∀ (n k : ℕ) (cs : List (QPCP.Promise.BoolConstraint n k)),
+    groundEnergyOn (QPCP.Promise.boolHamiltonian cs).toOp = 0 ↔
+      ∃ x : QConfig 2 n, QPCP.Promise.violationCount cs x = 0
+
+/-- If every assignment violates at least one constraint, the ground energy is at
+least one: an absolute bound, a fraction `1 / m` of the `m` constraints only for
+`m > 0`. No amplification. -/
+def S097 : Prop :=
+  ∀ (n k : ℕ) (cs : List (QPCP.Promise.BoolConstraint n k)),
+    (∀ x : QConfig 2 n, 0 < QPCP.Promise.violationCount cs x) →
+      1 ≤ groundEnergyOn (QPCP.Promise.boolHamiltonian cs).toOp
+
 /-- A list of Boolean constraints is a no-instance at relative threshold `b`
 exactly when every assignment violates at least `b` times the number of
 constraints (counts and length read as real numbers). -/
@@ -441,6 +478,15 @@ def S098 : Prop :=
   ∀ (n k : ℕ) (cs : List (QPCP.Promise.BoolConstraint n k)) (b : ℝ),
     RelNo (QPCP.Promise.boolHamiltonian cs) b ↔
       ∀ x : QConfig 2 n, b * (cs.length : ℝ) ≤ (QPCP.Promise.violationCount cs x : ℝ)
+
+open scoped ComplexOrder in
+/-- If two positive semidefinite operators on a nonempty finite index type have a
+sum with ground energy zero, some normalized vector has energy zero for both. No
+commutation is assumed. A proof needs the ground energy to be attained (S037). -/
+def S101 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [Nonempty ι] (A B : Matrix ι ι ℂ),
+    A.PosSemidef → B.PosSemidef → groundEnergyOn (A + B) = 0 →
+      ∃ ψ : ι → ℂ, IsStateOn ψ ∧ energyOn A ψ = 0 ∧ energyOn B ψ = 0
 
 /-- The terms of any two Boolean constraints commute. A corollary of
 `QPCP.Promise.boolTermDiagonal` and Mathlib's `Matrix.commute_diagonal`. -/

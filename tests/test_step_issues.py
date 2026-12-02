@@ -154,12 +154,15 @@ import os, shutil, subprocess, tempfile
 tmp = Path(tempfile.mkdtemp())
 (tmp / "scripts").mkdir()
 shutil.copy2(ROOT / "scripts" / "step_issues.py", tmp / "scripts" / "step_issues.py")
-shutil.copy2(ROOT / "steps.json", tmp / "steps.json")
 shutil.copy2(si.MAP, tmp / "step-issues.json")
 def cli(*a):
     r = subprocess.run([sys.executable, "-I", str(tmp / "scripts" / "step_issues.py"), *a], capture_output=True, text=True)
     return r.returncode, r.stdout
-steps = json.loads((tmp / "steps.json").read_text())
+# The simulation starts from full coverage: the copy's steps.json keeps only the steps the committed map covers, so a
+# real batch that is itself between stage 1 and stage 3 (merged, no issues yet) does not make this sequence fail.
+mapped = json.loads(si.MAP.read_text())["steps"]
+steps = [s for s in json.loads((ROOT / "steps.json").read_text()) if s["id"] in mapped]
+(tmp / "steps.json").write_text(json.dumps(steps))
 new_id = "S" + str(max(int(s["id"][1:]) for s in steps) + 900).zfill(3)
 # stage 1: the statements merge; the new step has no issue and no map entry yet
 (tmp / "steps.json").write_text(json.dumps(steps + [{"id": new_id, "title": "new"}]))
