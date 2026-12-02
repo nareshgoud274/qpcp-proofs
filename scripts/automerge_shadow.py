@@ -17,6 +17,13 @@ INCOMPLETE, reported as such, and never stands in for a complete one.
   input            source                                   limit / count               identity
   ---------------  ---------------------------------------  --------------------------  ---------------------------------
   M (main)         GET /commits/main, once per sweep        -                           a full commit sha, immutable
+  maintainers      GET /contents/maintainers.json at M,     strict (maintainers.py),    numeric account ids. UNKNOWN (a
+                   and the blob of scripts/maintainers.py   64 KiB; the reader's blob   missing, invalid or unparsable list,
+                   at M, once per sweep                     at M must be the one run    or a reader at M that is not the
+                                                                                        one running): incomplete, nothing
+                                                                                        considered. A missing or malformed
+                                                                                        author id: that PR waits
+                                                                                        (incomplete), never "contributor"
   open PRs         GET /pulls?state=open&base=main, all     <= 10 pages of 100; read    identity: the PR NUMBER (a second
                    pages, enumerated TWICE                  twice; no total exists      entry for a number, whatever its
                                                                                         version: incomplete); version:
@@ -57,6 +64,7 @@ here: the decision for every pull request still waits on them. Coverage is not a
 
 import base64
 import datetime
+import hashlib
 import importlib.util
 import json
 import os
@@ -79,6 +87,48 @@ LIMITS = ("read-only, strictly parsed; every listing complete or reported incomp
 
 class Incomplete(Exception):
     """An input could not be read completely within its bounds: reported, never guessed."""
+
+
+def _maintainers():
+    spec = importlib.util.spec_from_file_location("maintainers", ROOT / "scripts" / "maintainers.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _blob_sha(data):
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def maintainer_ids_at(reader, repo, main_sha):
+    """The maintainer ids of maintainers.json at M, or Incomplete: maintainer identity UNKNOWN.
+    Here "maintainer" is the restrictive outcome (the model refuses a maintainer's pull request),
+    so an unreadable, invalid or unparsable list is never read as "nobody": the sweep is incomplete
+    and no pull request is eligible. The reader and the data are those of the same commit M: the
+    blob of scripts/maintainers.py at M must be the file this process runs."""
+    m = _maintainers()
+    try:
+        here = _blob_sha((ROOT / "scripts" / "maintainers.py").read_bytes())
+        at_m = reader.get(f"/repos/{repo}/contents/scripts/maintainers.py?ref={main_sha}")["sha"]
+    except (KeyError, TypeError, OSError) as e:
+        raise Incomplete(f"maintainer identity unknown: the reader at M could not be read ({e.__class__.__name__})")
+    if at_m != here:
+        raise Incomplete("maintainer identity unknown: scripts/maintainers.py at M is not the reader running here")
+    try:
+        raw = base64.b64decode(reader.get(f"/repos/{repo}/contents/maintainers.json?ref={main_sha}")["content"])
+        return m.parse(raw)
+    except (m.ListError, KeyError, TypeError, ValueError, RecursionError, MemoryError) as e:
+        raise Incomplete(f"maintainer identity unknown: maintainers.json at M is missing or invalid ({e.__class__.__name__})")
+
+
+def author_is_maintainer(pr, maintainer_ids):
+    """True or False for a well-formed numeric author id; Incomplete (this pull request waits) for a
+    missing or malformed one, which is UNKNOWN, never "contributor"."""
+    user = pr.get("user")
+    uid = user.get("id") if isinstance(user, dict) else None
+    if type(uid) is not int or not _maintainers().valid_event_id(uid):
+        raise Incomplete("maintainer identity unknown: the pull request's author id is missing or malformed")
+    return _maintainers().is_maintainer(uid, maintainer_ids)
 
 
 def _model():
@@ -222,7 +272,12 @@ def collect(reader, repo, number, main_sha, base_tree):
 
 
 def snapshot(pr, files, commits, reviews, repo, main_sha, workflow_blob, steps_at_m, statements, status_feed,
-             captured_at):
+             captured_at, *, maintainer_ids):
+    """`maintainer_ids`: maintainers.json at M (maintainer_ids_at). The author is a maintainer when
+    the pull request's author id is listed; never by login or author_association, under which every
+    organization member or collaborator would count. A missing or malformed author id raises
+    Incomplete (author_is_maintainer): the pull request waits."""
+    is_maintainer = author_is_maintainer(pr, maintainer_ids)
     latest = {}
     for r in reviews:                       # the effective review: each reviewer's latest decisive state
         if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
@@ -241,7 +296,7 @@ def snapshot(pr, files, commits, reviews, repo, main_sha, workflow_blob, steps_a
             "pr": {"number": pr["number"], "state": pr["state"], "draft": pr["draft"], "base_ref": pr["base"]["ref"],
                    "base_sha": pr["base"]["sha"], "head_sha": pr["head"]["sha"], "head_ref": pr["head"]["ref"],
                    "head_repo": (pr["head"].get("repo") or {}).get("full_name"), "author_id": str(pr["user"]["id"]),
-                   "author_is_maintainer": pr.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR"),
+                   "author_is_maintainer": is_maintainer,
                    "generation": None, "changed_files": pr["changed_files"], "listing_complete": True,
                    "files": files, "body": pr.get("body") or "", "labels": [l["name"] for l in pr["labels"]],
                    "closing_issues": [], "closing_issues_complete": False,
@@ -262,6 +317,7 @@ def sweep(reader, repo, numbers, model, now):
         main_sha = reader.get(f"{R}/commits/main")["sha"]     # M, captured once; every read below is at M
         report["main"] = main_sha
         workflow_blob = reader.get(f"{R}/contents/.github/workflows/check.yml?ref={main_sha}")["sha"]
+        maintainer_ids = maintainer_ids_at(reader, repo, main_sha)
         steps_at_m = loads_strict(base64.b64decode(reader.get(f"{R}/contents/steps.json?ref={main_sha}")["content"]))
         statements = base64.b64decode(reader.get(f"{R}/contents/QPCP/Statements.lean?ref={main_sha}")["content"]).decode()
         try:
@@ -285,7 +341,7 @@ def sweep(reader, repo, numbers, model, now):
         try:
             pr, files, commits, reviews = collect(reader, repo, n, main_sha, base_tree)
             d = model.decide(snapshot(pr, files, commits, reviews, repo, main_sha, workflow_blob, steps_at_m,
-                                      statements, status_feed, now))
+                                      statements, status_feed, now, maintainer_ids=maintainer_ids))
         except Incomplete as e:
             all_complete = False
             if "budget" in str(e) or "rate limit" in str(e):

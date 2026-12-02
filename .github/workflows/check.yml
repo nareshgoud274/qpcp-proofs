@@ -32,6 +32,20 @@ name: check
 # a contributor's pull request that changes scripts/, tests/ or .github/ is
 # refused by the gate below and never merged automatically (automerge.py).
 #
+# Who is the maintainer: a pull request whose AUTHOR's numeric account id is
+# in maintainers.json at the pull request's base commit (main's reviewed list,
+# never the pull request's copy), as decided by the base commit's own
+# scripts/maintainers.py, both read from Git objects into a temporary
+# directory. The `route` job decides it once, as its `maintainer` output
+# (true, false or unknown); every job and step below reads that output. Not
+# the author's login, the repository's owner or author_association, so a
+# rename or a move to an organization does not change it; not the account that
+# started or re-ran the run. UNKNOWN (a missing, unreadable or invalid list, a
+# base from before the list existed, a reader failure, a missing or malformed
+# author id) is neither contributor nor maintainer: no route runs and the
+# required `check` fails with "maintainer identity unknown: <reason>; see
+# MAINTAINERS.md recovery".
+#
 # Routes (lanes addendum section 5, #176). The `route` job classifies the pull
 # request first: `maintainer` (the maintainer's: everything below, unchanged),
 # `contribution` (a contributor's that touches nothing under research/: the
@@ -65,19 +79,69 @@ jobs:
     timeout-minutes: 10
     outputs:
       route: ${{ steps.classify.outputs.route }}
+      maintainer: ${{ steps.who.outputs.maintainer }}
+      identity_reason: ${{ steps.who.outputs.identity_reason }}
     steps:
-      # A contributor's pull request is classified by main's script, from Git
-      # objects only: the base commit is checked out, and the merge commit's
-      # objects are fetched but never checked out.
+      # Every pull request: the base commit (on main) is checked out, so the
+      # maintainer list and every script below are main's, never the pull
+      # request's. A contributor's pull request is then classified by main's
+      # script from Git objects only: the merge commit's objects are fetched
+      # but never checked out.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: github.event.pull_request.user.login != github.repository_owner
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
           persist-credentials: false
 
+      # Whose pull request: the AUTHOR's numeric account id from the event,
+      # against maintainers.json at the base commit, decided by the base
+      # commit's scripts/maintainers.py. Both files are read from the base
+      # commit's Git objects into a fresh temporary directory and the reader
+      # runs there with python3 -I, so nothing of the pull request's (its list,
+      # its reader, its modules) is read or imported. Never the login, the
+      # repository's owner, author_association, or who started or re-ran the
+      # workflow. Three outcomes: true, false, or unknown with a fixed reason
+      # (never a reader's output). Only --check and is-maintainer are used, so
+      # step 1's reader works too: --check runs first because step 1's
+      # is-maintainer says "false" for an invalid list.
+      - name: Is the author a listed maintainer (numeric id; the base commit's reader and list)
+        id: who
+        env:
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Not -e (GitHub's default shell sets it): every failure below is a verdict, never an abort.
+          set +e -uo pipefail
+          verdict() {
+            echo "maintainer=$1" >> "$GITHUB_OUTPUT"
+            echo "identity_reason=$2" >> "$GITHUB_OUTPUT"
+            if [ "$1" = unknown ]; then echo "::error::maintainer identity unknown: $2; see MAINTAINERS.md recovery"
+            else echo "maintainer=$1 ($2)"; fi
+            exit 0
+          }
+          [[ "$AUTHOR_ID" =~ ^[1-9][0-9]{0,14}$ ]] || verdict unknown "the event has no well-formed pull request author id"
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || verdict unknown "the event has no well-formed base commit"
+          git cat-file -e "$BASE_SHA^{commit}" 2> /dev/null || verdict unknown "the base commit is not available"
+          d="$(mktemp -d)" && mkdir "$d/scripts" || verdict unknown "no temporary directory"
+          for p in maintainers.json scripts/maintainers.py; do
+            [ "$(git cat-file -t "$BASE_SHA:$p" 2> /dev/null)" = blob ] ||
+              verdict unknown "the base commit has no $p (it predates maintainer identity step 1): update the branch onto current main and re-run fresh checks"
+            [ "$(git cat-file -s "$BASE_SHA:$p")" -le 1048576 ] || verdict unknown "$p at the base commit is too large"
+            git cat-file blob "$BASE_SHA:$p" > "$d/$p" || verdict unknown "$p could not be read from the base commit"
+          done
+          cd "$d" || verdict unknown "no temporary directory"
+          timeout 60 python3 -I scripts/maintainers.py --check > /dev/null 2>&1 ||
+            verdict unknown "maintainers.json at the base commit is missing, unreadable or invalid"
+          out="$(timeout 60 python3 -I scripts/maintainers.py is-maintainer "$AUTHOR_ID" 2> /dev/null)"; rc=$?
+          [ "$rc" = 0 ] || verdict unknown "the base commit's reader failed"
+          case "$out" in
+            maintainer=true) verdict true "listed at the base commit" ;;
+            maintainer=false) verdict false "not listed at the base commit" ;;
+            *) verdict unknown "the base commit's reader gave no decision" ;;
+          esac
+
       - name: Fetch the merge commit's objects (not checked out)
-        if: github.event.pull_request.user.login != github.repository_owner
+        if: steps.who.outputs.maintainer == 'true' || steps.who.outputs.maintainer == 'false'
         env:
           MERGE_SHA: ${{ github.sha }}
         run: git fetch --no-tags --depth=2 origin "$MERGE_SHA"
@@ -88,15 +152,43 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           MERGE_SHA: ${{ github.sha }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
-          MAINTAINER_PR: ${{ github.event.pull_request.user.login == github.repository_owner }}
+          MAINTAINER_PR: ${{ steps.who.outputs.maintainer }}
         run: |
           set -euo pipefail
-          if [ "$MAINTAINER_PR" = true ]; then
-            echo "route=maintainer" | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          # Unknown identity (anything but true or false) is its own route: nothing runs on it.
+          case "$MAINTAINER_PR" in
+            true) echo "route=maintainer" | tee -a "$GITHUB_OUTPUT"; exit 0 ;;
+            false) ;;
+            *) echo "route=unknown" | tee -a "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
           out="$(python3 -I scripts/research_route.py classify "$BASE_SHA" "$MERGE_SHA" "$CHANGED_FILES" false)" || { echo "$out"; exit 1; }
           echo "$out" | tee -a "$GITHUB_OUTPUT"
+
+      # A proposed maintainers.json must pass the BASE commit's reader before it
+      # can reach main: the merge commit's list is read as data, never run, and
+      # a list the base reader refuses (or a removed list) fails this job, so
+      # `check` fails. (MAINTAINERS.md, "Maintainer accounts" and "Recovery".)
+      - name: The proposed maintainers.json passes the base commit's reader (maintainer pull requests)
+        if: steps.who.outputs.maintainer == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          mkdir "$d/scripts"
+          git cat-file blob "$BASE_SHA:scripts/maintainers.py" > "$d/scripts/maintainers.py"
+          if [ "$(git cat-file -t "$MERGE_SHA:maintainers.json" 2> /dev/null)" != blob ] ||
+             [ "$(git cat-file -s "$MERGE_SHA:maintainers.json")" -gt 1048576 ]; then
+            echo "::error::this pull request removes maintainers.json or makes it too large; it must not reach main"
+            exit 1
+          fi
+          git cat-file blob "$MERGE_SHA:maintainers.json" > "$d/maintainers.json"
+          cd "$d"
+          if ! timeout 60 python3 -I scripts/maintainers.py --check; then
+            echo "::error::the proposed maintainers.json is refused by the base commit's reader; it must not reach main"
+            exit 1
+          fi
 
   research:
     needs: route
@@ -125,7 +217,7 @@ jobs:
 
   pull-request:
     needs: route
-    if: needs.route.outputs.route != 'research'
+    if: needs.route.outputs.route == 'contribution' || needs.route.outputs.route == 'maintainer'
     name: pull request
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -141,7 +233,7 @@ jobs:
       # (A pull request that changes this workflow runs its own copy, which may
       # not contain this step; see the note at the top.)
       - name: Refuse anything but one new contribution file
-        if: github.event.pull_request.user.login != github.repository_owner
+        if: needs.route.outputs.maintainer != 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: scripts/ci_contribution.sh gate "$BASE_SHA"
@@ -160,11 +252,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # The verifier's own work directory; the preview step below reads its results.
           QPCP_WORK: ${{ runner.temp }}/qpcp-verify-pr
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          REPO_OWNER: ${{ github.repository_owner }}
+          MAINTAINER_PR: ${{ needs.route.outputs.maintainer }}
         run: |
           set -euo pipefail
-          if [ "$PR_AUTHOR" = "$REPO_OWNER" ]; then
+          if [ "$MAINTAINER_PR" = true ]; then
             echo "Maintainer pull request: re-checking the whole record, every contribution sandboxed."
             # With the base: a lemma new on this pull request gets the admission rules,
             # an open program included, even from the maintainer (#114, #175).
@@ -179,7 +270,7 @@ jobs:
       # statement-preview workflow checks it belongs to this pull request and
       # posts it.
       - name: Prepare the statement preview
-        if: success() && github.event.pull_request.user.login != github.repository_owner
+        if: success() && needs.route.outputs.maintainer != 'true'
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -199,7 +290,7 @@ jobs:
           PY
 
       - name: Upload the statement preview
-        if: success() && github.event.pull_request.user.login != github.repository_owner
+        if: success() && needs.route.outputs.maintainer != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: statement-preview
@@ -208,7 +299,8 @@ jobs:
           retention-days: 7
 
   attack-tests:
-    if: github.event.pull_request.user.login == github.repository_owner
+    needs: route
+    if: needs.route.outputs.maintainer == 'true'
     name: attack-tests (${{ matrix.tree }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -398,10 +490,17 @@ jobs:
           RESEARCH: ${{ needs.research.result }}
           PULL_REQUEST: ${{ needs.pull-request.result }}
           ATTACK_TESTS: ${{ needs.attack-tests.result }}
-          MAINTAINER_PR: ${{ github.event.pull_request.user.login == github.repository_owner }}
+          # From the route job, the one place it is decided (above).
+          MAINTAINER_PR: ${{ needs.route.outputs.maintainer }}
+          IDENTITY_REASON: ${{ needs.route.outputs.identity_reason }}
         run: |
           echo "route: $ROUTE ($ROUTE_RESULT); research: $RESEARCH; pull request: $PULL_REQUEST; attack tests: $ATTACK_TESTS; maintainer's pull request: $MAINTAINER_PR"
           if [ "$ROUTE_RESULT" != success ]; then echo "the route job did not succeed: $ROUTE_RESULT"; exit 1; fi
+          # Unknown identity is a routing fault: fail closed, whatever ran.
+          if [ "$ROUTE" = unknown ] || [ "$MAINTAINER_PR" = unknown ]; then
+            echo "::error::maintainer identity unknown: $IDENTITY_REASON; see MAINTAINERS.md recovery"
+            exit 1
+          fi
           # Exactly one combination is allowed for each route; anything else fails.
           case "$ROUTE:$MAINTAINER_PR" in
             research:false)     want="success skipped skipped" ;;

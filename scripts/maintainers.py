@@ -2,7 +2,9 @@
 """Who is a maintainer: the reviewed list of numeric GitHub account ids in maintainers.json.
 
     maintainers.py --check               validate maintainers.json (exit 0 if valid, 1 if not)
-    maintainers.py is-maintainer <id>    print `maintainer=true` or `maintainer=false` (exit 0)
+    maintainers.py is-maintainer <id>    exit 0 and print exactly `maintainer=true` or `maintainer=false`
+                                         when the list is valid and <id> is a well-formed account id;
+                                         otherwise print `maintainer=unknown` and exit 3
 
 WHY NUMERIC IDS. A login can be renamed, and the repository's owner changes if it moves to an
 organization; an account's numeric id does neither. The maintainer is decided by the id GitHub puts
@@ -11,21 +13,32 @@ in the event (the pull request's author, the comment's author), compared with th
 MEMBER). An organization member or collaborator who is not listed is a contributor.
 
 AUTHORITY. The reviewed maintainers.json on main is the only list. Every consumer reads main's copy
-(or the pull request's base commit, which is on main), never a pull request's own. NOT YET WIRED
-IN: until a second pull request switches them, check.yml, mandate.yml and the shadow still use their
-earlier tests, so this list changes nothing yet (it must be on main before check.yml can read it at
-a pull request's base). MAINTAINERS.md mirrors it ("Maintainer accounts"); tests/test_maintainers.py
-checks the mirror. Adding an id changes
+(or the pull request's base commit, which is on main), never a pull request's own, and runs the
+reader of that same commit:
+  - check.yml, job `route`: the pull request AUTHOR's id (github.event.pull_request.user.id). The
+    reader and the list are taken from the Git objects of the event's base commit into a temporary
+    directory and run there with `python3 -I`; nothing of the pull request's is imported;
+  - mandate.yml: the comment AUTHOR's id (github.event.comment.user.id), with this script and the
+    list from one checkout of main (an issue_comment workflow always runs main's version);
+  - scripts/automerge_shadow.py: the pull request author's id, with the list read at the captured
+    main M through the API, and only when this file's blob at M is the one it runs.
+None of them uses the account that started or re-ran a run. MAINTAINERS.md mirrors the list
+("Maintainer accounts"); tests/test_maintainers.py checks the mirror and every consumer, and that no
+owner-login, repository-owner or author_association test remains in the workflows or scripts. Adding an id changes
 who is trusted: it is a reviewed maintainer pull request, never automatic, and it takes effect only
 once merged.
 
-FAIL CLOSED. A missing, unreadable or invalid list, or an id that is not a positive decimal
-integer, means "not a maintainer" (is-maintainer prints maintainer=false). The shadow, for which
-"maintainer" is the restrictive outcome, treats an unreadable list as incomplete instead.
+THREE STATES, NEVER TWO. decide() gives MAINTAINER (a valid list lists the well-formed id),
+CONTRIBUTOR (a valid list does not list it) or UNKNOWN (the list is missing, unreadable, too large,
+invalid, or could not be parsed for any reason, including a resource error such as deeply nested
+JSON; or the event's id is missing or malformed). UNKNOWN is neither "contributor" nor
+"maintainer": every consumer waits or refuses on it and reports it as a routing fault (check.yml:
+the required `check` fails; mandate.yml: the command is refused; the shadow: nothing is eligible).
+MAINTAINERS.md ("Recovery") says what to do when main's list is UNKNOWN.
 
 SCHEMA (strict; anything else makes the whole list invalid):
   [{"id": <positive int>, "login_at_review": "<login>"}, ...]
-  - a non-empty JSON list; strict JSON (no repeated key, no NaN or Infinity);
+  - at most MAX_BYTES bytes; a non-empty JSON list; strict JSON (no repeated key, no NaN or Infinity);
   - each entry has exactly the keys `id` and `login_at_review`;
   - id: a positive int below 2**53 (never a bool, float or string); ids are distinct and sorted;
   - login_at_review: the account's login when the entry was reviewed. It is for the reader only
@@ -44,10 +57,12 @@ KEYS = {"id", "login_at_review"}
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}")
 EVENT_ID = re.compile(r"[1-9][0-9]{0,15}")
 MAX_ID = 2 ** 53
+MAX_BYTES = 65536
+MAINTAINER, CONTRIBUTOR, UNKNOWN = "maintainer", "contributor", "unknown"
 
 
 class ListError(ValueError):
-    """maintainers.json is not a valid list: nobody is a maintainer."""
+    """maintainers.json is not a valid list: the maintainer identity is UNKNOWN."""
 
 
 def _pairs(pairs):
@@ -62,12 +77,26 @@ def _constant(name):
 
 
 def parse(data):
-    """The ids of a maintainers.json given as bytes or text: a frozenset of ints, or ListError."""
+    """The ids of a maintainers.json given as bytes or text: a frozenset of ints, or ListError.
+    Every failure, a resource error included (deep nesting, memory), is a ListError."""
+    if len(data) > MAX_BYTES:
+        raise ListError(f"larger than {MAX_BYTES} bytes")
+    try:
+        return _parse(data)
+    except ListError:
+        raise
+    except (RecursionError, MemoryError) as e:
+        raise ListError(f"could not be parsed ({e.__class__.__name__})")
+
+
+def _parse(data):
     if isinstance(data, bytes):
         try:
             data = data.decode("utf-8")
         except UnicodeDecodeError:
             raise ListError("not UTF-8")
+    if not isinstance(data, str):
+        raise ListError("not bytes or text")
     try:
         entries = json.loads(data, object_pairs_hook=_pairs, parse_constant=_constant)
     except ListError:
@@ -93,29 +122,53 @@ def parse(data):
     return frozenset(ids)
 
 
+def _read(path):
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(MAX_BYTES + 1)
+    except OSError as e:
+        raise ListError(f"cannot read {Path(path).name} ({e.__class__.__name__})")
+    if len(raw) > MAX_BYTES:
+        raise ListError(f"larger than {MAX_BYTES} bytes")
+    return raw
+
+
 def entries(path=LIST):
     """[(id, login_at_review)] of a valid list, in file order (for the MAINTAINERS.md mirror)."""
-    raw = Path(path).read_bytes()
+    raw = _read(path)
     parse(raw)
     return [(e["id"], e["login_at_review"]) for e in json.loads(raw)]
 
 
 def load(path=LIST):
-    """The ids of the list at `path`; ListError if it is missing, unreadable or invalid."""
-    try:
-        raw = Path(path).read_bytes()
-    except OSError as e:
-        raise ListError(f"cannot read {Path(path).name} ({e.__class__.__name__})")
-    return parse(raw)
+    """The ids of the list at `path`; ListError if it is missing, unreadable, too large or invalid."""
+    return parse(_read(path))
+
+
+def valid_event_id(event_id):
+    """An event's account id: an int in (0, 2**53), or exactly a positive decimal integer string."""
+    if type(event_id) is int:
+        return 0 < event_id < MAX_ID
+    return isinstance(event_id, str) and bool(EVENT_ID.fullmatch(event_id)) and int(event_id) < MAX_ID
 
 
 def is_maintainer(event_id, ids):
-    """True only for an event id that is exactly a positive decimal integer string (or int) in `ids`."""
-    if type(event_id) is int:
-        return 0 < event_id < MAX_ID and event_id in ids
-    if not isinstance(event_id, str) or not EVENT_ID.fullmatch(event_id):
-        return False
-    return int(event_id) in ids
+    """True only for a well-formed event id (valid_event_id) in `ids`. A False here does NOT say
+    "contributor" unless both the id and the list were valid: callers that must tell the two
+    apart use decide()."""
+    return valid_event_id(event_id) and int(event_id) in ids
+
+
+def decide(event_id, path=LIST):
+    """(MAINTAINER | CONTRIBUTOR | UNKNOWN, reason). UNKNOWN for a missing or malformed event id,
+    and for a list that is missing, unreadable, too large or invalid for any reason."""
+    if not valid_event_id(event_id):
+        return UNKNOWN, "the event's account id is missing or malformed"
+    try:
+        ids = load(path)
+    except ListError as e:
+        return UNKNOWN, f"maintainers.json is unusable ({e})"
+    return (MAINTAINER, "listed") if int(event_id) in ids else (CONTRIBUTOR, "not listed")
 
 
 def main(argv):
@@ -127,12 +180,12 @@ def main(argv):
             print(f"maintainers.json is invalid: {e}", file=sys.stderr)
             return 1
     if len(argv) == 3 and argv[1] == "is-maintainer":
-        try:
-            ids = load()
-        except ListError as e:
-            print(f"maintainers.json unusable ({e}): nobody is a maintainer", file=sys.stderr)
-            ids = frozenset()
-        print(f"maintainer={'true' if is_maintainer(argv[2], ids) else 'false'}")
+        state, reason = decide(argv[2])
+        if state == UNKNOWN:
+            print(f"maintainer identity unknown: {reason}", file=sys.stderr)
+            print("maintainer=unknown")
+            return 3
+        print(f"maintainer={'true' if state == MAINTAINER else 'false'}")
         return 0
     print("usage: maintainers.py --check | maintainers.py is-maintainer <numeric-account-id>", file=sys.stderr)
     return 2
