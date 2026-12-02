@@ -101,10 +101,15 @@ for desc, needle in (
 check("2. the page links the Volume VIII decision", 'href="volumes-viii-decision.html"' in viii)
 
 dt = re.search(r'id="decision-viii-datetime">([^<]*)<', decision)
-check("3. the date, time and time zone are the maintainer's blank, or filled in (e.g. Dec 3, 2026, 14:05 SGT)",
-      dt is not None and (dt.group(1) == "[date, time and time zone: to be filled in by the maintainer]"
-                          or re.fullmatch(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} \S.*", dt.group(1))),
+check("3. the decision instant is filled in by the maintainer: no blank, no placeholder, a real date and a place or zone",
+      dt is not None and dt.group(1).strip() != "" and not any(x in dt.group(1) for x in ("[", "]", "_", "to be filled", "TBD"))
+      and re.fullmatch(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, \S.*", dt.group(1)) is not None,
       dt and dt.group(1))
+check("3. the decision instant is the maintainer's: Dec 3, 2026, Singapore", dt is not None and dt.group(1) == "Dec 3, 2026, Singapore",
+      dt and dt.group(1))
+check("3. the decision does not present itself as the file's first public exposure",
+      'id="prior-exposure"' in decision and "already readable through the public pull request" in norm(decision)
+      and "it is not the file's first public exposure" in norm(decision))
 for desc, needle in (
         ("a draft the maintainer confirms by merging",
          "Draft, confirmed by merging. This record was prepared for the project maintainer. The maintainer confirms it "
