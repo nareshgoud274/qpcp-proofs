@@ -252,6 +252,9 @@ jobs:
       - name: Install bubblewrap
         run: scripts/install_sandbox.sh
 
+      - name: Maintainer identity is one reviewed list of numeric account ids (maintainers.json)
+        run: python3 -I tests/test_maintainers.py
+
       - name: Merge rules
         run: python3 -I tests/test_automerge.py
 

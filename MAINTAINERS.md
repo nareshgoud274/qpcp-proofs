@@ -43,6 +43,32 @@ These were set when the repository was created and should stay as they are.
 4. **Workflow approval.** In Settings, under Actions, General, keep "Require
    approval for first-time contributors" turned on.
 
+### Maintainer accounts
+
+Not yet in effect: until a follow-up pull request switches them, `check`,
+`mandate` and the automerge shadow keep their earlier tests (the owner's
+login, `author_association`), and this list changes nothing. Once switched,
+who counts as a maintainer is decided by numeric GitHub account id, never by
+login, by the repository's owner, or by `author_association`: a login can be
+renamed, and a move to an organization changes the owner and makes every
+member `MEMBER`. The one reviewed list is `maintainers.json`
+(`scripts/maintainers.py` reads it strictly; a missing or invalid list means
+nobody is a maintainer). An organization member or collaborator who is not
+listed is a contributor. The table below mirrors the file, and
+`tests/test_maintainers.py` checks that they agree. `login_at_review` is the
+login when the entry was reviewed, for the reader only; it is never compared.
+
+Adding or removing an id changes who is trusted. Do it only in a reviewed pull
+request of your own that changes `maintainers.json` and this table together;
+it takes effect once merged. Find an account's id with
+`gh api users/<login> -q .id`.
+
+<!-- maintainers.json mirror: begin -->
+| id | login_at_review |
+|---|---|
+| 40625465 | nareshgoud274 |
+<!-- maintainers.json mirror: end -->
+
 ## How contributions are merged
 
 **For now, the maintainer merges by hand.** The `automerge` workflow runs in
