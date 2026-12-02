@@ -173,6 +173,48 @@ check("2d. a repeated field, a field inside prose and a non-token outcome are un
 for name in cases:
     (d / "research" / "checks" / name).unlink()
 
+# 2h. one unambiguous outcome token (REVIEW231 round 2): alternatives or a second outcome are unreadable;
+# ordinary explanations after a dash or in parentheses, and the real reports' shapes, still read
+outs = {"alt-or.md": "confirmed or unknown", "two-words.md": "confirmed unsupported", "comma.md": "confirmed, unsupported",
+        "dash-second.md": "confirmed — unsupported", "paren-alt.md": "confirmed (or unknown)"}
+oks = {"plain.md": ("C1", "confirmed."), "em.md": ("C1", "**confirmed**—the attributed statement matches"),
+       "spaced.md": ("C1", "**confirmed** — attribution only"), "reason.md": ("C1", "unknown (inaccessible)"),
+       "hyphen.md": ("C1", "unsupported - contradicts equation 3")}
+for name, v in outs.items():
+    report(name, "C3", v)
+r = commit_and_read("ambiguous outcomes")[MAP]
+st = {c["path"].split("/")[-1]: c for c in r["checks"]}
+check("2h. 'confirmed or unknown', 'confirmed unsupported', 'confirmed, unsupported', 'confirmed — unsupported' and "
+      "'confirmed (or unknown)' are unreadable and C3 gets no coverage",
+      all(st[n]["status"] == "unreadable" for n in outs) and "C3" not in bs.research_label(r).split(";")[1],
+      {n: st[n]["status"] for n in outs})
+for name in outs:
+    (d / "research" / "checks" / name).unlink()
+for name, (claim, v) in oks.items():
+    report(name, claim, v)
+r = commit_and_read("explained outcomes")[MAP]
+st = {c["path"].split("/")[-1]: c for c in r["checks"]}
+check("2h. controls: a bare token, a dash explanation (em dash, spaced, hyphen) and a parenthesised reason each read "
+      "as one outcome", all(st[n]["status"] == "counted" and st[n]["outcome"] == v[1].strip("*").split("*")[0].split()[0]
+                                .rstrip(".").split("—")[0] for n, v in oks.items()),
+      {n: (st[n]["status"], st[n].get("outcome")) for n in oks})
+for name in oks:
+    (d / "research" / "checks" / name).unlink()
+commit_and_read("cleanup 2h")
+
+# 2i. a partially readable claim inventory is not an inventory
+for name, body, why in (("p.md", "# p\n\n**C1. One.**\n\n**C2: Two.**\n", "not in the form"),
+                        ("q.md", "# q\n\n**C1. One.**\n\n**C1. Again.**\n", "more than once")):
+    (d / "research" / "map" / name).write_text(body)
+    g(d, "add", "-A")
+    g(d, "commit", "-qm", name)
+    b = g(d, "rev-parse", f"HEAD:research/map/{name}")
+    report(f"{name}-C1.md", "C1", "confirmed", rec_blob=b, record=f"research/map/{name}")
+    rr = commit_and_read(f"{name} check")[f"research/map/{name}"]
+    check(f"2i. {name}: an inventory with a claim heading {why} is unreadable; the lone C1 report never shows "
+          "'reports cover all 1 claims'", rr["claims"] == [] and why in bs.research_label(rr)
+          and "cover" not in bs.research_label(rr), bs.research_label(rr))
+
 # 2e. full coverage is not a verdict
 report("x-C2.md", "C2", "unsupported")
 report("x-C3.md", "C3", "**unknown**", bold=True)

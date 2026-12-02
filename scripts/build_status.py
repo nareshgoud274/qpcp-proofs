@@ -298,6 +298,21 @@ RECORD_DIRS = (("research/map", "map entry"), ("research/notes", "note"))
 SPECIALIST = {"note": "agent-written research note, not reviewed by a specialist",
               "map entry": "not reviewed by a specialist"}
 CLAIM_ID = re.compile(r"^\*\*((?:[A-Z][A-Za-z0-9]*-)?C\d+)\.", re.M)
+# Any line that LOOKS like a claim heading ("**C2: ...", "** C3 ...", "**N1-C4)") must be in the one
+# supported form "**<id>. ". If any is not, or an id repeats, the inventory is unreadable: a partial
+# scan is never used as the denominator (REVIEW231 round 2).
+CLAIM_LIKE = re.compile(r"^\*\*\s*((?:[A-Z][A-Za-z0-9]*-)?C\d+)(?![0-9])", re.M)
+
+
+def read_claims(text):
+    """(claims, problem): the record's claim ids in order, or [] and why the inventory is unreadable."""
+    found = CLAIM_ID.findall(text)
+    like = CLAIM_LIKE.findall(text)
+    if len(like) != len(found):
+        return [], "a claim heading is not in the form **<id>. "
+    if len(set(found)) != len(found):
+        return [], "a claim id appears more than once"
+    return found, ""
 OUTCOMES = ("confirmed", "unsupported", "refuted", "unknown")
 
 
@@ -310,7 +325,13 @@ F_RECORD, F_CLAIM, F_OUTCOME, F_CHECKER, F_PROVENANCE = (
     _field("record"), _field("claim"), _field("outcome for this claim"), _field("checker"), _field("provenance"))
 V_RECORD = re.compile(r"^\[([^\]\s]+)\]\([^)\s]*\)\s*@\s*`([0-9a-f]{40})`\s*$")
 V_CLAIM = re.compile(r"^([A-Za-z0-9-]+)\s*$")
-V_OUTCOME = re.compile(r"^\**(" + "|".join(OUTCOMES) + r")\**(?=$|[\s\u2014\u2013.,;:-])")
+# One outcome token, alone or followed by an explanation after a dash (an em or en dash, or " - ")
+# or in parentheses. Anything else - "confirmed or unknown", "confirmed unsupported", "confirmed,
+# unsupported" - is not one declared outcome, and the report is unreadable (REVIEW231 round 2).
+V_OUTCOME = re.compile(r"^\**(" + "|".join(OUTCOMES) + r")\**"
+                       r"(?:\s*\.?\s*$|\s*[\u2014\u2013]\s*(?P<a>\S.*)$|\s+-\s+(?P<b>\S.*)$|\s*\((?P<c>[^()]+)\)\s*\.?\s*$)")
+# An explanation may not open with a second outcome or an alternative ("confirmed - unsupported").
+V_SECOND = re.compile(r"^\W*(?:" + "|".join(OUTCOMES) + r"|or|and)\b", re.I)
 V_AUTHOR = re.compile(r"^\|\s*(?:Author|Author's account|Author\u2019s account)\s*\|\s*(.+?)\s*\|\s*$", re.M)
 V_AUTHOR_LINE = re.compile(r"^(?:\*\*)?Author(?:'s|\u2019s)? account:(?:\*\*)?[ \t]*(.+)$", re.M)
 
@@ -326,6 +347,8 @@ def read_check(text):
     r = V_RECORD.match(rec or "")
     c = V_CLAIM.match(claim or "")
     o = V_OUTCOME.match(outcome or "")
+    if o and V_SECOND.match(o.group("a") or o.group("b") or o.group("c") or ""):
+        o = None
     out = {"record": r.group(1) if r else "", "recordBlob": r.group(2) if r else ""}
     if not (r and c and o):
         return dict(out, unreadable="record:, claim: and outcome for this claim: must each start exactly one line, "
@@ -367,7 +390,7 @@ def read_research(root=ROOT):
         for path, blob in sorted(_committed(root, folder).items()):
             text = _show(root, path)
             title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), Path(path).stem)
-            claims = list(dict.fromkeys(CLAIM_ID.findall(text)))
+            claims, claims_problem = read_claims(text)
             bound = [c for c in checks if c["record"] == path and c["recordBlob"] == blob]
             rows = []
             for c in bound:
@@ -379,6 +402,7 @@ def read_research(root=ROOT):
                                provenance=c["provenance"], status="counted" if c["claim"] in claims else "unknown claim")
                 rows.append(row)
             out.append({"path": path, "kind": kind, "title": title, "blob": blob, "claims": claims,
+                        "claimsProblem": claims_problem,
                         "declaredAuthor": declared_author(text), "specialist": SPECIALIST[kind], "checks": rows})
     return out
 
@@ -400,7 +424,8 @@ def research_label(r):
         extra.append(f"{unreadable} report{'s' if unreadable > 1 else ''} unreadable (not counted)")
     tail = "".join("; " + e for e in extra)
     if not claims:
-        return "published, unchecked; its claims could not be read, so no report counts" + tail
+        why = f" ({r['claimsProblem']})" if r.get("claimsProblem") else ""
+        return f"published, unchecked; its claims could not be read{why}, so no report counts" + tail
     if not counted:
         return "published, unchecked" + tail
     by = {}
