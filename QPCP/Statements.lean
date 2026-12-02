@@ -569,7 +569,7 @@ def S111 : Prop :=
 
 open scoped ComplexOrder in
 /-- Volumes VII, Proposition 31.4, its matrix inequality (113) only: for a
-rectangular `W`, `K_raw ≥ 0`, `0 ≤ B ≤ 1`, `Q ≥ 0`, a repaired effect `Bbar`
+rectangular `W`, `K_raw ≥ 0`, `0 ≤ B ≤ 1`, `Q ≥ 0`, a repaired matrix `Bbar`
 with `b • 1 ≤ Bbar ≤ α • B + β • Q`, `α, β > 0`, and `Wᴴ Q W ≤ χ • D`, where
 `D = Wᴴ K_raw W`: `b • S ≤ α • R + (β χ) • D`, with `S = Wᴴ W` and
 `R = Wᴴ B W`. The normalized-state and onto consequences are not stated. -/
