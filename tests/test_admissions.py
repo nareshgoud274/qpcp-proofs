@@ -27,10 +27,19 @@
      ignored; the site shows the label line and the counts. Display only.
   9. Founding batch 3: exactly S062, S067, S069 and S082 are added, each an
      exercise (exercise: true, difficulty 1, no deps) admitted as kind
-     exercise, class lemma; the admitted kinds are then 8 exercise, 3 library
-     application, 6 program target, and the steps 77. The exercise flag is
-     separate from the kind buckets (S090 and S104 are exercise-flagged library
-     applications).
+     exercise, class lemma (the admitted kinds were then 8 exercise, 3 library
+     application, 6 program target, and the steps 77; section 10 has the
+     current totals). The exercise flag is separate from the kind buckets (S090
+     and S104 are exercise-flagged library applications).
+ 10. Founding batch 4 (REVIEW055): exactly S070, S076, S077, S096, S097 and
+     S101 are added, with no deps. S070 is an exercise (flag true, difficulty 1,
+     kind exercise, class lemma); S076 a library-application bridge (class
+     program-step, no exercise flag); S077, S096 and S097 program targets of
+     difficulty 2; S101 a program target of difficulty 3 whose record states its
+     dependence on the open S037 (attainment). S106 and S107 are not admitted
+     and S066, S068, S083 and S095 are absent. The admitted kinds are then 9
+     exercise, 4 library application, 10 program target; classes 8 lemma, 15
+     program-step; 16 exercise-flagged steps; and the steps 83.
 """
 
 import importlib.util
@@ -293,11 +302,42 @@ check("9. batch 3: each is an exercise of difficulty 1 with no dependencies, adm
 kinds = {}
 for s in admitted:
     kinds[s["admission"]["kind"]] = kinds.get(s["admission"]["kind"], 0) + 1
-check("9. the admitted kinds: 8 exercise, 3 library application, 6 program target; 77 steps",
-      kinds == {"exercise": 8, "library-application": 3, "program-target": 6} and len(steps) == 77, (kinds, len(steps)))
 check("9. the exercise flag is not the kind: S090 and S104 are exercise-flagged library applications",
       all(by_id[i].get("exercise") is True and by_id[i]["admission"]["kind"] == "library-application"
           for i in ("S090", "S104")))
+
+# 10.
+B4 = ["S070", "S076", "S077", "S096", "S097", "S101"]
+check("10. batch 4: the six steps exist", all(i in by_id for i in B4), [i for i in B4 if i not in by_id])
+want4 = {"S070": (1, True, "exercise", "lemma", "foundations"),
+         "S076": (1, None, "library-application", "program-step", "foundations"),
+         "S077": (2, None, "program-target", "program-step", "foundations"),
+         "S096": (2, None, "program-target", "program-step", "classical"),
+         "S097": (2, None, "program-target", "program-step", "classical"),
+         "S101": (3, None, "program-target", "program-step", "commuting")}
+got4 = {i: (by_id[i]["difficulty"], by_id[i].get("exercise"), by_id[i]["admission"]["kind"],
+            by_id[i]["admission"]["class"], by_id[i]["program"]) for i in B4 if i in by_id}
+check("10. batch 4: difficulty, exercise flag, kind, class and program of each step as the review decided", got4 == want4,
+      got4)
+check("10. batch 4: no deps, each record at admissions/<id>.md",
+      all(by_id[i]["deps"] == [] and by_id[i]["admission"]["record"] == f"admissions/{i}.md" for i in B4 if i in by_id))
+r076 = (ROOT / "admissions" / "S076.md").read_text() if (ROOT / "admissions" / "S076.md").is_file() else ""
+check("10. S076's record cites the pinned library lemmas it applies",
+      "submatrix_mulVec_equiv" in r076 and "comp_equiv_dotProduct_comp_equiv" in r076 and "library-application bridge" in r076)
+r101 = (ROOT / "admissions" / "S101.md").read_text() if (ROOT / "admissions" / "S101.md").is_file() else ""
+check("10. S101's record states its dependence on the open S037 (attainment), and S037 is in its background",
+      "S037 is open" in r101 and "attainment" in r101 and "S037" in by_id.get("S101", {}).get("background", []))
+check("10. S106 and S107 are not admitted; dropped S066, S068, S095 and unselected S083 stay absent",
+      not {"S066", "S068", "S083", "S095", "S106", "S107"} & set(by_id))
+classes = {}
+for s in admitted:
+    classes[s["admission"]["class"]] = classes.get(s["admission"]["class"], 0) + 1
+check("10. the admitted kinds: 9 exercise, 4 library application, 10 program target; classes 8 lemma, 15 program-step; "
+      "16 exercise-flagged; 83 steps",
+      kinds == {"exercise": 9, "library-application": 4, "program-target": 10}
+      and classes == {"lemma": 8, "program-step": 15}
+      and sum(1 for s in steps if s.get("exercise") is True) == 16 and len(steps) == 83,
+      (kinds, classes, sum(1 for s in steps if s.get("exercise") is True), len(steps)))
 
 print()
 print(f"{len(failures)} failed" if failures else "all passed")
