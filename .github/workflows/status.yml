@@ -73,6 +73,8 @@ jobs:
         if: steps.latest.outputs.found == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          # Counts this run's API requests (scripts/api_meter.py, #263). Measurement only.
+          QPCP_API_METER: "1"
         run: python3 scripts/build_status.py "$RUNNER_TEMP/out/status.json" "$RUNNER_TEMP/record.json" "$RUNNER_TEMP/previous.json"
 
       - name: Publish status.json on site-data

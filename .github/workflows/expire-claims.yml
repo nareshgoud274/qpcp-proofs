@@ -22,6 +22,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      # Counts this run's API requests (scripts/api_meter.py, #263). Measurement only.
+      QPCP_API_METER: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -29,6 +31,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/triage.py
+            scripts/api_meter.py
             steps.json
           sparse-checkout-cone-mode: false
 
