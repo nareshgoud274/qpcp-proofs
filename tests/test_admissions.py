@@ -42,16 +42,19 @@
      program-step; 16 exercise-flagged steps; and the steps 83; section 11 has
      the current totals.)
  11. Volume batch 1 (REVIEW265 candidates 1 and 2; request 068 section 8):
-     exactly S108 to S112 are added, each a program target of class lemma, with
-     no deps, no exercise flag and no label, and no proof file; S111 has S071
-     as background (reused, not restated). Projectors are IsStarProjection,
+     exactly S108 to S112 are added, each of class lemma, with no deps, no
+     exercise flag and no label, and no proof file; S108, S109 and S110 are
+     program targets and S111 (a corollary of the proved S071 scaling) and
+     S112 (PSD congruence, addition and nonnegative scaling) library
+     applications, with the difficulties and programs of review 069; S111 has
+     S071 as background (reused, not restated). Projectors are IsStarProjection,
      used directly; S109's map is a complex LinearMap with positivity and
      unitality premises and no complete positivity. Each record names its
      source item and ledger id, the PDF hash, the PDF and printed pages and
      its scope (full source claim, a part, algebraic core or special case),
      says that a written proof exists in the volumes and is unverified, and
      claims no novelty. S106 and S107 stay unused. The admitted kinds are then
-     9 exercise, 4 library application, 15 program target; classes 13 lemma,
+     9 exercise, 6 library application, 13 program target; classes 13 lemma,
      15 program-step; 16 exercise-flagged steps; and the steps 88.
  12. steps.json "derivedFrom" (volume provenance; not shown or counted yet):
      exactly S108 to S112 carry it, each valid under derivation_of and
@@ -353,11 +356,23 @@ check("10. S106 and S107 are not admitted; dropped S066, S068, S095 and unselect
 V1 = ["S108", "S109", "S110", "S111", "S112"]
 check("11. volume batch 1: the five steps exist", all(i in by_id for i in V1), [i for i in V1 if i not in by_id])
 got11 = {i: (by_id[i]["deps"], by_id[i].get("background", []), by_id[i].get("exercise"), by_id[i].get("label"),
-             by_id[i]["admission"]["kind"], by_id[i]["admission"]["class"], by_id[i]["program"]) for i in V1 if i in by_id}
-want11 = {i: ([], [], None, None, "program-target", "lemma", "foundations") for i in V1}
-want11["S111"] = ([], ["S071"], None, None, "program-target", "lemma", "gap")
-check("11. volume batch 1: program targets of class lemma; no deps, exercise flag or label; S111 reuses S071",
-      got11 == want11, got11)
+             by_id[i]["admission"]["kind"], by_id[i]["admission"]["class"], by_id[i]["program"],
+             by_id[i]["difficulty"]) for i in V1 if i in by_id}
+want11 = {"S108": ([], [], None, None, "program-target", "lemma", "foundations", 3),
+          "S109": ([], [], None, None, "program-target", "lemma", "foundations", 2),
+          "S110": ([], [], None, None, "program-target", "lemma", "foundations", 2),
+          "S111": ([], ["S071"], None, None, "library-application", "lemma", "gap", 2),
+          "S112": ([], [], None, None, "library-application", "lemma", "foundations", 2)}
+check("11. volume batch 1: class lemma; S108 to S110 program targets, S111 and S112 library applications (review 069); "
+      "no deps, exercise flag or label; S111 reuses S071", got11 == want11, got11)
+r111 = (ROOT / "admissions" / "S111.md").read_text() if (ROOT / "admissions" / "S111.md").is_file() else ""
+r112 = (ROOT / "admissions" / "S112.md").read_text() if (ROOT / "admissions" / "S112.md").is_file() else ""
+check("11. S111's record calls it a corollary of the proved S071 scaling; S112's names congruence, addition and scaling",
+      "a corollary" in r111 and "applies the proved S071" in r111
+      and all(w in r112 for w in ("PSD congruence", "addition", "nonnegative scaling")))
+check("11. S112's record calls Bbar a repaired matrix, not an effect, and says empty input empties the sandwich matrices",
+      "repaired effect `Bbar`" not in r112 and "repaired matrix `Bbar`" in r112
+      and "every matrix is empty" not in r112 and "sandwich matrices" in r112)
 check("11. volume batch 1: no proof or refutation file for any of the five",
       not any((ROOT / "QPCP" / d / f"{i}.lean").exists() for i in V1 for d in ("Proofs", "Refutations")))
 body11 = {i: (re.search(rf"^def {i} : Prop :=\n(.*?)(?=\n\n|\nend )", src, re.S | re.M) or re.search("", "")).group(0)
@@ -389,9 +404,9 @@ check("11. S106 and S107 stay unused", not {"S106", "S107"} & set(by_id))
 classes = {}
 for s in admitted:
     classes[s["admission"]["class"]] = classes.get(s["admission"]["class"], 0) + 1
-check("11. the admitted kinds: 9 exercise, 4 library application, 15 program target; classes 13 lemma, 15 program-step; "
+check("11. the admitted kinds: 9 exercise, 6 library application, 13 program target; classes 13 lemma, 15 program-step; "
       "16 exercise-flagged; 88 steps",
-      kinds == {"exercise": 9, "library-application": 4, "program-target": 15}
+      kinds == {"exercise": 9, "library-application": 6, "program-target": 13}
       and classes == {"lemma": 13, "program-step": 15}
       and sum(1 for s in steps if s.get("exercise") is True) == 16 and len(steps) == 88,
       (kinds, classes, sum(1 for s in steps if s.get("exercise") is True), len(steps)))
