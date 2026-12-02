@@ -245,17 +245,17 @@ def test_workflow():
     check("3. the research job runs no Lean, cache, sandbox, build, gate or artifact step",
           not any(x in r for x in LEAN), [x for x in LEAN if x in r])
     ro = J.get("route", "")
-    check("3. the route job checks out the base commit only (for a contributor), with no credentials",
+    check("3. the route job checks out the base commit only, with no credentials",
           "ref: ${{ github.event.pull_request.base.sha }}" in ro and "persist-credentials: false" in ro and not any(x in ro for x in LEAN))
     pr = J.get("pull-request", "")
-    check("3. the full job never runs on the research route",
-          "needs: route" in pr and "if: needs.route.outputs.route != 'research'" in pr, pr[:300])
+    check("3. the full job never runs on the research route (nor on unknown identity)",
+          "needs: route" in pr and "if: needs.route.outputs.route == 'contribution' || needs.route.outputs.route == 'maintainer'" in pr, pr[:300])
     for name, body in J.items():
         if any(x in body for x in LEAN):
-            ok = name == "attack-tests" or "if: needs.route.outputs.route != 'research'" in body
+            ok = name == "attack-tests" or "if: needs.route.outputs.route == 'contribution' || needs.route.outputs.route == 'maintainer'" in body
             check(f"3. the Lean steps in job `{name}` are skipped on the research route", ok)
-    check("3. attack-tests still runs only on the maintainer's pull requests",
-          "if: github.event.pull_request.user.login == github.repository_owner" in J.get("attack-tests", ""))
+    check("3. attack-tests still runs only on the maintainer's pull requests (the route job's maintainer output)",
+          "needs: route" in J.get("attack-tests", "") and "if: needs.route.outputs.maintainer == 'true'" in J.get("attack-tests", ""))
     perms = [l for l in text.splitlines() if re.match(r"^\s*(permissions|contents|pull-requests|statuses|actions|checks|issues|id-token):", l)]
     check("3. no permission is added: only the top-level `contents: read`", perms == ["permissions:", "  contents: read"], perms)
     check("3. the required status is still the job named `check`", "\n  check:\n" in text and "needs: [route, research, pull-request, attack-tests]" in J.get("check", ""))
