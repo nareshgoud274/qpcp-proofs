@@ -274,140 +274,34 @@ PROPOSAL_LABEL = "proposed, not admitted"
 
 
 # ------------------------------------------------------------------ research records (display only)
-# Research records on main (research/map, research/notes) and the per-claim check reports of them
-# (research/checks), shown on their own page. They are never proofs: they stay out of every count and
-# credit total, and the feed grants them no authority. What the page shows is published per-claim
-# reports bound to a record blob: not a certification of a checker's independence or eligibility, not a
-# whole-record outcome, and not specialist review. Attribution: the publisher (the author of the merged
-# pull request that added the file) is not the author; a record's author is what it declares, labelled
-# as a declaration, or "unavailable"; a report's checker is what it declares, and the account whose
-# commit added it.
+# Research records on main (research/map, research/notes) and the check reports in research/checks,
+# shown on their own page. They are never proofs: they stay out of every count and credit total, and the
+# feed grants them no authority.
 #
-# THE GRAMMAR (REVIEW231 round 3). One strict grammar; anything outside it is unreadable and counts for
-# nothing. A line "looks like" X when, after leading whitespace and the markup characters > * _ # + -
-# are removed, it begins with X.
+# MARKDOWN IS NOT AN AUTHORITY FOR COUNTING (REVIEW231 round 4). No claim inventory, report field,
+# outcome, coverage, dispute or record-to-report binding is read from Markdown: a line-oriented reader
+# cannot tell a real claim or field from one in a code fence, an HTML comment, a table or a look-alike,
+# so any such reading could advertise an incomplete or conflicting inventory as covered. Until a
+# canonical, versioned structured form exists, every record shows COVERAGE_UNAVAILABLE.
 #
-#   Claim inventory (a record: research/map/*.md, research/notes/*.md)
-#     - The record has exactly ONE claims section: a line "## Claims" or "## The claims", running to the
-#       next line that starts "## " (or the end).
-#     - Inside it, every line that looks like a claim id (C<n>, or <PREFIX>-C<n> such as N1-C3) must be
-#       exactly, from column 0:  **<id>. <text>   (two stars, the id, a period, one space, then text).
-#       An indented one, "**C2: ...", "**C2.Two", "** C2. ..." or "C2. ..." makes the WHOLE inventory
-#       unreadable: it is never skipped.
-#     - At least one claim, and no id twice. Lines outside the claims section are not read for claims.
-#
-#   Report fields (a check report: research/checks/*.md)
-#     - A field line is, from column 0:  name: value   or   **name:** value. The names are record,
-#       claim, outcome for this claim (each EXACTLY once), and explanation, checker, provenance (each at
-#       most once). A line that looks like a field name but is not exactly that form (indented, other
-#       case, misplaced bold) makes the report unreadable.
-#     - record: [<path>](<url>) @ `<40-hex blob>`        claim: <id>
-#     - outcome for this claim: exactly one token, alone, optionally in matched emphasis (*x*, **x**,
-#       _x_, __x__), optionally followed by one period. The tokens are the policy's vocabulary
-#       (qpcp-check/0-calibration): confirmed, unsupported, unknown. The explanation goes in its own
-#       "explanation:" field.
-#     - Legacy inline explanation (the two reports published before this grammar): the token, then an
-#       em or en dash, then text that contains no outcome word (confirmed, unsupported, unknown,
-#       refuted, disputed), with emphasis markup ignored when looking. Any other trailing text
-#       (a comma, "or", a parenthesis, a hyphen, a second outcome) is unreadable.
-#     - A declared "refuted" is outside the policy's vocabulary: it is shown verbatim, marked so, and
-#       counts toward no coverage.
-#
-#   Counting: a report counts for a record only if it names the record's current path and blob AND a
-#   claim in the record's readable inventory. Two counted reports on one claim with different outcomes
-#   make the claim "disputed", both kept; agreeing reports share one covered claim.
+# What is shown, all display only: for a record, its title (its first "# " line, or the file name), its
+# kind, its declared author (labelled "declared, unverified: ...", or "unavailable"), its publisher (the
+# author of the merged pull request that added the file; provenance, not authorship), its blob and a
+# link pinned to the feed's commit, and the specialist line. For a check report, its path, blob, pinned
+# link, the account whose commit added it and its publisher. Reports are listed on their own and are
+# NOT bound to a record: a binding read from the report's Markdown would be the same unanchored reading
+# as above, so the reader follows the pinned link to see what the report says it covers.
 RECORD_DIRS = (("research/map", "map entry"), ("research/notes", "note"))
+REPORT_DIR = "research/checks"
 SPECIALIST = {"note": "agent-written research note, not reviewed by a specialist",
               "map entry": "not reviewed by a specialist"}
-OUTCOMES = ("confirmed", "unsupported", "unknown")        # the policy's vocabulary
-OUTSIDE_VOCABULARY = ("refuted",)                          # shown verbatim, never counted
-_ID = r"(?:[A-Z][A-Za-z0-9]*-)?C[0-9]+"
-_MARKUP = re.compile(r"^[\s>*_#+\-]*")
-_CLAIMS_HEADING = re.compile(r"^## (?:Claims|The claims)[ \t]*$")
-_CLAIM_LINE = re.compile(r"^\*\*(" + _ID + r")\. \S")
-_LOOKS_LIKE_ID = re.compile(r"^" + _ID + r"(?![A-Za-z0-9])")
-_FIELDS = ("record", "claim", "outcome for this claim", "explanation", "checker", "provenance")
-_REQUIRED = ("record", "claim", "outcome for this claim")
-_FIELD_LINE = re.compile(r"^(?:\*\*(" + "|".join(map(re.escape, _FIELDS)) + r"):\*\*|("
-                         + "|".join(map(re.escape, _FIELDS)) + r"):)(?:[ \t]+(.*))?$")
-_LOOKS_LIKE_FIELD = re.compile(r"^(?:" + "|".join(map(re.escape, _FIELDS)) + r")\W*:", re.I)
-_TOKENS = "|".join(OUTCOMES + OUTSIDE_VOCABULARY)
-_OUTCOME = re.compile(r"^(?:(\*\*|__|\*|_)(" + _TOKENS + r")\1|(" + _TOKENS + r"))(.*)$")
-_LEGACY_EXPLANATION = re.compile(r"^[ \t]*[\u2014\u2013][ \t]*(\S.*)$")
-_OUTCOME_WORD = re.compile(r"\b(?:" + _TOKENS + r"|disputed)\b", re.I)
-V_RECORD = re.compile(r"^\[([^\]\s]+)\]\([^)\s]*\)[ \t]*@[ \t]*`([0-9a-f]{40})`$")
-V_CLAIM = re.compile(r"^(" + _ID + r")$")
-V_AUTHOR = re.compile(r"^\|\s*(?:Author|Author's account|Author\u2019s account)\s*\|\s*(.+?)\s*\|\s*$", re.M)
-V_AUTHOR_LINE = re.compile(r"^(?:\*\*)?Author(?:'s|\u2019s)? account:(?:\*\*)?[ \t]*(.+)$", re.M)
-
-
-def _looks_like(line, rx):
-    return bool(rx.match(_MARKUP.sub("", line, count=1)))
-
-
-def read_claims(text):
-    """(claims, problem): the ids of the record's one claims section, or [] and why it is unreadable."""
-    lines = text.splitlines()
-    heads = [i for i, l in enumerate(lines) if _CLAIMS_HEADING.match(l)]
-    if len(heads) != 1:
-        return [], "the record has no single \"## Claims\" section"
-    ids = []
-    for n, line in enumerate(lines[heads[0] + 1:], start=heads[0] + 2):
-        if line.startswith("## "):
-            break
-        if _looks_like(line, _LOOKS_LIKE_ID):
-            m = _CLAIM_LINE.match(line)
-            if not m:
-                return [], f"line {n} looks like a claim but is not in the form **<id>. <text>"
-            ids.append(m.group(1))
-    if not ids:
-        return [], "the claims section declares no claim"
-    if len(set(ids)) != len(ids):
-        return [], "a claim id appears more than once"
-    return ids, ""
-
-
-def read_outcome(value):
-    """(token, legacy_explanation) for an outcome field value, or None if it is outside the grammar."""
-    m = _OUTCOME.match(value or "")
-    if not m:
-        return None
-    token, rest = m.group(2) or m.group(3), m.group(4)
-    if rest in ("", "."):
-        return token, ""
-    legacy = _LEGACY_EXPLANATION.match(rest)
-    if legacy and not _OUTCOME_WORD.search(legacy.group(1).replace("*", " ").replace("_", " ")):
-        return token, legacy.group(1)
-    return None
-
-
-def read_check(text):
-    """The report's fields, or a dict with "unreadable" (and the record/blob if those alone are clear)."""
-    found, bad = {}, ""
-    for line in text.splitlines():
-        m = _FIELD_LINE.match(line)
-        if m:
-            name, value = m.group(1) or m.group(2), (m.group(3) or "").strip()
-            if name in found:
-                bad = bad or f"{name}: appears more than once"
-            found[name] = value
-        elif _looks_like(line, _LOOKS_LIKE_FIELD):
-            bad = bad or "a line looks like a field but is not in the form name: value"
-    r = V_RECORD.match(found.get("record", ""))
-    out = {"record": r.group(1) if r else "", "recordBlob": r.group(2) if r else ""}
-    c = V_CLAIM.match(found.get("claim", ""))
-    o = read_outcome(found.get("outcome for this claim", ""))
-    missing = [f for f in _REQUIRED if f not in found]
-    if bad or missing or not (r and c and o):
-        why = bad or (f"missing {', '.join(missing)}" if missing else
-                      "record:, claim: or outcome for this claim: is outside the grammar")
-        return dict(out, unreadable=why)
-    return dict(out, claim=c.group(1), outcome=o[0], explanation=(found.get("explanation") or o[1])[:300],
-                checker=found.get("checker", "")[:120], provenance=found.get("provenance", "")[:200])
+COVERAGE_UNAVAILABLE = "coverage unavailable: no canonical claim inventory or report"
+V_AUTHOR = re.compile(r"^\|\s*(?:Author|Author's account|Author’s account)\s*\|\s*(.+?)\s*\|\s*$", re.M)
+V_AUTHOR_LINE = re.compile(r"^(?:\*\*)?Author(?:'s|’s)? account:(?:\*\*)?[ \t]*(.+)$", re.M)
 
 
 def declared_author(text):
-    """What a record declares as its author (a declaration, never verified here), or ""."""
+    """What a record declares as its author: displayed as a declaration, never verified, never counted."""
     m = V_AUTHOR.search(text) or V_AUTHOR_LINE.search(text)
     return m.group(1).strip()[:200] if m else ""
 
@@ -430,69 +324,20 @@ def _show(root, path):
 
 
 def read_research(root=ROOT):
-    """The research records committed on main, each with its claims and the reports bound to its blob."""
-    checks = []
-    for path, blob in sorted(_committed(root, "research/checks").items()):
-        checks.append(dict(read_check(_show(root, path)), path=path, blob=blob))
+    """The research records committed on main: path, kind, title, blob, declared author, specialist line."""
     out = []
     for folder, kind in RECORD_DIRS:
         for path, blob in sorted(_committed(root, folder).items()):
             text = _show(root, path)
             title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), Path(path).stem)
-            claims, claims_problem = read_claims(text)
-            rows = []
-            for c in [c for c in checks if c["record"] == path and c["recordBlob"] == blob]:
-                row = {"path": c["path"], "blob": c["blob"]}
-                if "unreadable" in c:
-                    row.update(status="unreadable", reason=c["unreadable"])
-                else:
-                    status = ("outside vocabulary" if c["outcome"] in OUTSIDE_VOCABULARY
-                              else "counted" if c["claim"] in claims else "unknown claim")
-                    row.update({k: c[k] for k in ("claim", "outcome", "explanation", "checker", "provenance")},
-                               status=status)
-                rows.append(row)
-            out.append({"path": path, "kind": kind, "title": title, "blob": blob, "claims": claims,
-                        "claimsProblem": claims_problem,
-                        "declaredAuthor": declared_author(text), "specialist": SPECIALIST[kind], "checks": rows})
+            out.append({"path": path, "kind": kind, "title": title[:200], "blob": blob,
+                        "declaredAuthor": declared_author(text), "specialist": SPECIALIST[kind]})
     return out
 
 
-def research_label(r):
-    """The record's status: "published, unchecked", or the per-claim reports and their coverage.
-
-    Never a whole-record verdict: complete coverage, even all "confirmed", says only that every
-    declared claim has a counted report bound to this blob."""
-    claims = r.get("claims") or []
-    checks = r.get("checks", [])
-    counted = [c for c in checks if c.get("status") == "counted"]
-    extra = []
-    for status, one, many in (("unknown claim", "report names a claim the record does not have",
-                               "reports name a claim the record does not have"),
-                              ("outside vocabulary", "report declares an outcome outside the policy's vocabulary",
-                               "reports declare an outcome outside the policy's vocabulary"),
-                              ("unreadable", "report unreadable", "reports unreadable")):
-        n = sum(c.get("status") == status for c in checks)
-        if n:
-            extra.append(f"{n} {one if n == 1 else many} (not counted)")
-    outside = [f"{c['claim']} {c['outcome']} (outside the policy's vocabulary)" for c in checks
-               if c.get("status") == "outside vocabulary"]
-    tail = "".join("; " + e for e in extra) + ("; declared: " + ", ".join(outside) if outside else "")
-    if not claims:
-        why = f" ({r['claimsProblem']})" if r.get("claimsProblem") else ""
-        return f"published, unchecked; its claims could not be read{why}, so no report counts" + tail
-    if not counted:
-        return "published, unchecked" + tail
-    by = {}
-    for c in counted:
-        by.setdefault(c["claim"], [])
-        if c["outcome"] not in by[c["claim"]]:
-            by[c["claim"]].append(c["outcome"])
-    parts = [f"{k} {v[0]}" if len(v) == 1 else f"{k} disputed ({', '.join(v)})"
-             for k, v in sorted(by.items(), key=lambda kv: claims.index(kv[0]))]
-    n, k = len(claims), len(by)
-    if k < n:
-        return f"published, unchecked; check reports: {', '.join(parts)}; reports cover {k} of {n} claims (partial)" + tail
-    return f"published; check reports: {', '.join(parts)}; reports cover all {n} claims" + tail
+def read_research_reports(root=ROOT):
+    """The check reports committed on main: path and blob only. Their content is never read."""
+    return [{"path": path, "blob": blob} for path, blob in sorted(_committed(root, REPORT_DIR).items())]
 
 
 def read_tree(root=ROOT):
@@ -529,6 +374,7 @@ def read_tree(root=ROOT):
         "refutations": git_files(root, "QPCP/Refutations"),
         "lemmaFiles": git_files(root, "QPCP/Lemmas"),
         "research": read_research(root),
+        "researchReports": read_research_reports(root),
         "commit": subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
                                  text=True, check=True).stdout.strip(),
     }
@@ -614,20 +460,26 @@ def verified_results(record):
     return out
 
 
-def research_row(r, tree, repo):
-    """One research record for the feed: links pinned to the feed's source commit; publisher, declared
-    author and each report's checker kept apart (REVIEW231)."""
+def _pinner(tree, repo):
     commit = tree.get("commit", "")
+    return (lambda p: f"https://github.com/{repo}/blob/{commit}/{p}") if repo and commit else (lambda p: "")
+
+
+def research_row(r, tree, repo):
+    """One research record for the feed: a link pinned to the feed's source commit; publisher and declared
+    author kept apart; coverage always unavailable (no claim or outcome is read from Markdown)."""
     pub = (tree.get("researchCredits") or {}).get(r["path"], {})
-    pin = (lambda p: f"https://github.com/{repo}/blob/{commit}/{p}") if repo and commit else (lambda p: "")
-    checks = []
-    for c in r.get("checks", []):
-        cp = (tree.get("researchCheckCredits") or {}).get(c["path"], {})
-        checks.append(dict(c, url=pin(c["path"]), addedBy=cp.get("commitAuthor", ""),
-                           publisher=cp.get("who", ""), prUrl=cp.get("prUrl", "")))
-    return dict(r, checks=checks, label=research_label(r), url=pin(r["path"]), commit=commit,
+    return dict(r, coverage=COVERAGE_UNAVAILABLE, url=_pinner(tree, repo)(r["path"]), commit=tree.get("commit", ""),
                 publisher=pub.get("who", ""), prUrl=pub.get("prUrl", ""),
                 author=("declared, unverified: " + r["declaredAuthor"]) if r.get("declaredAuthor") else "unavailable")
+
+
+def research_report_row(c, tree, repo):
+    """One check report for the feed: its path, blob, pinned link, the account whose commit added it and
+    its publisher. Not bound to a record, and no outcome or claim is read from it."""
+    cp = (tree.get("researchCheckCredits") or {}).get(c["path"], {})
+    return dict(c, url=_pinner(tree, repo)(c["path"]), commit=tree.get("commit", ""),
+                addedBy=cp.get("commitAuthor", ""), publisher=cp.get("who", ""), prUrl=cp.get("prUrl", ""))
 
 
 def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=None, repo=""):
@@ -939,8 +791,10 @@ def assemble(tree, issues, closed_pulls, open_pulls, releases, now=None, record=
     return {
         "generated_at": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "count": count,
-        # Research records: display only, outside every count and credit total (see read_research).
+        # Research records and check reports: display only, outside every count and credit total, and no
+        # coverage (see read_research).
         "research": [research_row(r, tree, repo) for r in tree.get("research", [])],
+        "researchReports": [research_report_row(c, tree, repo) for c in tree.get("researchReports", [])],
         # Verdicts are as of this verified commit; `current` says whether it is main's newest.
         "verification": {
             "available": bool(record), "commit": rec_commit, "verifiedAt": (record or {}).get("verifiedAt", ""),
@@ -993,11 +847,11 @@ def main(argv):
                                       previous_credits(previous))
     # Research records and their reports: the PUBLISHER is the author of the merged pull request that
     # added the file (the same rule as proof credit). That is provenance, not authorship (REVIEW231):
-    # the record's author is what it declares, and a report's checker is the account whose commit added
-    # it (and what it declares), shown separately.
+    # the record's author is what it declares (unverified), and for a report the account whose commit
+    # added it is shown separately from its publisher.
     tree["researchCredits"] = resolve_credits(added_commits(ROOT, [r["path"] for r in tree["research"]]),
                                               lambda sha: api(f"/commits/{sha}/pulls", token, repo), author_of)
-    check_added = added_commits(ROOT, [c["path"] for r in tree["research"] for c in r["checks"]])
+    check_added = added_commits(ROOT, [c["path"] for c in tree["researchReports"]])
     tree["researchCheckCredits"] = {
         p: dict(c, commitAuthor=author_of(check_added[p]))
         for p, c in resolve_credits(check_added, lambda sha: api(f"/commits/{sha}/pulls", token, repo),

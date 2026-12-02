@@ -10,26 +10,26 @@
 <header id="site-header"></header>
 <main class="wrap">
   <h1>Research records</h1>
-  <p class="lede">Map entries and notes merged on main, with the per-claim check reports published for each. They are
+  <p class="lede">Map entries and notes merged on main, and the check reports merged beside them. They are
     not proofs: they are not counted among the proved steps, give no credit toward a step, and admit nothing.</p>
-  <p class="small sans muted">"Published, unchecked" means no report bound to the record's current revision names one of
-    its claims. Otherwise the status lists each claim that has a report, with its outcome; two reports that disagree
-    make the claim "disputed", and both are kept. These are published per-claim reports bound to that record blob:
-    not a whole-record outcome, not a certification of a checker's independence or eligibility, and not a review by a
-    specialist. A report confirms what a cited source states, not that an idea is good, new or correct.</p>
+  <p class="small sans muted">This page lists and links the committed files; it does not read claims or outcomes from
+    them. Every record shows "coverage unavailable: no canonical claim inventory or report": until claim inventories
+    and check reports have a canonical structured form, no claim, outcome, coverage or dispute is computed from their
+    Markdown. A report is listed on its own, not attached to a record: open it to see which record and claim it
+    says it covers. Nothing here is a whole-record outcome, a certification of a checker's independence or
+    eligibility, or a review by a specialist.</p>
   <p class="small sans muted">"Publisher" is the account whose pull request added the file to main. It is not the
-    author: the author is what the record declares (a declaration, not verified here), or "unavailable". Each report
-    shows its checker as declared in it, and the account whose commit added it. All links are pinned to the commit
-    this list was built from.</p>
-  <p class="small sans muted">Reports and records are read by one strict grammar (documented in
-    <span class="mono">scripts/build_status.py</span>): a record's claims come from its single "Claims" section, each claim on
-    its own line as <span class="mono">**C1. …</span>; a report's outcome is one word from the policy's vocabulary
-    (confirmed, unsupported, unknown), with any explanation in a separate field. Anything outside the grammar is shown as
-    unreadable and counts for nothing. A declared "refuted" is shown as written, marked as outside the policy's
-    vocabulary, and not counted.</p>
+    author: the author is what the record declares (a declaration, not verified here), or "unavailable". For each
+    report, "added by" is the account whose commit added it. All links are pinned to the commit this list was built
+    from.</p>
   <p class="muted small sans" id="load-note" aria-live="polite">Loading…</p>
   <table class="sans small" id="records" hidden>
-    <thead><tr><th>Type</th><th>Title</th><th>Author</th><th>Publisher</th><th>Status</th><th>Check reports</th><th>Links</th></tr></thead>
+    <thead><tr><th>Type</th><th>Title</th><th>Author</th><th>Publisher</th><th>Status</th><th>Links</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <h2 id="reports-head" hidden>Check reports</h2>
+  <table class="sans small" id="reports" hidden>
+    <thead><tr><th>Report</th><th>Blob</th><th>Added by</th><th>Publisher</th><th>Links</th></tr></thead>
     <tbody></tbody>
   </table>
 </main>
@@ -40,45 +40,53 @@
 (function () {
   var Q = window.QPCP, el = Q.el;
   Q.chrome("research.html");
+  var UNAVAILABLE = "coverage unavailable: no canonical claim inventory or report";
   var note = document.getElementById("load-note"), table = document.getElementById("records");
+  var str = function (v) { return typeof v === "string" ? v : ""; };
+  var linkCell = function (r, what) {
+    var links = [];
+    if (str(r.url)) links.push(Q.link(r.url, what));
+    if (str(r.prUrl)) {
+      if (links.length) links.push(document.createTextNode(" · "));
+      links.push(Q.link(r.prUrl, "pull request"));
+    }
+    return el("td", null, links);
+  };
   Q.loadStatus().then(function (s) {
     var rows = Array.isArray(s.research) ? s.research : [];
-    if (!rows.length) { note.textContent = "No research records on main yet."; return; }
-    note.textContent = rows.length + " record" + (rows.length === 1 ? "" : "s") + " on main, as of the published feed.";
-    var body = table.querySelector("tbody");
-    rows.forEach(function (r) {
-      var str = function (v) { return typeof v === "string" ? v : ""; };
-      var links = [];
-      if (str(r.url)) links.push(Q.link(r.url, "record"));
-      if (str(r.prUrl)) {
-        if (links.length) links.push(document.createTextNode(" · "));
-        links.push(Q.link(r.prUrl, "pull request"));
-      }
-      var reports = [];
-      (Array.isArray(r.checks) ? r.checks : []).forEach(function (c) {
-        var what = c.status === "unreadable" ? "unreadable report"
-          : (str(c.claim) + " " + str(c.outcome) + (c.status === "unknown claim" ? " (names a claim the record does not have; not counted)"
-             : c.status === "outside vocabulary" ? " (declared verbatim; outside the policy's vocabulary; not counted)" : ""));
-        var who = [];
-        if (str(c.checker)) who.push("checker (declared): " + c.checker);
-        if (str(c.addedBy)) who.push("added by " + c.addedBy);
-        if (str(c.publisher)) who.push("published by " + c.publisher);
-        var item = [str(c.url) ? Q.link(c.url, what) : document.createTextNode(what)];
-        if (who.length) item.push(document.createTextNode(" — " + who.join("; ")));
-        reports.push(el("div", null, item));
+    var reports = Array.isArray(s.researchReports) ? s.researchReports : [];
+    if (!rows.length) { note.textContent = "No research records on main yet."; }
+    else {
+      note.textContent = rows.length + " record" + (rows.length === 1 ? "" : "s") + " and " + reports.length
+        + " check report" + (reports.length === 1 ? "" : "s") + " on main, as of the published feed.";
+      var body = table.querySelector("tbody");
+      rows.forEach(function (r) {
+        body.appendChild(el("tr", null, [
+          el("td", { text: str(r.kind) }),
+          el("td", { text: str(r.title) || str(r.path) }),
+          el("td", { text: str(r.author) || "unavailable" }),
+          el("td", { class: "mono", text: str(r.publisher) }),
+          el("td", null, [el("div", { text: UNAVAILABLE }),
+                          el("div", { class: "muted", text: str(r.specialist) || "not reviewed by a specialist" })]),
+          linkCell(r, "record")
+        ]));
       });
-      body.appendChild(el("tr", null, [
-        el("td", { text: str(r.kind) }),
-        el("td", { text: str(r.title) || str(r.path) }),
-        el("td", { text: str(r.author) || "unavailable" }),
-        el("td", { class: "mono", text: str(r.publisher) }),
-        el("td", null, [el("div", { text: str(r.label) || "published, unchecked" }),
-                        el("div", { class: "muted", text: str(r.specialist) || "not reviewed by a specialist" })]),
-        el("td", null, reports.length ? reports : [document.createTextNode("none")]),
-        el("td", null, links)
-      ]));
-    });
-    table.hidden = false;
+      table.hidden = false;
+    }
+    if (reports.length) {
+      var rbody = document.getElementById("reports").querySelector("tbody");
+      reports.forEach(function (c) {
+        rbody.appendChild(el("tr", null, [
+          el("td", { class: "mono", text: str(c.path) }),
+          el("td", { class: "mono", text: str(c.blob) }),
+          el("td", { class: "mono", text: str(c.addedBy) || "unavailable" }),
+          el("td", { class: "mono", text: str(c.publisher) }),
+          linkCell(c, "report")
+        ]));
+      });
+      document.getElementById("reports-head").hidden = false;
+      document.getElementById("reports").hidden = false;
+    }
   }).catch(function () { note.textContent = "Could not load the published feed right now."; });
 })();
 </script>
