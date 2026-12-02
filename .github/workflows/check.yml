@@ -252,6 +252,9 @@ jobs:
       - name: Install bubblewrap
         run: scripts/install_sandbox.sh
 
+      - name: Maintainer identity is one reviewed list of numeric account ids (maintainers.json)
+        run: python3 -I tests/test_maintainers.py
+
       - name: Merge rules
         run: python3 -I tests/test_automerge.py
 
@@ -267,11 +270,17 @@ jobs:
       - name: Proposals are "proposed, not admitted" (#160 plan revision 2, section 5)
         run: python3 -I tests/test_proposed_label.py
 
+      - name: The Research volumes page (the PDF byte for byte, an unreviewed archive outside every count and credit total)
+        run: python3 -I tests/test_volumes_page.py
+
       - name: Claims and settled-step pull requests (stand-in gh)
         run: python3 -I tests/test_claims.py
 
       - name: Claims, randomized invariants (fixed seed, printed)
         run: python3 -I tests/test_claims_random.py
+
+      - name: The API request meter (adds no requests; its exceptions are caught; the step summary is written only to a regular file, without blocking; endpoints allowlisted)
+        run: python3 -I tests/test_api_meter.py
 
       - name: The front door (prerequisite check, no-install Lima, early stop)
         run: python3 -I tests/test_workspace_check.py

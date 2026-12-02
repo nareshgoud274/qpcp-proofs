@@ -51,6 +51,46 @@ ID = r"(?:S\d{3,6}|L\d{1,9})"
 REPORT_RE = re.compile(rf"^\s*report\s+({ID})\s*:?\s*", re.I)
 MAX_FEED = 200
 
+# Measurement (#263): only with QPCP_API_METER=1, which status.yml sets. Counts this run's
+# requests, every attempt, with their status and the x-ratelimit headers those responses
+# already carry (scripts/api_meter.py, loaded by its path). The meter makes no request of
+# its own, and every call into it is guarded here and in the meter, so an exception in it
+# is caught. tests/test_api_meter.py checks this.
+_meter_mod = []
+
+
+def _meter():
+    if os.environ.get("QPCP_API_METER") != "1":
+        return None
+    if not _meter_mod:
+        mod = None
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("qpcp_api_meter", ROOT / "scripts" / "api_meter.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except KeyboardInterrupt:
+            raise
+        except BaseException as e:
+            mod = None
+            try:
+                sys.stderr.write(f"api-meter: unavailable ({type(e).__name__}); not metered\n")
+            except BaseException:
+                pass
+        _meter_mod.append(mod)
+    return _meter_mod[0]
+
+
+def _metered(name, *args):
+    try:
+        mod = _meter()
+        if mod is not None:
+            getattr(mod, name)(*args)
+    except KeyboardInterrupt:
+        raise
+    except BaseException:
+        pass
+
 
 def api(path, token, repo):
     """Fetch every page of a GitHub REST list endpoint."""
@@ -65,15 +105,21 @@ def api(path, token, repo):
             "User-Agent": "qpcp-status",
         })
         for attempt in range(4):
+            t0 = time.monotonic()
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
+                    _metered("note_http", "GET", url, getattr(r, "status", None), r.headers, attempt, time.monotonic() - t0)
                     out.extend(json.load(r))
                     link = r.headers.get("Link", "")
                 break
             except urllib.error.HTTPError as e:
+                _metered("note_http", "GET", url, e.code, e.headers, attempt, time.monotonic() - t0)
                 if e.code in (403, 429, 500, 502, 503) and attempt < 3:
                     time.sleep(5 * (attempt + 1))
                     continue
+                raise
+            except urllib.error.URLError:
+                _metered("note_http", "GET", url, None, None, attempt, time.monotonic() - t0)
                 raise
         m = re.search(r'<([^>]+)>;\s*rel="next"', link)
         url = m.group(1) if m else None
@@ -86,13 +132,20 @@ def api_one(path, token, repo):
         "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}",
         "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "qpcp-status"})
     for attempt in range(4):
+        t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
+                _metered("note_http", "GET", req.full_url, getattr(r, "status", None), r.headers, attempt,
+                         time.monotonic() - t0)
                 return json.load(r)
         except urllib.error.HTTPError as e:
+            _metered("note_http", "GET", req.full_url, e.code, e.headers, attempt, time.monotonic() - t0)
             if e.code in (403, 429, 500, 502, 503) and attempt < 3:
                 time.sleep(5 * (attempt + 1))
                 continue
+            raise
+        except urllib.error.URLError:
+            _metered("note_http", "GET", req.full_url, None, None, attempt, time.monotonic() - t0)
             raise
 
 
@@ -757,4 +810,10 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    _metered("begin", "build_status", "http")
+    rc = None
+    try:
+        rc = main(sys.argv)
+    finally:
+        _metered("end", rc)
+    sys.exit(rc)
