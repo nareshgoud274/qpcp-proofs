@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research questions from the volumes · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Research questions from the volumes</h1>
+  <p class="lede">Questions that the closing sections of the Research volumes leave open, written out in plain words.
+    Each is an unformalised research question: it has no formal statement, it is unproved, and it may be false.</p>
+
+  <div class="note" id="questions-status">
+    <p><b>Unformalised research questions; unproved; may be false.</b> They are not part of the machine-checked
+      record. None of them is a lemma of this project, none can be claimed, and none enters any count or credit total.</p>
+    <p>They were extracted and worded by agents the project maintainer operates, from the
+      <a href="volumes.html">Research volumes</a> (an unreviewed archive). Only an internal agent review has read them;
+      no specialist has. A row may misstate its source: the PDF page is the reference.</p>
+  </div>
+
+  <h2>How to read a row</h2>
+  <ul class="sans small">
+    <li><b>Volume and page:</b> where the question is, as the PDF page and the printed page number.</li>
+    <li><b>Needs definitions:</b> notions the question uses that need a reviewed model choice before any formal
+      statement can exist. On a row marked too vague, supplying them would still not make it precise.</li>
+    <li><b>Needs quantitative choices:</b> constants, parameters, regimes or measures that the source leaves open.</li>
+    <li><b>Too vague:</b> the source fixes neither the object nor the form of the statement, so a choice of target
+      comes first.</li>
+    <li><b>Formulas:</b> only two formulas are shown, Volume I eq. (25) and Volume II eq. (22), each read from the
+      rendered PDF page. Where a row's source has another formula, it is left out and the row says "formula not yet
+      checked against the PDF page".</li>
+    <li>In those two formulas, italic R_x is the verifier's rejection effect (an operator) and calligraphic 𝓡_x is
+      the decoding channel (a map on states). They are different objects.</li>
+  </ul>
+
+  <p class="small sans">Source: <a href="volumes/quantum_pcp_research_volumes_I_VII_openai_agents.pdf">Research
+    volumes I–VII (PDF)</a>, SHA-256 <span class="mono" id="questions-sha256">56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc</span>.
+    Data: <a href="volumes/questions.json">questions.json</a>.</p>
+
+  <h2>The questions</h2>
+  <div id="questions"><p class="muted small sans">Loading…</p></div>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  var Q = window.QPCP, el = Q.el;
+  Q.chrome("volumes.html");
+  var SHA = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc";
+  var box = document.getElementById("questions");
+
+  function str(v) { return typeof v === "string" ? v : ""; }
+  function list(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === "string"; }) : []; }
+  function field(name, value) {
+    return el("p", { class: "small" }, [el("b", { text: name + ": " }), el("span", { text: value })]);
+  }
+  function flag(name, items, none) {
+    return el("li", null, [el("b", { text: name + ": " }), el("span", { text: items.length ? items.join("; ") : none })]);
+  }
+
+  function row(r) {
+    var pages = "Volume " + str(r.volume) + ", " + str(r.section) + " · PDF page " + str(r.pdfPage) +
+      " (printed page " + str(r.printedPage) + ")";
+    var defs = list(r.needsDefinitions), quant = list(r.needsQuantitativeChoices);
+    var tags = el("p", { class: "sans small" });
+    if (defs.length) tags.appendChild(el("span", { class: "tag warn", text: "needs definitions" }));
+    if (quant.length) tags.appendChild(el("span", { class: "tag warn", text: "needs quantitative choices" }));
+    if (r.tooVague === true) tags.appendChild(el("span", { class: "tag bad", text: "too vague" }));
+
+    var kids = [
+      el("h3", { text: str(r.id) + ". " + str(r.title) }),
+      el("p", { class: "small sans muted", text: pages }),
+      el("p", { class: "verdict", text: str(r.label) }),
+      tags,
+      field("Question", str(r.question))
+    ];
+    if (str(r.sourceWording)) kids.push(field("Source wording", "“" + str(r.sourceWording) + "”"));
+    if (r.formula && typeof r.formula === "object") {
+      var f = r.formula;
+      kids.push(el("p", { class: "small" }, [el("b", { text: "Eq. " + str(f.equation) + " (PDF page " + str(f.pdfPage) +
+        ", printed page " + str(f.printedPage) + "; read from the rendered page):" })]));
+      kids.push(el("pre", { text: str(f.text) }));
+      kids.push(el("p", { class: "small", text: str(f.words) }));
+    }
+    var unchecked = list(r.formulaNotChecked);
+    if (unchecked.length) kids.push(field(str(r.formulaNote) || "formula not yet checked against the PDF page", unchecked.join("; ")));
+    kids.push(field("What it would give, per the source", str(r.wouldGive)));
+    kids.push(field("What the source tried or rules out", str(r.tried)));
+    kids.push(el("ul", { class: "sans small" }, [
+      flag("Needs definitions", defs, "none listed"),
+      flag("Needs quantitative choices", quant, "none listed"),
+      el("li", null, [el("b", { text: "Too vague: " }), el("span", { text: r.tooVague === true ? "yes" : "no" })])
+    ]));
+    return el("section", { class: "question", id: "q-" + str(r.id) }, kids);
+  }
+
+  fetch("volumes/questions.json").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
+    if (!d || d.schema !== "qpcp-volumes-questions/1" || d.pdfSha256 !== SHA || !Array.isArray(d.rows)) return Promise.reject();
+    box.textContent = "";
+    var vol = "";
+    d.rows.forEach(function (r) {
+      if (str(r.volume) !== vol) { vol = str(r.volume); box.appendChild(el("h2", { text: "Volume " + vol })); }
+      box.appendChild(row(r));
+    });
+  }).catch(function () {
+    box.textContent = "";
+    box.appendChild(el("p", { class: "muted small sans", text: "The questions could not be loaded. The data file is volumes/questions.json." }));
+  });
+})();
+</script>
+</body>
+</html>
