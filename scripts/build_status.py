@@ -198,6 +198,39 @@ def label_of(step):
     return lab if isinstance(lab, str) and lab in STEP_LABELS else None
 
 
+# steps.json "derivedFrom" (optional): the claim of the research volumes I to VII (an internally
+# generated manuscript, identified by the SHA-256 of its PDF) that a founding step states, in whole or
+# in a named part, and how (the review vocabulary of REVIEW265). Recorded so that the site can later
+# LIST which volume claims have a verified formal counterpart, never as a percentage. Not yet shown or
+# counted anywhere: tests/test_admissions.py validates every entry with derivation_of.
+VOLUMES_SOURCE = "research-volumes-I-VII"
+VOLUMES_SHA256 = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc"
+DERIVED_RELATIONS = ("full statement", "special case", "consequence", "core inequality", "conditional statement")
+DERIVED_KEYS = {"source", "sha256", "item", "pdfPages", "printedPages", "part", "relation"}
+VOLUME_ITEM = re.compile(r"(?:I|II|III|IV|V|VI|VII):[1-9][0-9]*(?:\.[1-9][0-9]*)?")
+DERIVED_PART = re.compile(r"[a-z][a-z0-9 ()-]{0,39}")
+
+
+def derivation_of(step):
+    """A step's derivedFrom, or None if it has none or a malformed one. Valid only with exactly the
+    keys DERIVED_KEYS: the known source and its full hash; an item, the ledger id `<volume>:<number>`; PDF and
+    printed pages as nonempty strictly increasing lists of positive integers; a part ("whole" or a
+    short lower-case name of a part of the item); and a relation from DERIVED_RELATIONS."""
+    d = step.get("derivedFrom")
+    if not isinstance(d, dict) or set(d) != DERIVED_KEYS:
+        return None
+
+    def pages(v):
+        return (isinstance(v, list) and v and all(type(n) is int and n > 0 for n in v)
+                and all(a < b for a, b in zip(v, v[1:])))
+    ok = (d["source"] == VOLUMES_SOURCE and d["sha256"] == VOLUMES_SHA256
+          and isinstance(d["item"], str) and VOLUME_ITEM.fullmatch(d["item"])
+          and pages(d["pdfPages"]) and pages(d["printedPages"])
+          and isinstance(d["part"], str) and DERIVED_PART.fullmatch(d["part"])
+          and d["relation"] in DERIVED_RELATIONS)
+    return {k: (list(v) if isinstance(v, list) else v) for k, v in d.items()} if ok else None
+
+
 def admission_of(step, root):
     """A founding step's admission (MAINTAINERS.md), or None if it has none or a malformed one.
 

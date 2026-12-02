@@ -493,6 +493,17 @@ proof text, ever.
   #208 reviews). It is display only: the step keeps its admission kind
   (`exercise`) and class, is counted by that kind, and its admission record is
   not edited.
+- `derivedFrom` (optional, recorded only): the claim of the research volumes
+  I to VII, an internally generated manuscript identified by its PDF's SHA-256,
+  that a step states: `source`, `sha256`, `item` (the volumes ledger's id, `<volume>:<number>`, e.g. `VI:18.1`),
+  `pdfPages`, `printedPages`, `part` (`whole` or a named part, such as
+  `inequality` or `sharpness`) and `relation` (`full statement`, `special case`,
+  `consequence`, `core inequality` or `conditional statement`, relative to that
+  part). `build_status.derivation_of` validates it and `tests/test_admissions.py`
+  checks every entry. It is not shown or counted yet; a later site change may
+  list which volume claims have a verified formal counterpart, as a list and
+  never as a percentage, and an item counts as covered in full only when every
+  part is. The admission record gives the same provenance in words.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.

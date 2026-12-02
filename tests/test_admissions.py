@@ -37,9 +37,28 @@
      program-step, no exercise flag); S077, S096 and S097 program targets of
      difficulty 2; S101 a program target of difficulty 3 whose record states its
      dependence on the open S037 (attainment). S106 and S107 are not admitted
-     and S066, S068, S083 and S095 are absent. The admitted kinds are then 9
+     and S066, S068, S083 and S095 are absent. (The admitted kinds were then 9
      exercise, 4 library application, 10 program target; classes 8 lemma, 15
-     program-step; 16 exercise-flagged steps; and the steps 83.
+     program-step; 16 exercise-flagged steps; and the steps 83; section 11 has
+     the current totals.)
+ 11. Volume batch 1 (REVIEW265 candidates 1 and 2; request 068 section 8):
+     exactly S108 to S112 are added, each a program target of class lemma, with
+     no deps, no exercise flag and no label, and no proof file; S111 has S071
+     as background (reused, not restated). Projectors are IsStarProjection,
+     used directly; S109's map is a complex LinearMap with positivity and
+     unitality premises and no complete positivity. Each record names its
+     source item and ledger id, the PDF hash, the PDF and printed pages and
+     its scope (full source claim, a part, algebraic core or special case),
+     says that a written proof exists in the volumes and is unverified, and
+     claims no novelty. S106 and S107 stay unused. The admitted kinds are then
+     9 exercise, 4 library application, 15 program target; classes 13 lemma,
+     15 program-step; 16 exercise-flagged steps; and the steps 88.
+ 12. steps.json "derivedFrom" (volume provenance; not shown or counted yet):
+     exactly S108 to S112 carry it, each valid under derivation_of and
+     agreeing with its record (which names the ledger id and the relation);
+     derivation_of refuses every malformed form (a missing or extra key,
+     another hash or source, a malformed item, empty, unordered or non-integer
+     pages, an unknown relation or part).
 """
 
 import importlib.util
@@ -329,15 +348,98 @@ check("10. S101's record states its dependence on the open S037 (attainment), an
       "S037 is open" in r101 and "attainment" in r101 and "S037" in by_id.get("S101", {}).get("background", []))
 check("10. S106 and S107 are not admitted; dropped S066, S068, S095 and unselected S083 stay absent",
       not {"S066", "S068", "S083", "S095", "S106", "S107"} & set(by_id))
+
+# 11.
+V1 = ["S108", "S109", "S110", "S111", "S112"]
+check("11. volume batch 1: the five steps exist", all(i in by_id for i in V1), [i for i in V1 if i not in by_id])
+got11 = {i: (by_id[i]["deps"], by_id[i].get("background", []), by_id[i].get("exercise"), by_id[i].get("label"),
+             by_id[i]["admission"]["kind"], by_id[i]["admission"]["class"], by_id[i]["program"]) for i in V1 if i in by_id}
+want11 = {i: ([], [], None, None, "program-target", "lemma", "foundations") for i in V1}
+want11["S111"] = ([], ["S071"], None, None, "program-target", "lemma", "gap")
+check("11. volume batch 1: program targets of class lemma; no deps, exercise flag or label; S111 reuses S071",
+      got11 == want11, got11)
+check("11. volume batch 1: no proof or refutation file for any of the five",
+      not any((ROOT / "QPCP" / d / f"{i}.lean").exists() for i in V1 for d in ("Proofs", "Refutations")))
+body11 = {i: (re.search(rf"^def {i} : Prop :=\n(.*?)(?=\n\n|\nend )", src, re.S | re.M) or re.search("", "")).group(0)
+          for i in V1}
+check("11. projectors are IsStarProjection, used directly (no alias, no new definition in Statements.lean)",
+      "IsStarProjection P" in body11["S108"] and "IsStarProjection P" in body11["S109"]
+      and not re.search(r"^(def|abbrev) (?!S\d{3}\b)", src, re.M), (body11["S108"][:80], body11["S109"][:80]))
+check("11. S109: a complex LinearMap with positivity and unitality premises, and no complete positivity",
+      "→ₗ[ℂ]" in body11["S109"] and "(T M).PosSemidef" in body11["S109"] and "T 1 = 1" in body11["S109"]
+      and not re.search(r"[Cc]ompletely|CPTP|Kraus|Choi", body11["S109"]))
+check("11. S111 keeps s > 0, m, M ≥ 1, J > 0, nonempty spaces and the absolute-value guarantee",
+      all(t in body11["S111"] for t in ("0 < s", "1 ≤ m", "1 ≤ M", "0 < J", "[Nonempty ι]", "[Nonempty κ]", "|groundEnergyOn")))
+check("11. S111 does not restate S071's scaling identity", "= c * groundEnergyOn" not in body11["S111"])
+SOURCE = {"S108": ("Volumes VI, Lemma 18.1", "PDF page 152", "printed page 56", "full source claim"),
+          "S109": ("Volumes VII, Lemma 21.1", "PDF pages 227 to 228", "printed pages 50 to 51", "a part of the source claim"),
+          "S110": ("Volumes VI, Lemma 2.3", "PDF pages 102 to 103", "printed pages 6 to 7", "full source claim"),
+          "S111": ("Volumes I, Lemma 3.5", "PDF pages 12 to 13", "printed pages 8 to 9", "special case"),
+          "S112": ("Volumes VII, Proposition 31.4", "PDF pages 260 to 261", "printed pages 83 to 84", "algebraic core")}
+for i in V1:
+    rec = (ROOT / "admissions" / f"{i}.md").read_text() if (ROOT / "admissions" / f"{i}.md").is_file() else ""
+    missing = [t for t in (*SOURCE[i], bs.VOLUMES_SHA256, "internally generated manuscript",
+                           "maintainer-operated agent production", "A written proof exists in the volumes; unverified.",
+                           "No novelty or priority is claimed", "## Source hypotheses, one by one", "not trusted evidence",
+                           "| Scope | ")
+               if t not in rec]
+    check(f"11. {i}'s record gives its source, hash, pages and scope, the unverified written proof and no novelty",
+          not missing, missing)
+check("11. S106 and S107 stay unused", not {"S106", "S107"} & set(by_id))
 classes = {}
 for s in admitted:
     classes[s["admission"]["class"]] = classes.get(s["admission"]["class"], 0) + 1
-check("10. the admitted kinds: 9 exercise, 4 library application, 10 program target; classes 8 lemma, 15 program-step; "
-      "16 exercise-flagged; 83 steps",
-      kinds == {"exercise": 9, "library-application": 4, "program-target": 10}
-      and classes == {"lemma": 8, "program-step": 15}
-      and sum(1 for s in steps if s.get("exercise") is True) == 16 and len(steps) == 83,
+check("11. the admitted kinds: 9 exercise, 4 library application, 15 program target; classes 13 lemma, 15 program-step; "
+      "16 exercise-flagged; 88 steps",
+      kinds == {"exercise": 9, "library-application": 4, "program-target": 15}
+      and classes == {"lemma": 13, "program-step": 15}
+      and sum(1 for s in steps if s.get("exercise") is True) == 16 and len(steps) == 88,
       (kinds, classes, sum(1 for s in steps if s.get("exercise") is True), len(steps)))
+
+# 12.
+derived = {s["id"]: bs.derivation_of(s) for s in steps if "derivedFrom" in s}
+check("12. exactly S108 to S112 carry derivedFrom, and each is valid", sorted(derived) == V1
+      and all(derived.values()), derived)
+want12 = {"S108": ("VI:18.1", [152], [56], "whole", "full statement"),
+          "S109": ("VII:21.1", [227, 228], [50, 51], "inequality", "full statement"),
+          "S110": ("VI:2.3", [102, 103], [6, 7], "whole", "full statement"),
+          "S111": ("I:3.5", [12, 13], [8, 9], "whole", "special case"),
+          "S112": ("VII:31.4", [260, 261], [83, 84], "whole", "core inequality")}
+got12 = {i: (d["item"], d["pdfPages"], d["printedPages"], d["part"], d["relation"]) for i, d in derived.items() if d}
+check("12. each derivedFrom names the item, pages, part and relation its record gives", got12 == want12, got12)
+recs12 = {i: (ROOT / "admissions" / f"{i}.md").read_text() if (ROOT / "admissions" / f"{i}.md").is_file() else ""
+          for i in derived}
+check("12. each record names its derivedFrom item (the ledger id) and relation",
+      all(d and f"ledger id `{d['item']}`" in recs12[i] and d["relation"] in recs12[i] for i, d in derived.items()),
+      [i for i, d in derived.items() if not d or f"ledger id `{d['item']}`" not in recs12[i]])
+good = {"derivedFrom": dict(by_id["S108"]["derivedFrom"])} if "S108" in by_id else {"derivedFrom": {}}
+
+
+def der(**kw):
+    d = dict(good["derivedFrom"])
+    for k, v in kw.items():
+        if v is KeyError:
+            d.pop(k, None)
+        else:
+            d[k] = v
+    return bs.derivation_of({"derivedFrom": d})
+
+
+check("12. derivation_of accepts the well-formed entry and returns a copy",
+      der() == good["derivedFrom"] and der() is not good["derivedFrom"], der())
+bad12 = {"missing key": der(part=KeyError), "extra key": der(note="x"), "other hash": der(sha256="0" * 64),
+         "short hash": der(sha256=bs.VOLUMES_SHA256[:12]), "other source": der(source="arxiv"),
+         "item with a dash": der(item="VI-18.1"), "item lower-case": der(item="vi:18.1"),
+         "item volume VIII": der(item="VIII:1.1"), "item with a kind": der(item="VI-Lemma-18.1"), "item number 0": der(item="VI:0.1"),
+         "no pages": der(pdfPages=[]), "unordered pages": der(pdfPages=[228, 227]), "repeated page": der(printedPages=[50, 50]),
+         "page zero": der(pdfPages=[0]), "page a string": der(pdfPages=["152"]), "page a bool": der(printedPages=[True]),
+         "page not a list": der(pdfPages=152), "unknown relation": der(relation="verified"),
+         "relation capitalised": der(relation="Full statement"), "empty part": der(part=""),
+         "part with a newline": der(part="whole\n"), "part too long": der(part="x" * 41),
+         "not a dict": bs.derivation_of({"derivedFrom": "VI:18.1"})}
+check("12. derivation_of refuses every malformed form", all(v is None for v in bad12.values()),
+      [k for k, v in bad12.items() if v is not None])
+check("12. a step without derivedFrom has none", bs.derivation_of({"id": "S001"}) is None)
 
 print()
 print(f"{len(failures)} failed" if failures else "all passed")
