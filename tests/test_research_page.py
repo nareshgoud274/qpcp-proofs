@@ -7,8 +7,8 @@
      a. unknown claim ids: claims C1, C2 with reports for C1 and C999 is "1 of 2 (partial)", and C999
         is shown as naming a claim the record does not have; it never fills coverage;
      b. zero claims: a record whose claims cannot be read has no coverage, whatever reports exist;
-     c. contradictions: a.md "refuted" and z.md "confirmed" on C1 is "C1 disputed (refuted,
-        confirmed)" with both reports kept, in either filename order; agreeing reports share one
+     c. contradictions: a.md "unsupported" and z.md "confirmed" on C1 is "C1 disputed
+        (unsupported, confirmed)" with both reports kept, in either filename order; agreeing reports share one
         covered claim and keep both links;
      d. unambiguous fields: a repeated field, a field inside prose, or an outcome that is not one
         token is "unreadable" and counts toward nothing;
@@ -59,8 +59,8 @@ for x in ("map", "notes", "checks"):
     (d / "research" / x).mkdir(parents=True)
 MAP = "research/map/x.md"
 (d / MAP).write_text("# Map entry x\n\n| Field | Value |\n|---|---|\n| Author | an outside author, by declaration |\n\n"
-                     "**C1. One.**\n\n**C2. Two.**\n\n**C3. Three.**\n")
-(d / "research" / "notes" / "N9.md").write_text("# N9: a note\n\n**N9-C1. Only.**\n")
+                     "## Claims\n\n**C1. One.**\n\n**C2. Two.**\n\n**C3. Three.**\n\n## Sources\n\nC9 is not a claim here.\n")
+(d / "research" / "notes" / "N9.md").write_text("# N9: a note\n\n## Claims\n\n**N9-C1. Only.**\n")
 g(d, "add", "-A")
 g(d, "commit", "-qm", "v1")
 old_blob = g(d, "rev-parse", f"HEAD:{MAP}")
@@ -83,7 +83,7 @@ def commit_and_read(msg):
     return {r["path"]: r for r in bs.read_research(d)}
 
 
-report("x-C1.md", "C1", "**confirmed** - fine.", bold=True)
+report("x-C1.md", "C1", "**confirmed** — fine.", bold=True)
 report("x-C2-old.md", "C2", "**confirmed**", rec_blob=old_blob)
 commit_and_read("checks")
 (d / "research" / "notes" / "N10.md").write_text("# not committed\n")
@@ -93,7 +93,7 @@ check("1. the committed map entry and note are records; an uncommitted file is n
 check("1. claims are read from the record: C1 to C3, and N9-C1",
       recs[MAP]["claims"] == ["C1", "C2", "C3"] and recs["research/notes/N9.md"]["claims"] == ["N9-C1"])
 check("1. a report on the current blob counts; one on an older blob is not bound at all",
-      [(c["claim"], c["status"]) for c in recs[MAP]["checks"]] == [("C1", "counted")], recs[MAP]["checks"])
+      [(c.get("claim"), c["status"]) for c in recs[MAP]["checks"]] == [("C1", "counted")], recs[MAP]["checks"])
 check("2e. partial control: 'published, unchecked; ... (partial)', and the note with no report is unchecked",
       bs.research_label(recs[MAP]) == "published, unchecked; check reports: C1 confirmed; reports cover 1 of 3 claims (partial)"
       and bs.research_label(recs["research/notes/N9.md"]) == "published, unchecked",
@@ -109,7 +109,7 @@ check("2a. a report naming C999 is listed as an unknown claim, and coverage stay
 (d / "research" / "checks" / "x-C999.md").unlink()
 
 # 2a (the reviewer's exact fixture shape): claims C1, C2; reports C1 and C999
-(d / "research" / "map" / "y.md").write_text("# entry y\n\nAuthor account: outside-author\n\n**C1. One.**\n**C2. Two.**\n")
+(d / "research" / "map" / "y.md").write_text("# entry y\n\nAuthor account: outside-author\n\n## Claims\n**C1. One.**\n**C2. Two.**\n")
 g(d, "add", "-A")
 g(d, "commit", "-qm", "y")
 yblob = g(d, "rev-parse", "HEAD:research/map/y.md")
@@ -132,7 +132,7 @@ check("2b. a record whose claims cannot be read gets no coverage from any report
       and "cover" not in bs.research_label(z), bs.research_label(z))
 
 # 2c. contradictions, in both filename orders; agreement keeps both links
-for first, second in (("refuted", "confirmed"), ("confirmed", "refuted")):
+for first, second in (("unsupported", "confirmed"), ("confirmed", "unsupported")):
     report("a.md", "C2", first)
     report("zz.md", "C2", second)
     r = commit_and_read(f"conflict {first}")[MAP]
@@ -177,34 +177,43 @@ for name in cases:
 # ordinary explanations after a dash or in parentheses, and the real reports' shapes, still read
 outs = {"alt-or.md": "confirmed or unknown", "two-words.md": "confirmed unsupported", "comma.md": "confirmed, unsupported",
         "dash-second.md": "confirmed — unsupported", "paren-alt.md": "confirmed (or unknown)"}
-oks = {"plain.md": ("C1", "confirmed."), "em.md": ("C1", "**confirmed**—the attributed statement matches"),
-       "spaced.md": ("C1", "**confirmed** — attribution only"), "reason.md": ("C1", "unknown (inaccessible)"),
-       "hyphen.md": ("C1", "unsupported - contradicts equation 3")}
+outs.update({"paren.md": "unknown (inaccessible)", "hyphen.md": "unsupported - contradicts equation 3",
+             "em-under.md": "confirmed — _unsupported_", "paren-under.md": "confirmed (_or unknown_)",
+             "under-colon.md": "confirmed — _unknown_: source missing", "half-bold.md": "**confirmed*", "case.md": "Confirmed"})
+oks = {"plain.md": ("C1", "confirmed.", "confirmed"), "em.md": ("C1", "**confirmed**—the attributed statement matches", "confirmed"),
+       "spaced.md": ("C1", "**confirmed** — attribution only", "confirmed"), "under.md": ("C1", "_unknown_", "unknown"),
+       "bold-under.md": ("C1", "__unsupported__", "unsupported")}
 for name, v in outs.items():
     report(name, "C3", v)
 r = commit_and_read("ambiguous outcomes")[MAP]
 st = {c["path"].split("/")[-1]: c for c in r["checks"]}
-check("2h. 'confirmed or unknown', 'confirmed unsupported', 'confirmed, unsupported', 'confirmed — unsupported' and "
-      "'confirmed (or unknown)' are unreadable and C3 gets no coverage",
+check("2h. outside the grammar, all unreadable and C3 uncovered: 'confirmed or unknown', 'confirmed unsupported', "
+      "'confirmed, unsupported', second outcomes after a dash or in parentheses (plain and under _emphasis_, "
+      "REVIEW231 r3 P2-2), a parenthesised reason, a hyphen, unbalanced emphasis and 'Confirmed'",
       all(st[n]["status"] == "unreadable" for n in outs) and "C3" not in bs.research_label(r).split(";")[1],
       {n: st[n]["status"] for n in outs})
 for name in outs:
     (d / "research" / "checks" / name).unlink()
-for name, (claim, v) in oks.items():
+for name, (claim, v, _) in oks.items():
     report(name, claim, v)
 r = commit_and_read("explained outcomes")[MAP]
 st = {c["path"].split("/")[-1]: c for c in r["checks"]}
-check("2h. controls: a bare token, a dash explanation (em dash, spaced, hyphen) and a parenthesised reason each read "
-      "as one outcome", all(st[n]["status"] == "counted" and st[n]["outcome"] == v[1].strip("*").split("*")[0].split()[0]
-                                .rstrip(".").split("—")[0] for n, v in oks.items()),
+check("2h. controls: a bare token (with a final period), *, **, _ and __ emphasis, and the two real reports' legacy "
+      "dash explanations each read as exactly one outcome",
+      all(st[n]["status"] == "counted" and st[n]["outcome"] == want for n, (_, _, want) in oks.items()),
       {n: (st[n]["status"], st[n].get("outcome")) for n in oks})
 for name in oks:
     (d / "research" / "checks" / name).unlink()
 commit_and_read("cleanup 2h")
 
 # 2i. a partially readable claim inventory is not an inventory
-for name, body, why in (("p.md", "# p\n\n**C1. One.**\n\n**C2: Two.**\n", "not in the form"),
-                        ("q.md", "# q\n\n**C1. One.**\n\n**C1. Again.**\n", "more than once")):
+for name, body, why in (("p.md", "# p\n\n## Claims\n\n**C1. One.**\n\n**C2: Two.**\n", "not in the form"),
+                        ("q.md", "# q\n\n## Claims\n\n**C1. One.**\n\n**C1. Again.**\n", "more than once"),
+                        ("i1.md", "# i1\n\n## Claims\n**C1. One.**\n **C2. Two.**\n", "not in the form"),
+                        ("i3.md", "# i3\n\n## Claims\n**C1. One.**\n   **C2. Two.**\n", "not in the form"),
+                        ("idup.md", "# idup\n\n## Claims\n**C1. One.**\n  **C1. Again.**\n", "not in the form"),
+                        ("nospace.md", "# ns\n\n## Claims\n**C1. One.**\n**C2.Two.**\n", "not in the form"),
+                        ("nosection.md", "# none\n\n**C1. One.**\n", "no single")):
     (d / "research" / "map" / name).write_text(body)
     g(d, "add", "-A")
     g(d, "commit", "-qm", name)
@@ -214,6 +223,37 @@ for name, body, why in (("p.md", "# p\n\n**C1. One.**\n\n**C2: Two.**\n", "not i
     check(f"2i. {name}: an inventory with a claim heading {why} is unreadable; the lone C1 report never shows "
           "'reports cover all 1 claims'", rr["claims"] == [] and why in bs.research_label(rr)
           and "cover" not in bs.research_label(rr), bs.research_label(rr))
+
+# 2j. the field grammar: a separate explanation field; an indented or mis-marked field name is unreadable
+(d / "research" / "checks" / "expl.md").write_text(
+    f"record: [{MAP}](https://example.invalid) @ `{blob}`\nclaim: C1\noutcome for this claim: confirmed\n"
+    "explanation: the statement and hypotheses match the cited version.\nchecker: outside-checker\n")
+(d / "research" / "checks" / "indent-field.md").write_text(
+    f"record: [{MAP}](https://example.invalid) @ `{blob}`\nclaim: C3\n  outcome for this claim: confirmed\n")
+(d / "research" / "checks" / "misbold.md").write_text(
+    f"record: [{MAP}](https://example.invalid) @ `{blob}`\nclaim: C3\n**outcome for this claim**: confirmed\n")
+r = commit_and_read("field grammar")[MAP]
+st = {c["path"].split("/")[-1]: c for c in r["checks"]}
+check("2j. an explanation field is read separately from the one-token outcome",
+      st["expl.md"]["status"] == "counted" and st["expl.md"]["outcome"] == "confirmed"
+      and st["expl.md"]["explanation"].startswith("the statement and hypotheses"), st["expl.md"])
+check("2j. an indented field name and '**outcome for this claim**:' are outside the grammar: unreadable",
+      st["indent-field.md"]["status"] == "unreadable" and st["misbold.md"]["status"] == "unreadable",
+      (st["indent-field.md"], st["misbold.md"]))
+for n in ("expl.md", "indent-field.md", "misbold.md"):
+    (d / "research" / "checks" / n).unlink()
+
+# 2k. a declared "refuted" is shown verbatim, marked outside the policy's vocabulary, and never counted
+report("ref.md", "C3", "refuted")
+r = commit_and_read("refuted")[MAP]
+c3 = [c for c in r["checks"] if c.get("claim") == "C3"]
+lab = bs.research_label(r)
+check("2k. 'refuted' is kept verbatim with status 'outside vocabulary', counts toward no coverage, and the label says so",
+      c3 and c3[0]["outcome"] == "refuted" and c3[0]["status"] == "outside vocabulary"
+      and "C3 refuted (outside the policy's vocabulary)" in lab and "C3 refuted," not in lab.split(";")[1]
+      and "reports cover 1 of 3" in lab, lab)
+(d / "research" / "checks" / "ref.md").unlink()
+commit_and_read("cleanup 2j 2k")
 
 # 2e. full coverage is not a verdict
 report("x-C2.md", "C2", "unsupported")

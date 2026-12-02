@@ -275,86 +275,135 @@ PROPOSAL_LABEL = "proposed, not admitted"
 
 # ------------------------------------------------------------------ research records (display only)
 # Research records on main (research/map, research/notes) and the per-claim check reports of them
-# (research/checks), shown on their own page (REVIEW231). They are never proofs: they stay out of
-# every count and credit total, and the feed grants them no authority. What the page shows is
-# published per-claim reports bound to a record blob: not a certification of a checker's
-# independence or eligibility, not a whole-record outcome, and not specialist review.
+# (research/checks), shown on their own page. They are never proofs: they stay out of every count and
+# credit total, and the feed grants them no authority. What the page shows is published per-claim
+# reports bound to a record blob: not a certification of a checker's independence or eligibility, not a
+# whole-record outcome, and not specialist review. Attribution: the publisher (the author of the merged
+# pull request that added the file) is not the author; a record's author is what it declares, labelled
+# as a declaration, or "unavailable"; a report's checker is what it declares, and the account whose
+# commit added it.
 #
-#   - A report counts for a record only if it names the record's current path and blob, AND a claim
-#     the record itself declares. A report naming any other claim is shown as "names a claim the
-#     record does not have" and counts toward nothing. A record whose claims cannot be read has no
-#     coverage at all.
-#   - Reports are never merged by filename: two reports on one claim with different outcomes make
-#     that claim "disputed", and both are kept with their own links. Agreeing reports share one
-#     covered claim and keep their separate links.
-#   - A report is read only from unambiguous fields: "record:", "claim:" and "outcome for this
-#     claim:" must each start exactly one line, and the outcome must be one token. Anything else is
-#     "unreadable" (listed, never counted); prose cannot manufacture a verdict.
-#   - Attribution: the publisher (the author of the merged pull request that added the file) is
-#     not the author. A record's author is what it declares, labelled as a declaration, or
-#     "unavailable". A report's checker is what it declares (if it does), and the account whose
-#     commit added it; neither is ever shown as the record's author.
+# THE GRAMMAR (REVIEW231 round 3). One strict grammar; anything outside it is unreadable and counts for
+# nothing. A line "looks like" X when, after leading whitespace and the markup characters > * _ # + -
+# are removed, it begins with X.
+#
+#   Claim inventory (a record: research/map/*.md, research/notes/*.md)
+#     - The record has exactly ONE claims section: a line "## Claims" or "## The claims", running to the
+#       next line that starts "## " (or the end).
+#     - Inside it, every line that looks like a claim id (C<n>, or <PREFIX>-C<n> such as N1-C3) must be
+#       exactly, from column 0:  **<id>. <text>   (two stars, the id, a period, one space, then text).
+#       An indented one, "**C2: ...", "**C2.Two", "** C2. ..." or "C2. ..." makes the WHOLE inventory
+#       unreadable: it is never skipped.
+#     - At least one claim, and no id twice. Lines outside the claims section are not read for claims.
+#
+#   Report fields (a check report: research/checks/*.md)
+#     - A field line is, from column 0:  name: value   or   **name:** value. The names are record,
+#       claim, outcome for this claim (each EXACTLY once), and explanation, checker, provenance (each at
+#       most once). A line that looks like a field name but is not exactly that form (indented, other
+#       case, misplaced bold) makes the report unreadable.
+#     - record: [<path>](<url>) @ `<40-hex blob>`        claim: <id>
+#     - outcome for this claim: exactly one token, alone, optionally in matched emphasis (*x*, **x**,
+#       _x_, __x__), optionally followed by one period. The tokens are the policy's vocabulary
+#       (qpcp-check/0-calibration): confirmed, unsupported, unknown. The explanation goes in its own
+#       "explanation:" field.
+#     - Legacy inline explanation (the two reports published before this grammar): the token, then an
+#       em or en dash, then text that contains no outcome word (confirmed, unsupported, unknown,
+#       refuted, disputed), with emphasis markup ignored when looking. Any other trailing text
+#       (a comma, "or", a parenthesis, a hyphen, a second outcome) is unreadable.
+#     - A declared "refuted" is outside the policy's vocabulary: it is shown verbatim, marked so, and
+#       counts toward no coverage.
+#
+#   Counting: a report counts for a record only if it names the record's current path and blob AND a
+#   claim in the record's readable inventory. Two counted reports on one claim with different outcomes
+#   make the claim "disputed", both kept; agreeing reports share one covered claim.
 RECORD_DIRS = (("research/map", "map entry"), ("research/notes", "note"))
 SPECIALIST = {"note": "agent-written research note, not reviewed by a specialist",
               "map entry": "not reviewed by a specialist"}
-CLAIM_ID = re.compile(r"^\*\*((?:[A-Z][A-Za-z0-9]*-)?C\d+)\.", re.M)
-# Any line that LOOKS like a claim heading ("**C2: ...", "** C3 ...", "**N1-C4)") must be in the one
-# supported form "**<id>. ". If any is not, or an id repeats, the inventory is unreadable: a partial
-# scan is never used as the denominator (REVIEW231 round 2).
-CLAIM_LIKE = re.compile(r"^\*\*\s*((?:[A-Z][A-Za-z0-9]*-)?C\d+)(?![0-9])", re.M)
-
-
-def read_claims(text):
-    """(claims, problem): the record's claim ids in order, or [] and why the inventory is unreadable."""
-    found = CLAIM_ID.findall(text)
-    like = CLAIM_LIKE.findall(text)
-    if len(like) != len(found):
-        return [], "a claim heading is not in the form **<id>. "
-    if len(set(found)) != len(found):
-        return [], "a claim id appears more than once"
-    return found, ""
-OUTCOMES = ("confirmed", "unsupported", "refuted", "unknown")
-
-
-def _field(name):
-    # "name:" or "**name:**" at the start of a line; the rest of the line is the value.
-    return re.compile(r"^(?:\*\*)?" + re.escape(name) + r":(?:\*\*)?[ \t]*(.*)$", re.M)
-
-
-F_RECORD, F_CLAIM, F_OUTCOME, F_CHECKER, F_PROVENANCE = (
-    _field("record"), _field("claim"), _field("outcome for this claim"), _field("checker"), _field("provenance"))
-V_RECORD = re.compile(r"^\[([^\]\s]+)\]\([^)\s]*\)\s*@\s*`([0-9a-f]{40})`\s*$")
-V_CLAIM = re.compile(r"^([A-Za-z0-9-]+)\s*$")
-# One outcome token, alone or followed by an explanation after a dash (an em or en dash, or " - ")
-# or in parentheses. Anything else - "confirmed or unknown", "confirmed unsupported", "confirmed,
-# unsupported" - is not one declared outcome, and the report is unreadable (REVIEW231 round 2).
-V_OUTCOME = re.compile(r"^\**(" + "|".join(OUTCOMES) + r")\**"
-                       r"(?:\s*\.?\s*$|\s*[\u2014\u2013]\s*(?P<a>\S.*)$|\s+-\s+(?P<b>\S.*)$|\s*\((?P<c>[^()]+)\)\s*\.?\s*$)")
-# An explanation may not open with a second outcome or an alternative ("confirmed - unsupported").
-V_SECOND = re.compile(r"^\W*(?:" + "|".join(OUTCOMES) + r"|or|and)\b", re.I)
+OUTCOMES = ("confirmed", "unsupported", "unknown")        # the policy's vocabulary
+OUTSIDE_VOCABULARY = ("refuted",)                          # shown verbatim, never counted
+_ID = r"(?:[A-Z][A-Za-z0-9]*-)?C[0-9]+"
+_MARKUP = re.compile(r"^[\s>*_#+\-]*")
+_CLAIMS_HEADING = re.compile(r"^## (?:Claims|The claims)[ \t]*$")
+_CLAIM_LINE = re.compile(r"^\*\*(" + _ID + r")\. \S")
+_LOOKS_LIKE_ID = re.compile(r"^" + _ID + r"(?![A-Za-z0-9])")
+_FIELDS = ("record", "claim", "outcome for this claim", "explanation", "checker", "provenance")
+_REQUIRED = ("record", "claim", "outcome for this claim")
+_FIELD_LINE = re.compile(r"^(?:\*\*(" + "|".join(map(re.escape, _FIELDS)) + r"):\*\*|("
+                         + "|".join(map(re.escape, _FIELDS)) + r"):)(?:[ \t]+(.*))?$")
+_LOOKS_LIKE_FIELD = re.compile(r"^(?:" + "|".join(map(re.escape, _FIELDS)) + r")\W*:", re.I)
+_TOKENS = "|".join(OUTCOMES + OUTSIDE_VOCABULARY)
+_OUTCOME = re.compile(r"^(?:(\*\*|__|\*|_)(" + _TOKENS + r")\1|(" + _TOKENS + r"))(.*)$")
+_LEGACY_EXPLANATION = re.compile(r"^[ \t]*[\u2014\u2013][ \t]*(\S.*)$")
+_OUTCOME_WORD = re.compile(r"\b(?:" + _TOKENS + r"|disputed)\b", re.I)
+V_RECORD = re.compile(r"^\[([^\]\s]+)\]\([^)\s]*\)[ \t]*@[ \t]*`([0-9a-f]{40})`$")
+V_CLAIM = re.compile(r"^(" + _ID + r")$")
 V_AUTHOR = re.compile(r"^\|\s*(?:Author|Author's account|Author\u2019s account)\s*\|\s*(.+?)\s*\|\s*$", re.M)
 V_AUTHOR_LINE = re.compile(r"^(?:\*\*)?Author(?:'s|\u2019s)? account:(?:\*\*)?[ \t]*(.+)$", re.M)
 
 
-def _one(rx, text):
-    m = rx.findall(text)
-    return m[0].strip() if len(m) == 1 else None
+def _looks_like(line, rx):
+    return bool(rx.match(_MARKUP.sub("", line, count=1)))
+
+
+def read_claims(text):
+    """(claims, problem): the ids of the record's one claims section, or [] and why it is unreadable."""
+    lines = text.splitlines()
+    heads = [i for i, l in enumerate(lines) if _CLAIMS_HEADING.match(l)]
+    if len(heads) != 1:
+        return [], "the record has no single \"## Claims\" section"
+    ids = []
+    for n, line in enumerate(lines[heads[0] + 1:], start=heads[0] + 2):
+        if line.startswith("## "):
+            break
+        if _looks_like(line, _LOOKS_LIKE_ID):
+            m = _CLAIM_LINE.match(line)
+            if not m:
+                return [], f"line {n} looks like a claim but is not in the form **<id>. <text>"
+            ids.append(m.group(1))
+    if not ids:
+        return [], "the claims section declares no claim"
+    if len(set(ids)) != len(ids):
+        return [], "a claim id appears more than once"
+    return ids, ""
+
+
+def read_outcome(value):
+    """(token, legacy_explanation) for an outcome field value, or None if it is outside the grammar."""
+    m = _OUTCOME.match(value or "")
+    if not m:
+        return None
+    token, rest = m.group(2) or m.group(3), m.group(4)
+    if rest in ("", "."):
+        return token, ""
+    legacy = _LEGACY_EXPLANATION.match(rest)
+    if legacy and not _OUTCOME_WORD.search(legacy.group(1).replace("*", " ").replace("_", " ")):
+        return token, legacy.group(1)
+    return None
 
 
 def read_check(text):
-    """{record, recordBlob, claim, outcome, checker, provenance}, or a dict with "unreadable"."""
-    rec, claim, outcome = _one(F_RECORD, text), _one(F_CLAIM, text), _one(F_OUTCOME, text)
-    r = V_RECORD.match(rec or "")
-    c = V_CLAIM.match(claim or "")
-    o = V_OUTCOME.match(outcome or "")
-    if o and V_SECOND.match(o.group("a") or o.group("b") or o.group("c") or ""):
-        o = None
+    """The report's fields, or a dict with "unreadable" (and the record/blob if those alone are clear)."""
+    found, bad = {}, ""
+    for line in text.splitlines():
+        m = _FIELD_LINE.match(line)
+        if m:
+            name, value = m.group(1) or m.group(2), (m.group(3) or "").strip()
+            if name in found:
+                bad = bad or f"{name}: appears more than once"
+            found[name] = value
+        elif _looks_like(line, _LOOKS_LIKE_FIELD):
+            bad = bad or "a line looks like a field but is not in the form name: value"
+    r = V_RECORD.match(found.get("record", ""))
     out = {"record": r.group(1) if r else "", "recordBlob": r.group(2) if r else ""}
-    if not (r and c and o):
-        return dict(out, unreadable="record:, claim: and outcome for this claim: must each start exactly one line, "
-                                    "with one record link and blob, one claim id and one outcome token")
-    return dict(out, claim=c.group(1), outcome=o.group(1), checker=(_one(F_CHECKER, text) or "")[:120],
-                provenance=(_one(F_PROVENANCE, text) or "")[:200])
+    c = V_CLAIM.match(found.get("claim", ""))
+    o = read_outcome(found.get("outcome for this claim", ""))
+    missing = [f for f in _REQUIRED if f not in found]
+    if bad or missing or not (r and c and o):
+        why = bad or (f"missing {', '.join(missing)}" if missing else
+                      "record:, claim: or outcome for this claim: is outside the grammar")
+        return dict(out, unreadable=why)
+    return dict(out, claim=c.group(1), outcome=o[0], explanation=(found.get("explanation") or o[1])[:300],
+                checker=found.get("checker", "")[:120], provenance=found.get("provenance", "")[:200])
 
 
 def declared_author(text):
@@ -391,15 +440,16 @@ def read_research(root=ROOT):
             text = _show(root, path)
             title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), Path(path).stem)
             claims, claims_problem = read_claims(text)
-            bound = [c for c in checks if c["record"] == path and c["recordBlob"] == blob]
             rows = []
-            for c in bound:
-                row = {k: c[k] for k in ("path", "blob") }
+            for c in [c for c in checks if c["record"] == path and c["recordBlob"] == blob]:
+                row = {"path": c["path"], "blob": c["blob"]}
                 if "unreadable" in c:
-                    row.update(status="unreadable")
+                    row.update(status="unreadable", reason=c["unreadable"])
                 else:
-                    row.update(claim=c["claim"], outcome=c["outcome"], checker=c["checker"],
-                               provenance=c["provenance"], status="counted" if c["claim"] in claims else "unknown claim")
+                    status = ("outside vocabulary" if c["outcome"] in OUTSIDE_VOCABULARY
+                              else "counted" if c["claim"] in claims else "unknown claim")
+                    row.update({k: c[k] for k in ("claim", "outcome", "explanation", "checker", "provenance")},
+                               status=status)
                 rows.append(row)
             out.append({"path": path, "kind": kind, "title": title, "blob": blob, "claims": claims,
                         "claimsProblem": claims_problem,
@@ -411,18 +461,22 @@ def research_label(r):
     """The record's status: "published, unchecked", or the per-claim reports and their coverage.
 
     Never a whole-record verdict: complete coverage, even all "confirmed", says only that every
-    declared claim has a report bound to this blob."""
+    declared claim has a counted report bound to this blob."""
     claims = r.get("claims") or []
-    counted = [c for c in r.get("checks", []) if c.get("status") == "counted"]
+    checks = r.get("checks", [])
+    counted = [c for c in checks if c.get("status") == "counted"]
     extra = []
-    unknown = sum(c.get("status") == "unknown claim" for c in r.get("checks", []))
-    unreadable = sum(c.get("status") == "unreadable" for c in r.get("checks", []))
-    if unknown:
-        extra.append(f"{unknown} report{'s' if unknown > 1 else ''} name{'' if unknown > 1 else 's'} a claim "
-                     "the record does not have (not counted)")
-    if unreadable:
-        extra.append(f"{unreadable} report{'s' if unreadable > 1 else ''} unreadable (not counted)")
-    tail = "".join("; " + e for e in extra)
+    for status, one, many in (("unknown claim", "report names a claim the record does not have",
+                               "reports name a claim the record does not have"),
+                              ("outside vocabulary", "report declares an outcome outside the policy's vocabulary",
+                               "reports declare an outcome outside the policy's vocabulary"),
+                              ("unreadable", "report unreadable", "reports unreadable")):
+        n = sum(c.get("status") == status for c in checks)
+        if n:
+            extra.append(f"{n} {one if n == 1 else many} (not counted)")
+    outside = [f"{c['claim']} {c['outcome']} (outside the policy's vocabulary)" for c in checks
+               if c.get("status") == "outside vocabulary"]
+    tail = "".join("; " + e for e in extra) + ("; declared: " + ", ".join(outside) if outside else "")
     if not claims:
         why = f" ({r['claimsProblem']})" if r.get("claimsProblem") else ""
         return f"published, unchecked; its claims could not be read{why}, so no report counts" + tail

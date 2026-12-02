@@ -21,6 +21,12 @@
     author: the author is what the record declares (a declaration, not verified here), or "unavailable". Each report
     shows its checker as declared in it, and the account whose commit added it. All links are pinned to the commit
     this list was built from.</p>
+  <p class="small sans muted">Reports and records are read by one strict grammar (documented in
+    <span class="mono">scripts/build_status.py</span>): a record's claims come from its single "Claims" section, each claim on
+    its own line as <span class="mono">**C1. …</span>; a report's outcome is one word from the policy's vocabulary
+    (confirmed, unsupported, unknown), with any explanation in a separate field. Anything outside the grammar is shown as
+    unreadable and counts for nothing. A declared "refuted" is shown as written, marked as outside the policy's
+    vocabulary, and not counted.</p>
   <p class="muted small sans" id="load-note" aria-live="polite">Loading…</p>
   <table class="sans small" id="records" hidden>
     <thead><tr><th>Type</th><th>Title</th><th>Author</th><th>Publisher</th><th>Status</th><th>Check reports</th><th>Links</th></tr></thead>
@@ -51,7 +57,8 @@
       var reports = [];
       (Array.isArray(r.checks) ? r.checks : []).forEach(function (c) {
         var what = c.status === "unreadable" ? "unreadable report"
-          : (str(c.claim) + " " + str(c.outcome) + (c.status === "unknown claim" ? " (names a claim the record does not have; not counted)" : ""));
+          : (str(c.claim) + " " + str(c.outcome) + (c.status === "unknown claim" ? " (names a claim the record does not have; not counted)"
+             : c.status === "outside vocabulary" ? " (declared verbatim; outside the policy's vocabulary; not counted)" : ""));
         var who = [];
         if (str(c.checker)) who.push("checker (declared): " + c.checker);
         if (str(c.addedBy)) who.push("added by " + c.addedBy);
