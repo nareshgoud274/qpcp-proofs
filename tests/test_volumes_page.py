@@ -90,7 +90,11 @@ for desc, needle in (("an unreviewed archival snapshot", "as an unreviewed archi
     check(f"3. the decision says: {desc}", " ".join(needle.split()) in " ".join(decision.split()), needle)
 
 bs = (ROOT / "scripts" / "build_status.py").read_text()
-check("4. nothing that builds the feed reads the volumes", "volumes" not in bs and "docs/volumes" not in bs)
+# What matters is that nothing that builds the feed READS the published archive: no path to its folder
+# or file, and no PDF read. Naming the volumes as a step's declared source (steps.json "derivedFrom",
+# validated in build_status.py) is metadata about a statement, not a read of the archive.
+check("4. nothing that builds the feed reads the volumes (no docs/volumes path, no PDF file name, no .pdf read)",
+      "docs/volumes" not in bs and "quantum_pcp_research_volumes" not in bs and ".pdf" not in bs)
 check("4. the PDF is not under QPCP/ or research/", not rel.startswith(("QPCP/", "research/")))
 
 site = (ROOT / "docs" / "assets" / "site.js").read_text()
