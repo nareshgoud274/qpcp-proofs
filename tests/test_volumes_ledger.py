@@ -19,7 +19,11 @@
      a relation relabelled "full claim", a step that is not proved, a feed entry naming a step that does not
      exist, a proof file on main that the record does not list (or lists with another blob), a ledger
      the page refuses (another hash or schema), and feed-level edits (proved without a verified step, a scope field, a string "true"). The
-     rule is checked exhaustively over relations, parts and step states.
+     rule is checked exhaustively over relations, parts and step states. These are the listed forgeries,
+     not every forgery: a relabel within derivedFrom's vocabulary (S112 to a full statement of the whole
+     item) or another valid ledger id is accepted by derivation_of. Correspondence to the source is
+     reviewed metadata, not checked by Lean or by these tests; the scope table in 2 only makes such a change
+     a visible, reviewed edit.
   6. The page mirrors the rule exactly (the same words, relations and part pattern), labels every row
      "agent-written; unverified; not reviewed by a specialist" and the status "document-stated status
      (unverified)", has no percentage, total, count or "verified" wording, inserts text only (no
