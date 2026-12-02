@@ -273,7 +273,7 @@ jobs:
       - name: Claims, randomized invariants (fixed seed, printed)
         run: python3 -I tests/test_claims_random.py
 
-      - name: The API request meter is measurement only (counts recorded; same decisions, output and exit codes; a broken meter changes nothing)
+      - name: The API request meter (adds no requests; its exceptions are caught; the step summary is written only to a regular file, without blocking; endpoints allowlisted)
         run: python3 -I tests/test_api_meter.py
 
       - name: The front door (prerequisite check, no-install Lima, early stop)

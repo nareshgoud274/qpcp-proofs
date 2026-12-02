@@ -34,8 +34,8 @@ Rules (JOIN.md, "Claims"):
 
 Talks to GitHub only through `gh api` (GH_REPO, GH_TOKEN), so the tests can
 stand in a fake `gh`. QPCP_NOW (epoch seconds) overrides the clock in tests.
-QPCP_API_METER=1 counts the run's API requests (scripts/api_meter.py, #263);
-measurement only, never a change to what is decided or printed on stdout.
+QPCP_API_METER=1 counts the run's API requests (scripts/api_meter.py, #263).
+The meter makes no request of its own and its exceptions are caught.
 """
 
 import calendar
@@ -69,10 +69,10 @@ def repo():
 # ------------------------------------------------------------------ measurement (#263)
 #
 # Only with QPCP_API_METER=1, which the workflows set: counts this run's API requests
-# and reads the token's budget at the start and the end (scripts/api_meter.py, loaded
-# by its path). Measurement only. It never changes a request, a decision, stdout or the
-# exit code: every call is guarded here and in the meter, and a missing or broken meter
-# only leaves a one-line note on stderr.
+# (scripts/api_meter.py, loaded by its path). The meter makes no request of its own;
+# it reads only what api() already got back. Every call into it is guarded here and in
+# the meter, so an exception in it (or a missing or unloadable meter) is caught and
+# leaves at most a one-line note on stderr. tests/test_api_meter.py checks this.
 
 _meter_mod = []
 
@@ -92,7 +92,7 @@ def _meter():
         except BaseException as e:
             mod = None
             try:
-                sys.stderr.write(f"api-meter: unavailable ({type(e).__name__}); the run is unaffected\n")
+                sys.stderr.write(f"api-meter: unavailable ({type(e).__name__}); not metered\n")
             except BaseException:
                 pass
         _meter_mod.append(mod)

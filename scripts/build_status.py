@@ -52,9 +52,10 @@ REPORT_RE = re.compile(rf"^\s*report\s+({ID})\s*:?\s*", re.I)
 MAX_FEED = 200
 
 # Measurement (#263): only with QPCP_API_METER=1, which status.yml sets. Counts this run's
-# requests, every attempt, with their status and rate-limit headers, and reads the budget at
-# the start and the end (scripts/api_meter.py, loaded by its path). It never changes a
-# request, a retry, the output or the exit code: every call is guarded here and in the meter.
+# requests, every attempt, with their status and the x-ratelimit headers those responses
+# already carry (scripts/api_meter.py, loaded by its path). The meter makes no request of
+# its own, and every call into it is guarded here and in the meter, so an exception in it
+# is caught. tests/test_api_meter.py checks this.
 _meter_mod = []
 
 
@@ -73,7 +74,7 @@ def _meter():
         except BaseException as e:
             mod = None
             try:
-                sys.stderr.write(f"api-meter: unavailable ({type(e).__name__}); the run is unaffected\n")
+                sys.stderr.write(f"api-meter: unavailable ({type(e).__name__}); not metered\n")
             except BaseException:
                 pass
         _meter_mod.append(mod)
