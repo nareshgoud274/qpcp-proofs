@@ -377,6 +377,9 @@ jobs:
       - name: Claims, randomized invariants (fixed seed, printed)
         run: python3 -I tests/test_claims_random.py
 
+      - name: Volume VIII (the PDF byte for byte, its own draft decision, near-proofs named, outside every count and credit)
+        run: python3 -I tests/test_volume_viii.py
+
       - name: The API request meter (adds no requests; its exceptions are caught; the step summary is written only to a regular file, without blocking; endpoints allowlisted)
         run: python3 -I tests/test_api_meter.py
 
