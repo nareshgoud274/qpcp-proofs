@@ -195,7 +195,7 @@ jobs:
               print("not JSON"); sys.exit(1)
           checks = (
               ("the number", num(get(d, "number"), 1, 2 ** 53 - 1) and get(d, "number") == n),
-              ("open", get(d, "state") == "open" and get(d, "merged") is not True),
+              ("open", get(d, "state") == "open" and get(d, "merged") is False),
               ("on main", get(d, "base", "ref") == "main" and num(get(d, "base", "repo", "id"), 1, 2 ** 53 - 1)
                and get(d, "base", "repo", "id") == repo_id),
               ("at the group's second parent", get(d, "head", "sha") == second),

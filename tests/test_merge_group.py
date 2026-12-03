@@ -393,6 +393,9 @@ def test_group_step():
     refused("the API read fails", gh_fail=True, contains="could not be read from the API")
     for what, over, why in (
             ("closed", {"state": "closed"}, "open"), ("merged", {"merged": True}, "open"),
+            ("no merged field", {"merged": DROP}, "open"), ("merged null", {"merged": None}, "open"),
+            ("merged as the string \"true\"", {"merged": "true"}, "open"), ("merged as the integer 1", {"merged": 1}, "open"),
+            ("merged as the string \"false\"", {"merged": "false"}, "open"), ("merged as the integer 0", {"merged": 0}, "open"),
             ("on another base branch", {"base": {"ref": "dev", "repo": {"id": 1469443592}}}, "on main"),
             ("in another repository", {"base": {"ref": "main", "repo": {"id": 5}}}, "on main"),
             ("another number", {"number": 8}, "the number"), ("a number as a string", {"number": "7"}, "the number"),
