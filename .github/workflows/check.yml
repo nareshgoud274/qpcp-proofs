@@ -371,6 +371,9 @@ jobs:
       - name: The volumes ledger (regenerates byte for byte, bound to the PDF hash; formal entries only from verified steps; outside every count)
         run: python3 -I tests/test_volumes_ledger.py
 
+      - name: The feed builder opens nothing under docs/volumes while assembling (instrumented run of the exercised path; output unchanged with the archive absent or junk)
+        run: python3 -I tests/test_feed_archive_io.py
+
       - name: Claims and settled-step pull requests (stand-in gh)
         run: python3 -I tests/test_claims.py
 
