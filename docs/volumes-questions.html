@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research questions from the volumes · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Research questions from the volumes</h1>
+  <p class="lede">Questions that the closing sections of the Research volumes leave open, written out in plain words.
+    Each is an unformalised research question: it has no formal statement, it is unproved, and it may be false.</p>
+
+  <div class="note" id="questions-status">
+    <p><b>Unformalised research questions; unproved; may be false.</b> They are not part of the machine-checked
+      record. None of them is a lemma of this project, none can be claimed, and none enters any count or credit total.</p>
+    <p>They were extracted and worded by agents the project maintainer operates, from the
+      <a href="volumes.html">Research volumes</a> (an unreviewed archive). Only an internal agent review has read them;
+      no specialist has. A row may misstate its source: the PDF page is the reference.</p>
+  </div>
+
+  <h2>How to read a row</h2>
+  <ul class="sans small">
+    <li><b>Volume and page:</b> where the question is, as the PDF page and the printed page number.</li>
+    <li><b>Source wording:</b> a short literal quotation from the source PDF, inside quotation marks, possibly from
+      a page other than the one listed for the row. "…" marks omitted text, including an omitted displayed formula.
+      Nothing inside the quotation marks is a paraphrase; any paraphrase is written outside them and attributed to
+      the source.</li>
+    <li><b>What the source reports it tried or rules out:</b> the source's own account, attributed to it. It is not a
+      reviewed impossibility result.</li>
+    <li><b>Needs definitions:</b> notions the question uses that need a reviewed model choice before any formal
+      statement can exist. On a row marked too vague, supplying them would still not make it precise. Where none is
+      listed, no additional modelling choice was identified in that row; that does not mean a formal statement is
+      ready.</li>
+    <li><b>Needs quantitative choices:</b> constants, parameters, regimes or measures that the source leaves open.
+      On a row marked too vague, an empty list means they are unspecified, not that none are needed.</li>
+    <li>The flags are this draft's judgements. They do not certify that only definitions or constants remain.</li>
+    <li><b>Too vague:</b> the source fixes neither the object nor the form of the statement, so a choice of target
+      comes first.</li>
+    <li><b>Formulas:</b> only two formulas are shown, Volume I eq. (25) and Volume II eq. (22), each read from the
+      rendered PDF page. Where a row's source has another formula, it is held back and the row says "formula held:
+      not yet checked against the rendered PDF page".</li>
+    <li>In those two formulas, italic R_x is the verifier's rejection effect (an operator) and calligraphic 𝓡_x is
+      the decoding channel, which takes each physical state to a normalized decoded state common to all local tests.
+      They are different objects. A map that can shrink or discard the state is not an admissible reading of the
+      channel: it would satisfy the bound without giving any NO-side soundness.</li>
+    <li><b>Row ids:</b> a row keeps its id and its place in the source. A later correction is a new reviewed change to
+      that row, and an id is not reused for a different question.</li>
+    <li>Rows VI-1 to VI-5 are five parts of one requirement that must all hold in one compatible family. Row VII-13
+      overlaps row VII-11.</li>
+  </ul>
+
+  <p class="small sans">Source: <a href="volumes/quantum_pcp_research_volumes_I_VII_openai_agents.pdf">Research
+    volumes I–VII (PDF)</a>, SHA-256 <span class="mono" id="questions-sha256">56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc</span>.
+    Data: <a href="volumes/questions.json">questions.json</a>.</p>
+
+  <h2>The questions</h2>
+  <div id="questions"><p class="muted small sans">Loading…</p></div>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  var Q = window.QPCP, el = Q.el;
+  Q.chrome("volumes.html");
+  var SHA = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc";
+  var box = document.getElementById("questions");
+
+  function str(v) { return typeof v === "string" ? v : ""; }
+  function list(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === "string"; }) : []; }
+  function field(name, value) {
+    return el("p", { class: "small" }, [el("b", { text: name + ": " }), el("span", { text: value })]);
+  }
+  function flag(name, items, none) {
+    return el("li", null, [el("b", { text: name + ": " }), el("span", { text: items.length ? items.join("; ") : none })]);
+  }
+  var NO_DEFS = "no additional modelling choice identified in this row";
+  var NO_QUANT = "no additional choice identified in this row";
+  var UNKNOWN_QUANT = "unspecified (unknown)";
+  var HELD = "formula held: not yet checked against the rendered PDF page";
+
+  function row(r) {
+    var pages = "Volume " + str(r.volume) + ", " + str(r.section) + " · PDF page " + str(r.pdfPage) +
+      " (printed page " + str(r.printedPage) + ")";
+    var defs = list(r.needsDefinitions), quant = list(r.needsQuantitativeChoices);
+    var tags = el("p", { class: "sans small" });
+    if (defs.length) tags.appendChild(el("span", { class: "tag warn", text: "needs definitions" }));
+    if (quant.length) tags.appendChild(el("span", { class: "tag warn", text: "needs quantitative choices" }));
+    if (r.tooVague === true) tags.appendChild(el("span", { class: "tag bad", text: "too vague" }));
+
+    var kids = [
+      el("h3", { text: str(r.id) + ". " + str(r.title) }),
+      el("p", { class: "small sans muted", text: pages }),
+      el("p", { class: "verdict", text: str(r.label) }),
+      tags,
+      field("Question", str(r.question))
+    ];
+    if (str(r.sourceWording)) kids.push(field("Source wording", "“" + str(r.sourceWording) + "”"));
+    if (r.formula && typeof r.formula === "object") {
+      var f = r.formula;
+      kids.push(el("p", { class: "small" }, [el("b", { text: "Eq. " + str(f.equation) + " (PDF page " + str(f.pdfPage) +
+        ", printed page " + str(f.printedPage) + "; read from the rendered page):" })]));
+      kids.push(el("pre", { text: str(f.text) }));
+      kids.push(el("p", { class: "small", text: str(f.words) }));
+    }
+    var unchecked = list(r.formulaNotChecked);
+    if (unchecked.length) kids.push(el("p", { class: "note" }, [el("b", { text: HELD + ": " }), el("span", { text: unchecked.join("; ") })]));
+    kids.push(field("What it would give, per the source", str(r.wouldGive)));
+    kids.push(field("What the source reports it tried or rules out", str(r.tried)));
+    kids.push(el("ul", { class: "sans small" }, [
+      flag("Needs definitions", defs, NO_DEFS),
+      flag("Needs quantitative choices", quant, r.tooVague === true ? UNKNOWN_QUANT : NO_QUANT),
+      el("li", null, [el("b", { text: "Too vague: " }), el("span", { text: r.tooVague === true ? "yes" : "no" })])
+    ]));
+    return el("section", { class: "question", id: "q-" + str(r.id) }, kids);
+  }
+
+  fetch("volumes/questions.json").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
+    if (!d || d.schema !== "qpcp-volumes-questions/1" || d.pdfSha256 !== SHA || !Array.isArray(d.rows)) return Promise.reject();
+    box.textContent = "";
+    var vol = "";
+    d.rows.forEach(function (r) {
+      if (str(r.volume) !== vol) { vol = str(r.volume); box.appendChild(el("h2", { text: "Volume " + vol })); }
+      box.appendChild(row(r));
+    });
+  }).catch(function () {
+    box.textContent = "";
+    box.appendChild(el("p", { class: "muted small sans", text: "The questions could not be loaded. The data file is volumes/questions.json." }));
+  });
+})();
+</script>
+</body>
+</html>
