@@ -622,7 +622,11 @@ proof text, ever.
   the ledger (`docs/volumes/ledger.json`, made by
   `scripts/volumes_ledger.py`) in the browser, so an `item` that is not a
   ledger id is shown on no row. The admission
-  record gives the same provenance in words.
+  record gives the same provenance in words. Volume VIII has its own
+  navigation ledger (`docs/volumes/ledger-viii.json`, the same script, its
+  own hash and id grammar, no formal mapping) under its own decision
+  (`docs/volumes-viii-ledger-decision.html`); `derivedFrom` still names only
+  the Volumes I–VII file.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.
