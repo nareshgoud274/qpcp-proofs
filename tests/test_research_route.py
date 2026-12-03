@@ -235,18 +235,21 @@ LEAN = ("install_elan", "lake ", "install_sandbox", "sandbox_verify", "ci_contri
 def test_workflow():
     text = (ROOT / ".github/workflows/check.yml").read_text()
     J = jobs(text)
-    check("3. the jobs: route, research, pull-request, attack-tests, check",
-          set(J) == {"route", "research", "pull-request", "attack-tests", "check"}, sorted(J))
+    # `group` runs on merge_group only (tests/test_merge_group.py).
+    check("3. the jobs: group, route, research, pull-request, attack-tests, check",
+          set(J) == {"group", "route", "research", "pull-request", "attack-tests", "check"}, sorted(J))
     r = J.get("research", "")
     check("3. the research job runs only on the research route", "if: needs.route.outputs.route == 'research'" in r)
     check("3. the research job checks out the base commit, never the pull request's",
-          "ref: ${{ github.event.pull_request.base.sha }}" in r and "persist-credentials: false" in r
+          "ref: ${{ github.event_name == 'merge_group' && needs.route.outputs.queue_base_sha "
+          "|| github.event.pull_request.base.sha }}" in r and "persist-credentials: false" in r
           and r.count("actions/checkout@") == 1, r[:400])
     check("3. the research job runs no Lean, cache, sandbox, build, gate or artifact step",
           not any(x in r for x in LEAN), [x for x in LEAN if x in r])
     ro = J.get("route", "")
     check("3. the route job checks out the base commit only, with no credentials",
-          "ref: ${{ github.event.pull_request.base.sha }}" in ro and "persist-credentials: false" in ro and not any(x in ro for x in LEAN))
+          "ref: ${{ github.event_name == 'merge_group' && needs.group.outputs.base_sha "
+          "|| github.event.pull_request.base.sha }}" in ro and "persist-credentials: false" in ro and not any(x in ro for x in LEAN))
     pr = J.get("pull-request", "")
     check("3. the full job never runs on the research route (nor on unknown identity)",
           "needs: route" in pr and "if: needs.route.outputs.route == 'contribution' || needs.route.outputs.route == 'maintainer'" in pr, pr[:300])
@@ -257,7 +260,10 @@ def test_workflow():
     check("3. attack-tests still runs only on the maintainer's pull requests (the route job's maintainer output)",
           "needs: route" in J.get("attack-tests", "") and "if: needs.route.outputs.maintainer == 'true'" in J.get("attack-tests", ""))
     perms = [l for l in text.splitlines() if re.match(r"^\s*(permissions|contents|pull-requests|statuses|actions|checks|issues|id-token):", l)]
-    check("3. no permission is added: only the top-level `contents: read`", perms == ["permissions:", "  contents: read"], perms)
+    # The one exception: the merge_group-only `group` job reads the queued pull request (read-only).
+    check("3. no permission is added: the top-level `contents: read`, and read-only for the merge_group-only `group` job",
+          perms == ["permissions:", "  contents: read", "    permissions:", "      contents: read", "      pull-requests: read"]
+          and J["group"].count("permissions:") == 1 and "      pull-requests: read" in J["group"], perms)
     check("3. the required status is still the job named `check`", "\n  check:\n" in text and "needs: [route, research, pull-request, attack-tests]" in J.get("check", ""))
 
 

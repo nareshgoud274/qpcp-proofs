@@ -60,27 +60,172 @@ name: check
 # A green research check is the form only: it admits nothing, and admission
 # automation stays off (#176). A pull request that changes this workflow still
 # runs its own copy, so its green `check` means nothing, as above.
+#
+# Merge queue (`merge_group`). Nothing here turns a queue on: until the
+# maintainer turns on "Require merge queue" for main, no merge_group event
+# exists and only the `pull_request` path runs, unchanged. When a queue is on,
+# the same required status, the job `check`, is reported on the queue's group
+# commit, so one required check covers both events. The queue must be set to
+# build concurrency 1 and group size 1 (minimum and maximum), with merge
+# method "merge commit". The `group` job enforces what that means and fails
+# closed otherwise: the group's base is main's current tip, the group commit
+# has exactly two parents, the base and the head of the one pull request named
+# by the queue's ref (gh-readonly-queue/main/pr-<N>-...), and that pull
+# request is open on main at that head. Its author's NUMERIC id comes from the
+# API (`pulls/<N>`, read-only; the only job with that permission), and the
+# `route` job then decides maintainer, contributor or unknown exactly as for a
+# pull request: from maintainers.json and scripts/maintainers.py read from the
+# base commit's objects. On the contribution route the gate compares the base
+# with the group commit, whose first parent the base is, so base...HEAD is
+# base_sha..head_sha: exactly the one pull request's change. The same
+# sandboxed check then runs on the group commit. Every github.event.pull_request
+# value below is replaced on merge_group by the `group` job's (validated) value,
+# selected by event name; the statement preview is posted for pull requests
+# only. Unlike a pull request from a fork, a merge_group run is in this
+# repository's own context, from the group commit's copy of this workflow
+# [to establish]: a queued pull request that changes this workflow runs its
+# own copy, which may declare its own token permissions (up to write), not
+# only drop the gate. The permissions and "no secrets" here describe main's
+# copy only. So a contributor's pull request that touches .github/, scripts/
+# or tests/ must never be added to the queue (enqueuing stays the
+# maintainer's decision; nothing in this file can enforce it). Even a
+# one-file contribution now builds in this context: the read-only
+# `permissions` above and the sandbox are what stand between it and the token.
 
 on:
   pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
     branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.event.pull_request.number }}
+  # The pull request's number, as before; a merge group (which has no number)
+  # gets its own queue ref, so builds of different groups never cancel each other.
+  group: check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # merge_group: which one pull request the group is, and its author's numeric
+  # id. Fails, so `route` is skipped and `check` fails, unless the group is one
+  # pull request on main's current tip. Runs no repository script; nothing from
+  # the checkout is executed. On pull_request every step is skipped and the job
+  # succeeds with empty outputs: the job itself is not skipped, because a
+  # skipped job would also skip every job that needs it, directly or not.
+  group:
+    name: merge group
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+      author_id: ${{ steps.resolve.outputs.author_id }}
+      base_sha: ${{ steps.resolve.outputs.base_sha }}
+      changed_files: ${{ steps.resolve.outputs.changed_files }}
+      pr_head_sha: ${{ steps.resolve.outputs.pr_head_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: github.event_name == 'merge_group'
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: One pull request on main's tip, and its author's numeric id (API, read-only)
+        id: resolve
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          GROUP_SHA: ${{ github.sha }}
+        run: |
+          # Not -e: every failure below is a fixed refusal, and outputs are written only at the end.
+          set +e -uo pipefail
+          fail() { echo "::error::merge group refused: $1"; exit 1; }
+          hex='^[0-9a-f]{40}$'
+          # The PR number from the queue's ref. It only says which pull request to read;
+          # the commit shape and the API below bind it. (The trailing sha is not used.)
+          [[ "$HEAD_REF" =~ ^(refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]{0,9})-[0-9a-f]{40}$ ]] ||
+            fail "the group's head ref is not gh-readonly-queue/main/pr-<number>-<sha>"
+          n="${BASH_REMATCH[2]}"
+          [ "$BASE_REF" = refs/heads/main ] || [ "$BASE_REF" = main ] || fail "the group does not target main"
+          [[ "$BASE_SHA" =~ $hex ]] || fail "the event has no well-formed base commit"
+          [[ "$HEAD_SHA" =~ $hex ]] || fail "the event has no well-formed head commit"
+          [ "$HEAD_SHA" = "$GROUP_SHA" ] || fail "the run's commit is not the group's head commit"
+          [[ "$REPO_ID" =~ ^[1-9][0-9]{0,14}$ ]] || fail "no well-formed repository id"
+          # One pull request per group: the base is main itself, not a group ahead in the queue.
+          tip="$(timeout 60 git ls-remote origin refs/heads/main)" || fail "main's tip could not be read"
+          tip="${tip%%[[:space:]]*}"
+          [ "$tip" = "$BASE_SHA" ] ||
+            fail "the group's base is not main's current tip (the queue must build one group at a time: build concurrency 1, group size 1)"
+          timeout 120 git fetch --no-tags --depth=2 origin "$HEAD_SHA" > /dev/null 2>&1 || fail "the group commit could not be fetched"
+          [ "$(git cat-file -t "$HEAD_SHA" 2> /dev/null)" = commit ] || fail "the group's head is not a commit"
+          # The parents, from the raw commit object's header.
+          parents="$(git cat-file commit "$HEAD_SHA" | sed -n '/^$/q; s/^parent //p')"
+          read -r -d '' -a p <<< "$parents"
+          [ "${#p[@]}" = 2 ] ||
+            fail "the group commit has ${#p[@]} parent(s), not 2 (the base and one pull request's head; group size 1, merge method: merge commit)"
+          [ "${p[0]}" = "$BASE_SHA" ] || fail "the group commit's first parent is not the group's base"
+          [[ "${p[1]}" =~ $hex ]] || fail "the group commit's second parent is malformed"
+          f="$(mktemp)" || fail "no temporary file"
+          timeout 60 gh api "repos/$REPO/pulls/$n" > "$f" 2> /dev/null || fail "pull request #$n could not be read from the API"
+          [ "$(wc -c < "$f")" -le 1048576 ] || fail "the API's answer for pull request #$n is too large"
+          timeout 60 python3 -I - "$f" "$n" "$REPO_ID" "${p[1]}" > "$f.out" 2> /dev/null <<'PY'
+          import json, sys
+          path, n, repo_id, second = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+          def get(d, *keys):
+              for k in keys:
+                  d = d.get(k) if isinstance(d, dict) else None
+              return d
+          def num(v, lo, hi):
+              return type(v) is int and lo <= v <= hi
+          try:
+              d = json.loads(open(path, "rb").read())
+          except (ValueError, OSError, RecursionError):
+              print("not JSON"); sys.exit(1)
+          checks = (
+              ("the number", num(get(d, "number"), 1, 2 ** 53 - 1) and get(d, "number") == n),
+              ("open", get(d, "state") == "open" and get(d, "merged") is not True),
+              ("on main", get(d, "base", "ref") == "main" and num(get(d, "base", "repo", "id"), 1, 2 ** 53 - 1)
+               and get(d, "base", "repo", "id") == repo_id),
+              ("at the group's second parent", get(d, "head", "sha") == second),
+              ("a well-formed author id", num(get(d, "user", "id"), 1, 2 ** 53 - 1)),
+              ("a count of changed files", num(get(d, "changed_files"), 0, 10 ** 6)),
+          )
+          bad = [what for what, ok in checks if not ok]
+          if bad:
+              print("; ".join(bad)); sys.exit(1)
+          print(f"pr_number={n}\nauthor_id={get(d, 'user', 'id')}\nchanged_files={get(d, 'changed_files')}\npr_head_sha={second}")
+          PY
+          rc=$?
+          out="$(head -c 4096 "$f.out")"
+          [ "$rc" = 0 ] || fail "pull request #$n does not match the group (failed: ${out:0:200})"
+          printf '%s\nbase_sha=%s\n' "$out" "$BASE_SHA" >> "$GITHUB_OUTPUT" || fail "the outputs could not be written"
+          echo "merge group: pull request #$n, author id $(sed -n 's/^author_id=//p' <<< "$out"), base $BASE_SHA, group $HEAD_SHA"
+
   route:
     name: route
+    # Only after `group` succeeded (on pull_request it has nothing to do).
+    needs: group
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       route: ${{ steps.classify.outputs.route }}
       maintainer: ${{ steps.who.outputs.maintainer }}
       identity_reason: ${{ steps.who.outputs.identity_reason }}
+      # merge_group only (empty on pull_request): the group job's validated values.
+      queue_base_sha: ${{ needs.group.outputs.base_sha }}
+      queue_changed_files: ${{ needs.group.outputs.changed_files }}
     steps:
       # Every pull request: the base commit (on main) is checked out, so the
       # maintainer list and every script below are main's, never the pull
@@ -89,7 +234,7 @@ jobs:
       # but never checked out.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event_name == 'merge_group' && needs.group.outputs.base_sha || github.event.pull_request.base.sha }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -107,8 +252,8 @@ jobs:
       - name: Is the author a listed maintainer (numeric id; the base commit's reader and list)
         id: who
         env:
-          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          AUTHOR_ID: ${{ github.event_name == 'merge_group' && needs.group.outputs.author_id || github.event.pull_request.user.id }}
+          BASE_SHA: ${{ github.event_name == 'merge_group' && needs.group.outputs.base_sha || github.event.pull_request.base.sha }}
         run: |
           # Not -e (GitHub's default shell sets it): every failure below is a verdict, never an abort.
           set +e -uo pipefail
@@ -140,6 +285,18 @@ jobs:
             *) verdict unknown "the base commit's reader gave no decision" ;;
           esac
 
+      # merge_group: the checkout above must be the group's validated base, so
+      # that the scripts run below are main's (an empty ref would check out the
+      # group commit instead).
+      - name: The checkout is the group's base commit (merge_group)
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_SHA: ${{ needs.group.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" = "$BASE_SHA" ] ||
+            { echo "::error::the checkout is not the group's base commit"; exit 1; }
+
       - name: Fetch the merge commit's objects (not checked out)
         if: steps.who.outputs.maintainer == 'true' || steps.who.outputs.maintainer == 'false'
         env:
@@ -149,9 +306,9 @@ jobs:
       - name: Classify (one defined comparison; modes from the trees)
         id: classify
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event_name == 'merge_group' && needs.group.outputs.base_sha || github.event.pull_request.base.sha }}
           MERGE_SHA: ${{ github.sha }}
-          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          CHANGED_FILES: ${{ github.event_name == 'merge_group' && needs.group.outputs.changed_files || github.event.pull_request.changed_files }}
           MAINTAINER_PR: ${{ steps.who.outputs.maintainer }}
         run: |
           set -euo pipefail
@@ -171,7 +328,7 @@ jobs:
       - name: The proposed maintainers.json passes the base commit's reader (maintainer pull requests)
         if: steps.who.outputs.maintainer == 'true'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event_name == 'merge_group' && needs.group.outputs.base_sha || github.event.pull_request.base.sha }}
           MERGE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -199,9 +356,21 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event_name == 'merge_group' && needs.route.outputs.queue_base_sha || github.event.pull_request.base.sha }}
           fetch-depth: 1
           persist-credentials: false
+
+      # merge_group: the checkout above must be the group's validated base, so
+      # that the scripts run below are main's (an empty ref would check out the
+      # group commit instead).
+      - name: The checkout is the group's base commit (merge_group)
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_SHA: ${{ needs.route.outputs.queue_base_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" = "$BASE_SHA" ] ||
+            { echo "::error::the checkout is not the group's base commit"; exit 1; }
 
       - name: Fetch the merge commit's objects (not checked out)
         env:
@@ -210,9 +379,9 @@ jobs:
 
       - name: Check the record's form (main's validator; the record is data; no Lean)
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event_name == 'merge_group' && needs.route.outputs.queue_base_sha || github.event.pull_request.base.sha }}
           MERGE_SHA: ${{ github.sha }}
-          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          CHANGED_FILES: ${{ github.event_name == 'merge_group' && needs.route.outputs.queue_changed_files || github.event.pull_request.changed_files }}
         run: python3 -I scripts/research_route.py validate "$BASE_SHA" "$MERGE_SHA" "$CHANGED_FILES"
 
   pull-request:
@@ -227,6 +396,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # merge_group: the commit checked out is the group commit, and its first
+      # parent is the group's base, so the gate's base...HEAD below is exactly
+      # base_sha..head_sha, the one pull request's change (the group job has
+      # already required two parents and main's tip as the base).
+      - name: The tested commit is the group commit on its base (merge_group)
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_SHA: ${{ needs.route.outputs.queue_base_sha }}
+          GROUP_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          hex='^[0-9a-f]{40}$'
+          [[ "$BASE_SHA" =~ $hex ]] && [[ "$GROUP_SHA" =~ $hex ]] || { echo "::error::no well-formed base or group commit"; exit 1; }
+          [ "$(git rev-parse HEAD)" = "$GROUP_SHA" ] || { echo "::error::the checkout is not the group commit"; exit 1; }
+          [ "$(git rev-parse --verify --quiet "HEAD^1")" = "$BASE_SHA" ] || { echo "::error::the group commit's first parent is not the base"; exit 1; }
+          [ "$(git rev-list --no-walk --count --merges HEAD)" = 1 ] && [ -z "$(git rev-parse --verify --quiet "HEAD^3")" ] ||
+            { echo "::error::the group commit is not a merge of exactly two parents"; exit 1; }
+          echo "gate on merge_group: $BASE_SHA..$GROUP_SHA"
+
       # Before anything from the pull request runs: it must add exactly one
       # file under QPCP/Proofs, QPCP/Refutations or QPCP/Lemmas. If it does,
       # every other file, including this workflow and the scripts, is main's.
@@ -235,7 +423,7 @@ jobs:
       - name: Refuse anything but one new contribution file
         if: needs.route.outputs.maintainer != 'true'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event_name == 'merge_group' && needs.route.outputs.queue_base_sha || github.event.pull_request.base.sha }}
         run: scripts/ci_contribution.sh gate "$BASE_SHA"
 
       - name: Install elan (pinned release, checksum verified)
@@ -249,7 +437,7 @@ jobs:
 
       - name: Check the pull request
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event_name == 'merge_group' && needs.route.outputs.queue_base_sha || github.event.pull_request.base.sha }}
           # The verifier's own work directory; the preview step below reads its results.
           QPCP_WORK: ${{ runner.temp }}/qpcp-verify-pr
           MAINTAINER_PR: ${{ needs.route.outputs.maintainer }}
@@ -270,7 +458,7 @@ jobs:
       # statement-preview workflow checks it belongs to this pull request and
       # posts it.
       - name: Prepare the statement preview
-        if: success() && needs.route.outputs.maintainer != 'true'
+        if: success() && github.event_name == 'pull_request' && needs.route.outputs.maintainer != 'true'
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -290,7 +478,7 @@ jobs:
           PY
 
       - name: Upload the statement preview
-        if: success() && needs.route.outputs.maintainer != 'true'
+        if: success() && github.event_name == 'pull_request' && needs.route.outputs.maintainer != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: statement-preview
@@ -433,6 +621,9 @@ jobs:
 
       - name: The research-only route of check (#176, PR B)
         run: python3 -I tests/test_research_route.py
+
+      - name: check on merge_group (one pull request per group on main's tip; numeric id from the base; the gate on base_sha..head_sha; nothing enabled)
+        run: python3 -I tests/test_merge_group.py
 
       - name: Verifier runs do not share state; replay-only accepts nothing
         run: python3 -I tests/test_verifier_runs.py
