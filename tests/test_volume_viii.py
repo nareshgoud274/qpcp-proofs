@@ -79,8 +79,8 @@ check("1. Git stores exactly these bytes (the index blob's SHA-256 is the review
 page = (ROOT / "docs" / "volumes.html").read_text()
 decision_page = (ROOT / "docs" / "volumes-viii-decision.html").read_text()
 # The only addition to the published record: one dated forward link to the later ledger decision.
-FORWARD = ('  <p class="small sans note" id="later-record">Later record, added Dec 3, 2026: a separate maintainer decision of\n'
-           '    Dec 3, 2026, 19:00 SGT (+08:00) indexes this file in a navigation ledger; see the\n'
+FORWARD = ('  <p class="small sans note" id="later-record">Later record: a separate maintainer decision of Dec 3, 2026, 19:00 SGT\n'
+           '    (+08:00), in effect from the merge that added it, indexes this file in a navigation ledger; see the\n'
            '    <a href="volumes-viii-ledger-decision.html">Volume VIII ledger decision</a>. The text of this record below is\n'
            '    unchanged.</p>\n')
 PUBLISHED_SHA = "56b1e5076277b2ec3c5324a1484f41ef3b8bd3c41b52c431b6df6f38b34d2e52"  # the record at main ebb6f49
@@ -112,7 +112,7 @@ for desc, needle in (
         ("outside every count and credit",
          "It stays outside every proof count and every credit total on this site. It admits, proves and credits nothing"),
         ("the ledger's dated history: left out at publication, then indexed for navigation only",
-         "Indexed for navigation only, since Dec 3, 2026. The publication decision (Dec 3, 2026, 3:00 PM SGT (+08:00)) "
+         "Indexed for navigation only, under a later decision. The publication decision (Dec 3, 2026, 3:00 PM SGT (+08:00)) "
          "left this file out of every volumes ledger. A later maintainer decision (Dec 3, 2026, 19:00 SGT (+08:00)), in "
          "effect from the merge that published it, supersedes only that exclusion: its numbered assertions are indexed "
          "in a separate Volume VIII ledger, with the document's own status words (unverified) and no formal mapping, "
@@ -230,7 +230,7 @@ check("6. the decision instant is filled in: no blank, no placeholder, a date, a
       and re.fullmatch(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, (?:[01]\d|2[0-3]):[0-5]\d [A-Z]{3,4} \([+-]\d{2}:\d{2}\)", inst) is not None, inst)
 check("6. the decision instant is the maintainer's: Dec 3, 2026, 19:00 SGT (+08:00)", inst == "Dec 3, 2026, 19:00 SGT (+08:00)", inst)
 check("6. the instant appears once in the decision and is the one the old page's forward link and volumes.html give",
-      LD.count("Dec 3, 2026, 19:00 SGT (+08:00)") == 1 and inst in FORWARD and inst in norm(re.sub(r"<[^>]+>", "", viii)))
+      LD.count("Dec 3, 2026, 19:00 SGT (+08:00)") == 1 and inst in norm(FORWARD) and inst in norm(re.sub(r"<[^>]+>", "", viii)))
 V8_CSV_SHA = "1902a804d0d0d91f99675effae2d8ffe7df761c7fe224a87a1db1553b00c9943"
 V8_JSON_SHA = "ddb66818fbe36d5a132c16176f49ccc7df8e07318e48d3353ceb21295ef047ed"
 check("6. it shows the PDF's hash and the two index files' hashes, and they are the committed files' hashes",

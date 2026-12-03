@@ -279,6 +279,9 @@ i7x_csv, i7x_json = raw_files(i7_cross_rows, bs.VOLUMES_SHA256)
 v8_dup_rows = copy.deepcopy(V8_ROWS)
 v8_dup_rows[1] = dict(v8_dup_rows[0])
 v8d_csv, v8d_json = raw_files(v8_dup_rows, V8_PDF_SHA)
+i7_dup_rows = copy.deepcopy(ROWS)
+i7_dup_rows[1] = dict(i7_dup_rows[0])
+i7d_csv, i7d_json = raw_files(i7_dup_rows, bs.VOLUMES_SHA256)
 L, LJ, V, VJ, INV = I7["csv"], I7["json"], V8["csv"], V8["json"], V8["inventory"]
 P7, P8 = I7["pdf"], V8["pdf"]
 can_lock = hasattr(os, "geteuid") and os.geteuid() != 0
@@ -314,6 +317,7 @@ tampers = {
     "a VII row inside ledger-viii": (check_in({V: v8x_csv, VJ: v8x_json}), "VIII"),
     "a VIII row inside ledger": (check_in({L: i7x_csv, LJ: i7x_json}), "I-VII"),
     "a duplicate VIII id": (check_in({V: v8d_csv, VJ: v8d_json}), "VIII"),
+    "a duplicate I-VII id": (check_in({L: i7d_csv, LJ: i7d_json}), "I-VII"),
     # the PDFs: missing, not a regular file, wrong bytes, swapped
     "the I-VII PDF missing": (check_in(pdfs={P7: None}), "I-VII"),
     "the VIII PDF missing": (check_in(pdfs={P8: None}), "VIII"),
