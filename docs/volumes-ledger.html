@@ -11,7 +11,9 @@
 <main class="wrap">
   <h1>Volumes ledger</h1>
   <p class="lede">A navigation index of the numbered propositions, lemmas, theorems and corollaries in the
-    <a href="volumes.html">research volumes</a>: where each one is, and what the document itself says about it.</p>
+    <a href="volumes.html">research volumes</a>: where each one is, and what the document itself says about it.
+    There is one ledger per PDF: the Volumes I–VII file, and Volume VIII, a separate continuation PDF indexed under
+    its own <a href="volumes-viii-ledger-decision.html">maintainer decision</a>.</p>
 
   <ul class="sans small">
     <li><b>Agent-written; unverified; not reviewed by a specialist.</b> Every row is an item of an internal,
@@ -22,16 +24,38 @@
       (steps.json, after the usual admission). "Proved" means only that Lean accepted the step's proof in the
       latest verification record, under the project's draft definitions. A proof of a part, a special case or an
       algebraic core does not establish the item. A full claim, formalised and proved, is still a formal statement
-      only: its correspondence to the source and its mathematics are not reviewed by a specialist.</li>
+      only: its correspondence to the source and its mathematics are not reviewed by a specialist. Only rows of the
+      Volumes I–VII file can list a step; Volume VIII rows have no formal mapping.</li>
     <li><b>Not a measure.</b> Remarks, definitions, hypotheses, examples and unnumbered claims are not listed, so
       the rows are no denominator for anything. Nothing on this page adds to the proved steps or to anyone's
       credit.</li>
   </ul>
-  <p class="small sans">Source PDF SHA-256: <span class="mono" id="ledger-sha256"></span>
-    (<a href="volumes/ledger.json">ledger.json</a>, <a href="volumes/ledger.csv">ledger.csv</a>)</p>
   <p class="muted small sans" id="load-note" aria-live="polite">Loading…</p>
   <nav class="sans small" id="volume-links" aria-label="Volumes"></nav>
-  <div id="ledger"></div>
+
+  <section id="source-I-VII">
+    <p class="small sans">Volumes I–VII: <a id="pdf-I-VII">the PDF</a>, SHA-256
+      <span class="mono" id="ledger-sha256-I-VII"></span>
+      (<a href="volumes/ledger.json">ledger.json</a>, <a href="volumes/ledger.csv">ledger.csv</a>)</p>
+    <p class="small sans" id="error-I-VII" hidden></p>
+    <div id="ledger-I-VII"></div>
+  </section>
+
+  <section id="source-VIII">
+    <h2 id="volume-VIII">Volume VIII — separate continuation PDF</h2>
+    <p class="note" id="viii-context">A separate file with its own SHA-256, indexed for navigation only under the
+      <a href="volumes-viii-ledger-decision.html">Volume VIII ledger decision</a>. Its ids carry the prefix VIII
+      (VIII:21.1 is not VII:21.1), its rows link to its own PDF, and no row has a formal mapping. The
+      <a href="volumes-viii-decision.html">Volume VIII publication decision</a> records near-proofs of the open
+      steps S108 and S109 and partial overlap with S043, S096 and S097 in this file; read it before using a row.
+      S108 and S109 keep their recorded Volumes I–VII derivations. Formal proof credit follows the Lean proof that
+      passes verification.</p>
+    <p class="small sans">Volume VIII: <a id="pdf-VIII">the PDF</a>, SHA-256
+      <span class="mono" id="ledger-sha256-VIII"></span>
+      (<a href="volumes/ledger-viii.json">ledger-viii.json</a>, <a href="volumes/ledger-viii.csv">ledger-viii.csv</a>)</p>
+    <p class="small sans" id="error-VIII" hidden></p>
+    <div id="ledger-VIII"></div>
+  </section>
 </main>
 <footer id="site-footer"></footer>
 
@@ -40,16 +64,35 @@
 (function () {
   var Q = window.QPCP, el = Q.el;
   Q.chrome("volumes.html");
-  var PDF = "volumes/quantum_pcp_research_volumes_I_VII_openai_agents.pdf";
-  var SHA = "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc";
+  // One entry per PDF; each ledger is checked against its own entry only (scripts/volumes_ledger.py SOURCES).
+  var SOURCES = [
+    { key: "I-VII", json: "volumes/ledger.json", pdf: "volumes/quantum_pcp_research_volumes_I_VII_openai_agents.pdf",
+      sha: "56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc",
+      volumes: ["I", "II", "III", "IV", "V", "VI", "VII"], item: /^(?:I|II|III|IV|V|VI|VII):[1-9][0-9]*(?:\.[1-9][0-9]*)?$/,
+      rows: 213, formal: true, perVolume: true },
+    { key: "VIII", json: "volumes/ledger-viii.json", pdf: "volumes/quantum_pcp_continuation_VIII_openai_agents.pdf",
+      sha: "fbae2dcce6a0600b845e02cd4fce8d9fa8bc356621265ba50f65a031ed28c35b",
+      volumes: ["VIII"], item: /^VIII:(?:[1-9][0-9]*|[A-Z])\.[1-9][0-9]*$/,
+      rows: 121, formal: false, perVolume: false }
+  ];
   var ROW_LABEL = "agent-written; unverified; not reviewed by a specialist";
+  var NO_FORMAL = "no formal mapping (Volume VIII is indexed for navigation only)";
+  var SOURCE_FAILED = "This ledger could not be loaded or did not pass its checks against its own PDF hash, volumes and ids, so none of its rows is shown.";
   // The same words and rule as build_status.py (volumes_scope, volumes_formal_line); tests compare them.
   var FULL_PROVED = "full claim formalised and proved — formal statement only; not specialist-reviewed";
   var PART_PROVED = "proved — this does not verify the source claim";
   var RELATIONS = ["full statement", "special case", "consequence", "core inequality", "conditional statement"];
   var PART = /^[a-z][a-z0-9 ()-]{0,39}$/;
   var note = document.getElementById("load-note");
-  document.getElementById("ledger-sha256").textContent = SHA;
+  var links = document.getElementById("volume-links");
+  SOURCES.forEach(function (src) {
+    document.getElementById("ledger-sha256-" + src.key).textContent = src.sha;
+    document.getElementById("pdf-" + src.key).setAttribute("href", src.pdf);
+    src.volumes.forEach(function (v) {
+      links.appendChild(Q.link("#volume-" + v, "Volume " + v));
+      links.appendChild(document.createTextNode(" "));
+    });
+  });
 
   function scopeOf(relation, part) {
     if (RELATIONS.indexOf(relation) < 0 || typeof part !== "string" || !PART.test(part)) return null;
@@ -69,36 +112,72 @@
     return f.step + " (" + scope + ") " + PART_PROVED;
   }
 
-  function render(ledger, feed) {
+  function posInt(n) { return typeof n === "number" && n >= 1 && Math.floor(n) === n; }
+  // The rows of a ledger that passes its own source's checks, or null. `seen` holds the ids already accepted
+  // from the other source: an id in two ledgers fails the later one.
+  function accept(src, ledger, seen) {
+    if (!ledger || ledger.schema !== "qpcp-volumes-ledger/1" || ledger.pdfSha256 !== src.sha
+        || !Array.isArray(ledger.rows) || ledger.rows.length !== src.rows) return null;
+    var ids = Object.create(null);
+    for (var i = 0; i < ledger.rows.length; i++) {
+      var r = ledger.rows[i];
+      if (!r || typeof r.id !== "string" || typeof r.number !== "string" || src.volumes.indexOf(r.volume) < 0
+          || r.id !== r.volume + ":" + r.number || !src.item.test(r.id) || ids[r.id] || seen[r.id]
+          || !posInt(r.pdfPage) || !posInt(r.printedPage) || typeof r.kind !== "string"
+          || typeof r.title !== "string" || typeof r.documentStatus !== "string") return null;
+      ids[r.id] = true;
+    }
+    Object.keys(ids).forEach(function (k) { seen[k] = src.key; });
+    return ledger.rows;
+  }
+
+  function sourceFailed(src) {
+    var e = document.getElementById("error-" + src.key);
+    e.textContent = SOURCE_FAILED;
+    e.hidden = false;
+    if (!src.perVolume) return;
+    // Keep the volume links' targets, each saying that nothing is shown.
+    var box = document.getElementById("ledger-" + src.key);
+    src.volumes.forEach(function (v) { box.appendChild(el("h2", { id: "volume-" + v, text: "Volume " + v })); });
+  }
+
+  function formalOf(feed) {
     var stepsById = {}, formal = {};
+    feed.steps.forEach(function (st) { stepsById[st.id] = st; });
+    feed.volumesFormal.forEach(function (f) {
+      var line = formalLine(f, stepsById);
+      if (line !== null && typeof f.ledgerId === "string") (formal[f.ledgerId] = formal[f.ledgerId] || []).push([f.step, line]);
+    });
+    return formal;
+  }
+
+  function render(src, rows, feed) {
     // An older feed without volumesFormal says nothing about formal statements: show them as unavailable.
     var known = !!feed && Array.isArray(feed.volumesFormal);
-    if (known) {
-      feed.steps.forEach(function (st) { stepsById[st.id] = st; });
-      feed.volumesFormal.forEach(function (f) {
-        var line = formalLine(f, stepsById);
-        if (line !== null && typeof f.ledgerId === "string") (formal[f.ledgerId] = formal[f.ledgerId] || []).push([f.step, line]);
-      });
-    }
-    var box = document.getElementById("ledger"), links = document.getElementById("volume-links"), table = null;
-    ledger.rows.forEach(function (r) {
+    // Formal lines are joined only for a source that allows formal mapping; a Volume VIII row never gets one.
+    var formal = src.formal && known ? formalOf(feed) : {};
+    var box = document.getElementById("ledger-" + src.key), table = null;
+    rows.forEach(function (r) {
       if (!table || table.getAttribute("data-volume") !== r.volume) {
-        links.appendChild(Q.link("#volume-" + r.volume, "Volume " + r.volume));
-        links.appendChild(document.createTextNode(" "));
-        box.appendChild(el("h2", { id: "volume-" + r.volume, text: "Volume " + r.volume }));
-        table = el("table", { class: "sans small", "data-volume": r.volume }, [el("tr", null, [
+        if (src.perVolume) box.appendChild(el("h2", { id: "volume-" + r.volume, text: "Volume " + r.volume }));
+        table = el("table", { class: "sans small", "data-volume": r.volume, "data-source": src.key }, [el("tr", null, [
           el("th", { text: "Item" }), el("th", { text: "Pages" }),
           el("th", { text: "Document-stated status (unverified)" }), el("th", { text: "Formal statements" })])]);
         box.appendChild(table);
       }
-      var pages = el("td", null, [Q.link(PDF + "#page=" + r.pdfPage, "PDF p. " + r.pdfPage),
+      var pages = el("td", null, [Q.link(src.pdf + "#page=" + r.pdfPage, "PDF p. " + r.pdfPage),
         el("br"), el("span", { class: "muted", text: "printed p. " + r.printedPage })]);
       var status = el("details", null, [el("summary", { text: "document-stated status (unverified)" }),
         el("p", { text: r.documentStatus })]);
-      var lines = formal[r.id] || [];
-      var cell = lines.length ? el("ul", null, lines.map(function (x) {
-        return el("li", null, [Q.link(Q.stepUrl(x[0]), x[0]), document.createTextNode(x[1].slice(x[0].length))]);
-      })) : el("span", { class: "muted", text: known ? "no formal mapping recorded" : "formal statements unavailable" });
+      var cell;
+      if (!src.formal) {
+        cell = el("span", { class: "muted", text: NO_FORMAL });
+      } else {
+        var lines = Object.prototype.hasOwnProperty.call(formal, r.id) ? formal[r.id] : [];
+        cell = lines.length ? el("ul", null, lines.map(function (x) {
+          return el("li", null, [Q.link(Q.stepUrl(x[0]), x[0]), document.createTextNode(x[1].slice(x[0].length))]);
+        })) : el("span", { class: "muted", text: known ? "no formal mapping recorded" : "formal statements unavailable" });
+      }
       table.appendChild(el("tr", { id: r.id }, [
         el("td", null, [el("b", { class: "mono", text: r.id }), document.createTextNode(" " + r.kind + " " + r.number + ". "),
           el("span", { text: r.title }), el("br"), el("span", { class: "muted", text: ROW_LABEL })]),
@@ -106,16 +185,22 @@
     });
   }
 
-  Q.getJson("volumes/ledger.json", 600000).then(function (ledger) {
-    if (!ledger || ledger.schema !== "qpcp-volumes-ledger/1" || ledger.pdfSha256 !== SHA || !Array.isArray(ledger.rows)) {
-      throw new Error("bad ledger");
-    }
+  Promise.all(SOURCES.map(function (src) {
+    return Q.getJson(src.json, 600000).then(function (doc) { return doc; }, function () { return null; });
+  })).then(function (docs) {
+    var seen = Object.create(null);
+    var accepted = SOURCES.map(function (src, i) { return accept(src, docs[i], seen); });
+    var show = function (feed) {
+      SOURCES.forEach(function (src, i) {
+        if (accepted[i]) render(src, accepted[i], feed); else sourceFailed(src);
+      });
+    };
     return Q.loadVerifiedStatus().then(function (feed) {
       note.textContent = "Formal statements as of the record's verification. " + Q.stamp(feed.generated_at);
-      render(ledger, feed);
+      show(feed);
     }, function () {
       note.textContent = "The record could not be read: formal statements are unavailable, and none is shown as proved.";
-      render(ledger, null);
+      show(null);
     });
   }).catch(function () { Q.fail(note); });
 })();

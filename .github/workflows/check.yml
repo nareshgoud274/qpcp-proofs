@@ -556,7 +556,7 @@ jobs:
       - name: The Research volumes page (the PDF byte for byte, an unreviewed archive outside every count and credit total)
         run: python3 -I tests/test_volumes_page.py
 
-      - name: The volumes ledger (regenerates byte for byte, bound to the PDF hash; formal entries only from verified steps; outside every count)
+      - name: The volumes ledgers, one per PDF (each regenerates byte for byte, bound to its own PDF and hash, refused if missing or swapped; Volume VIII without formal mapping; formal entries only from verified steps; outside every count)
         run: python3 -I tests/test_volumes_ledger.py
 
       - name: The feed builder opens nothing under docs/volumes while assembling (instrumented run of the exercised path; output unchanged with the archive absent or junk)
@@ -568,7 +568,7 @@ jobs:
       - name: Claims, randomized invariants (fixed seed, printed)
         run: python3 -I tests/test_claims_random.py
 
-      - name: Volume VIII (the PDF byte for byte, its own draft decision, near-proofs named, outside every count and credit)
+      - name: Volume VIII (the PDF byte for byte, its publication decision pinned unchanged, its ledger decision and instant, near-proofs named, outside every count and credit)
         run: python3 -I tests/test_volume_viii.py
 
       - name: The API request meter (adds no requests; its exceptions are caught; the step summary is written only to a regular file, without blocking; endpoints allowlisted)
