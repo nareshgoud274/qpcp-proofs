@@ -101,11 +101,11 @@ for desc, needle in (
 check("2. the page links the Volume VIII decision", 'href="volumes-viii-decision.html"' in viii)
 
 dt = re.search(r'id="decision-viii-datetime">([^<]*)<', decision)
-check("3. the decision instant is filled in by the maintainer: no blank, no placeholder, a real date and a place or zone",
+check("3. the decision instant is filled in by the maintainer: no blank, no placeholder, a date, a clock time and a zone with its UTC offset",
       dt is not None and dt.group(1).strip() != "" and not any(x in dt.group(1) for x in ("[", "]", "_", "to be filled", "TBD"))
-      and re.fullmatch(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, \S.*", dt.group(1)) is not None,
+      and re.fullmatch(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} (AM|PM) [A-Z]{3,4} \([+-]\d{2}:\d{2}\)", dt.group(1)) is not None,
       dt and dt.group(1))
-check("3. the decision instant is the maintainer's: Dec 3, 2026, Singapore", dt is not None and dt.group(1) == "Dec 3, 2026, Singapore",
+check("3. the decision instant is the maintainer's: Dec 3, 2026, 3:00 PM SGT (+08:00)", dt is not None and dt.group(1) == "Dec 3, 2026, 3:00 PM SGT (+08:00)",
       dt and dt.group(1))
 check("3. the decision does not present itself as the file's first public exposure",
       'id="prior-exposure"' in decision and "already readable through the public pull request" in norm(decision)
