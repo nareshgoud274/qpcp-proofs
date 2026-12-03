@@ -325,13 +325,27 @@ def job_env(job_text):
 
 
 def resolve(value, ctx):
-    """${{ a.b.c }} against a nested dict; a missing value is an empty string, as on GitHub."""
-    def one(m):
+    """${{ a.b.c }} against a nested dict; a missing value is an empty string, as on GitHub. Also the
+    one compound form check.yml uses to pick a value by event (merge_group):
+    ${{ a.b == 'lit' && c.d || e.f }}, with GitHub's semantics: (cond && X) || Y, where X is taken
+    only when the condition holds and X is truthy (not null, '', 0 or false)."""
+    def path(p):
         v = ctx
-        for part in m.group(1).split("."):
+        for part in p.split("."):
             v = v.get(part) if isinstance(v, dict) else None
+        return v
+
+    def one(m):
+        expr = m.group(1).strip()
+        sel = re.fullmatch(r"([A-Za-z0-9_.-]+) == '([^']*)' && ([A-Za-z0-9_.-]+) \|\| ([A-Za-z0-9_.-]+)", expr)
+        if sel:
+            x = path(sel.group(3)) if path(sel.group(1)) == sel.group(2) else None
+            v = x if x not in (None, "", 0, False) else path(sel.group(4))
+        else:
+            assert re.fullmatch(r"[A-Za-z0-9_.-]+", expr), expr
+            v = path(expr)
         return "" if v is None else str(v)
-    return re.sub(r"\$\{\{\s*([A-Za-z0-9_.]+)\s*\}\}", one, value)
+    return re.sub(r"\$\{\{\s*(.+?)\s*\}\}", one, value)
 
 
 def outputs(path):
@@ -396,9 +410,13 @@ def run_step(env, run, cwd, c, extra=None):
 
 def test_check_who():
     env, run = step(J["route"], WHO)
+    # On merge_group the same two values come from the `group` job (the queued pull request's author id
+    # from the API, the group's base); tests/test_merge_group.py runs this step for that event.
     check("6. the who step reads only the PR author's id and the base commit from the event",
-          env == {"AUTHOR_ID": "${{ github.event.pull_request.user.id }}",
-                  "BASE_SHA": "${{ github.event.pull_request.base.sha }}"}, env)
+          env == {"AUTHOR_ID": "${{ github.event_name == 'merge_group' && needs.group.outputs.author_id "
+                               "|| github.event.pull_request.user.id }}",
+                  "BASE_SHA": "${{ github.event_name == 'merge_group' && needs.group.outputs.base_sha "
+                              "|| github.event.pull_request.base.sha }}"}, env)
 
     def who(c, base=None, head=None, base_sha=None):
         d = Path(tempfile.mkdtemp())
@@ -535,7 +553,8 @@ def test_check_static():
           and "      identity_reason: ${{ steps.who.outputs.identity_reason }}" in ro)
     checkouts = re.findall(r"uses: actions/checkout@.*\n((?:\s{8,}.*\n)+)", ro + "\n")
     check("7. route has one checkout: the base commit, no credentials, unconditional",
-          len(checkouts) == 1 and "ref: ${{ github.event.pull_request.base.sha }}" in checkouts[0]
+          len(checkouts) == 1 and "ref: ${{ github.event_name == 'merge_group' && needs.group.outputs.base_sha "
+          "|| github.event.pull_request.base.sha }}" in checkouts[0]
           and "persist-credentials: false" in checkouts[0] and "if:" not in checkouts[0], checkouts)
     steps_ = [l.strip() for l in ro.splitlines() if l.startswith("      - ")]
     check("7. the who step is the first step after the checkout",
