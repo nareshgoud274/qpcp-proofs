@@ -543,8 +543,8 @@ def page_view(docs, feed):
         for r in rows:
             lines = []
             if s["formal"] and feed and isinstance(feed.get("volumesFormal"), list):
-                lines = [ln for e in feed["volumesFormal"] if isinstance(e, dict) and e.get("ledgerId") == r["id"]
-                         for ln in [bs.volumes_formal_line(e, steps)] if ln is not None]
+                lines = [text_ for e in feed["volumesFormal"] if isinstance(e, dict) and e.get("ledgerId") == r["id"]
+                         for text_ in [bs.volumes_formal_line(e, steps)] if text_ is not None]
             view[r["id"]] = (key, "volumes/" + Path(s["pdf"]).name + "#page=" + str(r["pdfPage"]), lines)
     return view, failed
 
