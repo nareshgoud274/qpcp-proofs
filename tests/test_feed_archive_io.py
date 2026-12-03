@@ -19,13 +19,23 @@ What is watched, from before the module is loaded until main() returns:
     subprocess.Popen, which also sees calls that bypass the wrappers (pathlib's own captured references,
     imports), as far as they raise CPython audit events. An audit hook cannot be removed; it records only
     while a flag is set.
+  * every access is recorded with the directory it was relative to AT THAT MOMENT (review 088): the current
+    directory for a file or listing (or, for a wrapped call with dir_fd=, the directory that descriptor
+    names), and for a subprocess its effective directory (inherited, or a relative cwd= taken against the
+    current directory then). A file descriptor given as the path is replaced by the path it names (a pipe
+    or socket descriptor, such as a subprocess's stdout, names nothing on disk and passes). Events
+    are classified later against these recorded values, never against the cwd at classification time, so
+    chdir into docs/volumes, open a basename, chdir back is caught. Where a base cannot be determined, a
+    relative path is flagged. The audit open event carries no dir_fd, so a dir_fd call that also bypasses
+    the wrappers is placed against the current directory.
 Not watched: os.stat, os.path.exists, Path.is_file and other metadata calls (no audit event, no wrapper);
 native code that does I/O without raising an audit event; and what a child process reads. For a subprocess
 only its argv is checked, so for example `git ls-tree -r`, `git grep` or `git archive` with no docs/volumes
 path or object id in its argv would pass unseen.
 
 What fails the test (the "forbidden" set):
-  * any path, resolved with realpath against the process's or the git command's directory, under a
+  * any path, resolved with realpath against the directory recorded at the access (the process's, the
+    descriptor's, or the git command's, including -C), under a
     docs/volumes directory (the archive PDF now; the ledger and questions data that pending pull requests
     put there), or the questions generator's input scripts/volumes_questions_input.json;
   * any subprocess argv naming docs/volumes/... (for example `git show HEAD:docs/volumes/x`), any of
@@ -33,8 +43,11 @@ What fails the test (the "forbidden" set):
 
   1. Positive controls: each kind of access, done on purpose to the archive under the same instrumentation
      (open, io.open, os.open, Path.open/read_bytes/read_text/iterdir/glob, os.listdir/scandir/walk,
-     git show HEAD:docs/volumes/<pdf>, git cat-file by blob id), is flagged. Without these a clean run
-     would mean nothing.
+     git show HEAD:docs/volumes/<pdf>, git cat-file by blob id), is flagged. So is a non-PDF archive file
+     (ledger.json) used by its basename after chdir into docs/volumes, with the cwd restored before the
+     events are classified: by open, Path, os.listdir('.'), os.open with dir_fd, and git run in an
+     inherited or a relative cwd; and, past the wrappers, by the audit hook alone. Without these a clean
+     run would mean nothing.
   2. The real feed run on THIS checkout touches nothing forbidden; it did record its legitimate reads
      (steps.json, the QPCP/Lemmas listing, git ls-tree), so the instrumentation was live.
   3. Invariance, on a fresh clone of this checkout's HEAD (git clone --no-hardlinks, never a worktree):
@@ -46,6 +59,7 @@ What fails the test (the "forbidden" set):
 """
 import builtins
 import copy
+import fcntl
 import importlib.util
 import io
 import json
@@ -53,6 +67,7 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -83,9 +98,62 @@ EXTRA_NAMES = ("volumes_questions_input.json",)
 VOLUMES_ARG = re.compile(r"(?:^|[\s:/=])docs/volumes(?:/|$)|^docs/volumes(?:/|$)")
 
 
-def _note(kind, path, base=None):
+UNRESOLVED = "<unresolved directory>"  # a base that could not be recorded: a relative path against it is flagged
+NOT_A_FILE = "<descriptor of a pipe or socket>"  # an fd that is neither a regular file nor a directory
+
+
+def _fd_path(fd):
+    """The path an open file descriptor refers to, now (at the access), or None."""
+    try:
+        if hasattr(fcntl, "F_GETPATH"):  # macOS
+            return os.fsdecode(fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0])
+        return os.readlink(f"/proc/self/fd/{fd}")  # Linux
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def _here():
+    try:
+        return os.getcwd()
+    except OSError:
+        return UNRESOLVED
+
+
+def _event_base(path, dir_fd=None):
+    """Resolve, at the moment of the access, what a relative path is relative to: the directory dir_fd names
+    if one was passed, else the current directory. Classification later uses this value, never the cwd of
+    that later moment (a builder may chdir, open a basename and chdir back)."""
+    if dir_fd is not None and isinstance(dir_fd, int):
+        return _fd_path(dir_fd) or UNRESOLVED
+    return _here()
+
+
+def _popen_dir(cwd):
+    """The child's effective directory at the moment it is started: inherited when cwd is None, and a
+    relative cwd taken against the parent's current directory then."""
+    here = _here()
+    c = _text(cwd)
+    if c is None:
+        return here
+    if os.path.isabs(c):
+        return c
+    return UNRESOLVED if here == UNRESOLVED else os.path.join(here, c)
+
+
+def _note(kind, path, base=None, dir_fd=None):
+    """Record one access with its event-time base. An integer path (a file descriptor) is replaced by the
+    path it refers to now; one that cannot be named is recorded as UNRESOLVED (and flagged)."""
     if REC["on"]:
-        REC["events"].append((kind, path, base))
+        if isinstance(path, int) and not isinstance(path, bool):
+            try:
+                mode = os.fstat(path).st_mode
+            except OSError:
+                mode = None
+            if mode is not None and not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                path = NOT_A_FILE  # a pipe (for example a subprocess's stdout) names nothing on disk
+            else:
+                path = _fd_path(path) or UNRESOLVED
+        REC["events"].append((kind, path, base if base is not None else _event_base(path, dir_fd)))
 
 
 def _hook(event, args):
@@ -96,7 +164,7 @@ def _hook(event, args):
     elif event in ("os.listdir", "os.scandir", "glob.glob"):
         _note("audit:" + event, args[0])
     elif event == "subprocess.Popen":
-        _note("audit:popen", args[1], args[2])
+        _note("audit:popen", args[1], _popen_dir(args[2]))
 
 
 sys.addaudithook(_hook)
@@ -108,7 +176,7 @@ def _wrap(owner, name, kind, argpos=0, method=False):
     def wrapper(*a, **k):
         if REC["on"]:
             target = a[0] if method else (a[argpos] if len(a) > argpos else k.get("path", k.get("file", k.get("top", "."))))
-            _note(kind, target)
+            _note(kind, target, dir_fd=k.get("dir_fd"))
         return orig(*a, **k)
     wrapper.__wrapped__ = orig
     setattr(owner, name, wrapper)
@@ -130,7 +198,8 @@ _popen_init = subprocess.Popen.__init__
 
 def _popen(self, args, *a, **k):
     if REC["on"]:
-        _note("subprocess", list(args) if isinstance(args, (list, tuple)) else [args], k.get("cwd"))
+        cwd = k["cwd"] if "cwd" in k else (a[8] if len(a) > 8 else None)  # Popen's 10th parameter is cwd
+        _note("subprocess", list(args) if isinstance(args, (list, tuple)) else [args], _popen_dir(cwd))
     return _popen_init(self, args, *a, **k)
 
 
@@ -145,11 +214,17 @@ def _text(x):
     return x if isinstance(x, str) else None
 
 
-def _under(path_text, base=None):
-    """Is this path, resolved against `base` (or the current directory), forbidden?"""
-    if not path_text:
+def _under(path_text, base):
+    """Is this path, resolved against `base` (the directory recorded when the access happened), forbidden?
+    A relative path with no recorded base cannot be placed, so it is flagged."""
+    if not path_text or path_text == NOT_A_FILE:
         return False
-    p = path_text if os.path.isabs(path_text) else os.path.join(base or os.getcwd(), path_text)
+    if path_text == UNRESOLVED:
+        return True
+    if not os.path.isabs(path_text):
+        if not base or base == UNRESOLVED:
+            return True
+    p = path_text if os.path.isabs(path_text) else os.path.join(base, path_text)
     real = os.path.realpath(p)
     if real in FORBIDDEN_FILES or any(real == d or real.startswith(d + os.sep) for d in FORBIDDEN_DIRS):
         return True
@@ -161,11 +236,13 @@ def _under(path_text, base=None):
 def _argv_bad(argv, cwd):
     argv = [_text(a) for a in argv]
     argv = [a for a in argv if a is not None]
-    bases = [_text(cwd) or os.getcwd()]
+    bases = [_text(cwd) or UNRESOLVED]  # recorded when the child started (see _popen_dir)
     if argv and os.path.basename(argv[0]) == "git":
         for i, a in enumerate(argv[:-1]):
             if a == "-C":
-                bases.append(argv[i + 1] if os.path.isabs(argv[i + 1]) else os.path.join(bases[0], argv[i + 1]))
+                prev = bases[-1]  # successive -C options are cumulative
+                bases.append(argv[i + 1] if os.path.isabs(argv[i + 1]) else
+                             (UNRESOLVED if prev == UNRESOLVED else os.path.join(prev, argv[i + 1])))
     for a in argv[1:]:
         if VOLUMES_ARG.search(a) or a.endswith(".pdf") or any(o in a for o in FORBIDDEN_OIDS):
             return True
@@ -185,8 +262,9 @@ def forbidden(events):
                 bad.append((kind, [_text(a) for a in argv]))
         else:
             t = _text(target)
-            if t is not None and _under(t):
-                bad.append((kind, t))
+            if t is not None and _under(t, base):
+                shown = t if os.path.isabs(t) or not base or base == UNRESOLVED else f"{t} (in {base})"
+                bad.append((kind, shown))
     return bad
 
 
@@ -356,6 +434,10 @@ check("0. the archive directory exists in the clone and Git lists its objects (t
 target = vol_files[0] if vol_files else vol / "missing"
 rel = target.relative_to(clone).as_posix()
 oid = sorted(FORBIDDEN_OIDS)[0] if FORBIDDEN_OIDS else "0" * 40
+# A non-PDF archive file, used by its basename alone: nothing in the name says .pdf or docs/volumes, so only
+# the directory recorded at the access can place it (review 088).
+_non_pdf = [p for p in vol_files if not p.name.endswith(".pdf")]
+basename = (vol / "ledger.json" if (vol / "ledger.json").is_file() else (_non_pdf or [vol / "missing"])[0]).name
 
 
 def _os_open():
@@ -373,9 +455,47 @@ def _relative_open():
         os.chdir(cwd)
 
 
+def _in_volumes(act):
+    """chdir into docs/volumes, act, and chdir back: the events are classified only after the restore."""
+    def run():
+        cwd = os.getcwd()
+        os.chdir(vol)
+        try:
+            act()
+        finally:
+            os.chdir(cwd)
+    return run
+
+
+def _basename_open():
+    with open(basename, "rb") as f:
+        f.read(1)
+
+
+def _dir_fd_open():
+    d = os.open(str(vol), os.O_RDONLY)
+    try:
+        os.close(os.open(basename, os.O_RDONLY, dir_fd=d))
+    finally:
+        os.close(d)
+
+
+def _relative_cwd_git():
+    cwd = os.getcwd()
+    os.chdir(clone)
+    try:
+        subprocess.run(["git", "log", "-1", "--format=%H", "--", basename], cwd="docs/volumes", capture_output=True)
+    finally:
+        os.chdir(cwd)
+
+
 controls = {
     "builtins.open": lambda: open(target, "rb").close(),
     "open with a relative path": _relative_open,
+    "open by basename inside docs/volumes, cwd restored before classifying": _in_volumes(_basename_open),
+    "Path(basename).read_bytes inside docs/volumes": _in_volumes(lambda: Path(basename).read_bytes()),
+    "os.listdir('.') inside docs/volumes": _in_volumes(lambda: os.listdir(".")),
+    "os.open by basename with dir_fd on docs/volumes": _dir_fd_open,
     "io.open": lambda: io.open(str(target), "rb").close(),
     "os.open": _os_open,
     "Path.open": lambda: target.open("rb").close(),
@@ -392,6 +512,9 @@ controls = {
                                                                  capture_output=True),
     "git log -- docs/volumes/<file>": lambda: subprocess.run(
         ["git", "-C", str(clone), "log", "-1", "--format=%H", "--", rel], capture_output=True),
+    "git log -- <basename>, inheriting a cwd of docs/volumes": _in_volumes(lambda: subprocess.run(
+        ["git", "log", "-1", "--format=%H", "--", basename], capture_output=True)),
+    "git log -- <basename> with a relative cwd=docs/volumes": _relative_cwd_git,
 }
 missed = []
 for name, act in controls.items():
@@ -409,7 +532,18 @@ def _bypass_popen():
     p.wait()
 
 
+def _bypass_popen_inherited():
+    p = subprocess.Popen.__new__(subprocess.Popen)
+    _popen_init(p, ["git", "log", "-1", "--format=%H", "--", basename], stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
+    p.wait()
+
+
 bypass = {"the original open, past the wrapper": lambda: builtins.open.__wrapped__(target, "rb").close(),
+          "the original open by basename inside docs/volumes, past the wrapper":
+              _in_volumes(lambda: builtins.open.__wrapped__(basename, "rb").close()),
+          "the original Popen by basename, inheriting docs/volumes, past the wrapper":
+              _in_volumes(_bypass_popen_inherited),
           "the original os.scandir, past the wrapper": lambda: list(os.scandir.__wrapped__(vol)),
           "the original os.listdir, past the wrapper": lambda: os.listdir.__wrapped__(vol),
           "the original Popen, past the wrapper": _bypass_popen}
