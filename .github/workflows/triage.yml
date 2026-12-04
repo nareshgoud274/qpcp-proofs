@@ -17,7 +17,8 @@ name: triage
 # labelled disputed, is never closed automatically (scripts/triage.py, HOLD).
 #
 # pull_request_target runs main's version of this workflow with a write token;
-# it checks out only scripts/triage.py and scripts/build_status.py from main and never checks out, builds
+# it checks out only scripts/triage.py, scripts/build_status.py and scripts/api_meter.py (request
+# counts, #263) from main and never checks out, builds
 # or runs anything from the pull request. Pull request data reaches the script
 # only through the API, never through the shell.
 
@@ -49,6 +50,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number || inputs.pr }}
       WHAT: ${{ (github.event_name == 'workflow_dispatch' && inputs.event) || (github.event.action == 'closed' && 'merged') || 'opened' }}
+      # Counts this run's API requests (scripts/api_meter.py, #263); the meter makes no request of its own.
+      QPCP_API_METER: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -60,6 +63,7 @@ jobs:
           sparse-checkout: |
             scripts/triage.py
             scripts/build_status.py
+            scripts/api_meter.py
           sparse-checkout-cone-mode: false
 
       - name: Triage

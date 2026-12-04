@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintainer decision: Volume VIII ledger · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Maintainer decision: indexing Volume VIII in a navigation ledger</h1>
+  <p class="small sans" id="draft-status"><b>Draft, confirmed by merging.</b> This record was prepared for the project
+    maintainer. The maintainer confirms it by merging the pull request that adds it to main; it takes effect at that
+    merge, and before that merge it is not a decision. The decision instant below is when the maintainer decided. It is
+    not backdated to the earlier Volume VIII publication decision, and the private draft index that preceded this
+    pull request was never adopted on its own.</p>
+  <p class="small sans muted">It applies to exactly one file:
+    <a href="volumes/quantum_pcp_continuation_VIII_openai_agents.pdf">quantum_pcp_continuation_VIII_openai_agents.pdf</a>,
+    SHA-256 <span class="mono" id="ledger-decision-pdf-sha256">fbae2dcce6a0600b845e02cd4fce8d9fa8bc356621265ba50f65a031ed28c35b</span>.</p>
+
+  <blockquote id="decision">
+    <p>Maintainer decision, <span id="decision-viii-ledger-datetime">Dec 3, 2026, 19:00 SGT (+08:00)</span>.
+      Decision-maker: the project maintainer. I am indexing the numbered propositions, lemmas, theorems and
+      corollaries of "Quantum PCP continuation, Volume VIII" (quantum_pcp_continuation_VIII_openai_agents.pdf,
+      SHA-256 fbae2dcce6a0600b845e02cd4fce8d9fa8bc356621265ba50f65a031ed28c35b) in a separate navigation ledger of
+      121 rows. This supersedes only the exclusion of this file from a navigation ledger in the
+      <a href="volumes-viii-decision.html">Volume VIII publication decision</a>; every other part of that decision
+      stands. It applies to these exact bytes only and authorizes no other PDF and no revised version of this one.</p>
+  </blockquote>
+
+  <h2>The index files</h2>
+  <p>The index is two files with the same 121 rows in the same order, under the schema qpcp-volumes-ledger/1, bound
+    to the PDF hash above. These are the reviewed index revision; a later correction to the index changes these
+    hashes, while a change of PDF would change the bound hash and needs its own decision.</p>
+  <ul class="sans small">
+    <li><a href="volumes/ledger-viii.csv">ledger-viii.csv</a>, SHA-256
+      <span class="mono" id="ledger-viii-csv-sha256">1902a804d0d0d91f99675effae2d8ffe7df761c7fe224a87a1db1553b00c9943</span></li>
+    <li><a href="volumes/ledger-viii.json">ledger-viii.json</a>, SHA-256
+      <span class="mono" id="ledger-viii-json-sha256">ddb66818fbe36d5a132c16176f49ccc7df8e07318e48d3353ceb21295ef047ed</span></li>
+  </ul>
+  <p>The Volumes I–VII ledger (ledger.csv and ledger.json, 213 rows, bound to SHA-256
+    <span class="mono" id="earlier-ledger-sha256">56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc</span>)
+    and its source identity are unchanged byte for byte. The rows are shown on the
+    <a href="volumes-ledger.html#volume-VIII">volumes ledger page</a> under their own heading, with full ids such as
+    VIII:21.1 and VIII:A.1, which are distinct from the Volumes I–VII ids (VIII:21.1, Exact output compression, page 56
+    of the Volume VIII file, is not VII:21.1, the source of S109's inequality in the Volumes I–VII file). The PDF hash
+    and the full id together identify a row's source.</p>
+
+  <h2>What a row is</h2>
+  <ul>
+    <li><b>An index of a numbered assertion.</b> Each row locates one numbered Theorem, Lemma, Proposition or
+      Corollary by PDF and printed page. Its kind and title are the document's own labels.</li>
+    <li><b>Document-stated status, unverified.</b> The status column quotes the document's words; those words are its
+      claims, not review outcomes. Neither the word Theorem nor a quotation about an internal replay, certificate or
+      proof is a review outcome on this site. Where no per-result words were selected, a row says so with an explicit
+      scope label (volume-level, appendix plus volume-level, or section-level); the label explains the quotation
+      chosen and is not itself a quotation or a finding.</li>
+    <li><b>Provenance unchanged.</b> The volume is an internal, agent-written manuscript, not reviewed by a specialist,
+      and not an OpenAI publication or endorsement. Its Content Credentials have not been cryptographically validated,
+      and maintainer provenance remains declared, not independently authenticated. Every row carries the label
+      "agent-written; unverified; not reviewed by a specialist".</li>
+  </ul>
+
+  <h2>What indexing does not do</h2>
+  <ul>
+    <li>Indexing creates no admission, formal mapping, proof badge, lane entry, builder eligibility, progress
+      denominator, proof count or credit. No Volume VIII row has a formal mapping, and derivedFrom still names
+      only the Volumes I–VII file. The number of rows is the size of the index, not a number of proved or reviewed
+      results.</li>
+    <li>All verification, admission, definition sign-off, lane, cap (the five-note and fifteen-map-entry caps), count
+      and provenance rules are unchanged, and so is every check requirement.</li>
+  </ul>
+
+  <h2 id="overlap">Overlap and exposure</h2>
+  <p>The <a href="volumes-viii-decision.html#provenance-s108-s109">Volume VIII publication decision</a> records the
+    known overlap: near-proofs of the open steps S108 and S109, and partial overlap with S043, S096 and S097, with
+    that review's limits. That context stays available and is not repeated row by row. S108 and S109 keep their
+    existing derivations from the Volumes I–VII file (VI:18.1 and VII:21.1); formal proof credit follows the Lean
+    proof that passes the ordinary verification route. Neither independence from the earlier volumes nor a
+    contributor's use of a source is inferred. This ledger is not a new date of first public exposure for anything
+    in the file.</p>
+  <p id="locator">The relevant material is largely unnumbered and is not mapped to the nearest numbered row. For
+    reference, with the PDF's page numbers (equal to its printed ones): equation (53) is printed at the bottom of page
+    56 and continued in prose on page 57; the comparison, equation (57), is on page 58. VIII:21.1 (page 56),
+    VIII:32.1 (page 86) and VIII:33.1 (page 88) are near that material but are not recorded as sources of S108 or
+    S109, and the same holds for the partial overlaps.</p>
+
+  <p>This is a narrow change in navigation policy. It is not a decision about the correctness of the manuscript and
+    does not widen the formalization policy.</p>
+
+  <p><a href="volumes.html#volume-viii">Back to the Research volumes page</a></p>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>window.QPCP.chrome("volumes.html");</script>
+</body>
+</html>

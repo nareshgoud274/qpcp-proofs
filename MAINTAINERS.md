@@ -43,6 +43,117 @@ These were set when the repository was created and should stay as they are.
 4. **Workflow approval.** In Settings, under Actions, General, keep "Require
    approval for first-time contributors" turned on.
 
+### Maintainer accounts
+
+Who counts as a maintainer is decided by numeric GitHub account id, never by
+login, by the repository's owner, or by `author_association`: a login can be
+renamed, and a move to an organization changes the owner and makes every
+member `MEMBER`. The one reviewed list is `maintainers.json`, read strictly by
+`scripts/maintainers.py`. An organization member or collaborator who is not
+listed is a contributor. None of the consumers looks at who started or re-ran
+a workflow.
+
+| Consumer | Whose id | List and reader |
+|---|---|---|
+| `check`, job `route` ("your own pull requests" below means exactly this) | the pull request author's (`github.event.pull_request.user.id`) | both taken from the Git objects of the event's base commit into a temporary directory, and run there with `python3 -I`: nothing of the pull request's is read or imported |
+| the `mandate` workflow (closing a mandate) | the comment author's (`github.event.comment.user.id`) | one checkout of main |
+| the automerge shadow | the pull request author's | the list at the captured main M, through the API, only if the reader's blob at M is the one running |
+
+Every decision has three outcomes, never two:
+
+- **maintainer**: the list is valid and lists the id;
+- **contributor**: the list is valid and does not list the id;
+- **unknown**: the list is missing, unreadable, larger than 64 KiB or invalid
+  (any parse failure, a resource error such as deeply nested JSON included),
+  the reader failed or gave no decision, or the event's id is missing or
+  malformed. Unknown is never read as "contributor" and never as
+  "maintainer". `check` fails with "maintainer identity unknown: <reason>; see
+  MAINTAINERS.md recovery" and runs no route; `mandate` refuses a close that
+  needed the answer and says so on the issue (a holder's own close does not
+  need it, and goes ahead with the fault logged); the shadow decides nothing
+  for that pull request (or, for the list, for any), so nothing is eligible.
+
+The table below mirrors the file, and `tests/test_maintainers.py` checks that
+they agree, executes each consumer in all of these states, and checks that no
+test of the owner's login, the repository's owner or `author_association`
+remains. `login_at_review` is the login when the entry was reviewed, for the
+reader only; it is never compared.
+
+Adding or removing an id changes who is trusted. Do it only in a reviewed pull
+request of your own that changes `maintainers.json` and this table together;
+it takes effect once merged. Find an account's id with
+`gh api users/<login> -q .id`. A proposed list is validated before it can
+reach main: on your pull request the `route` job runs the base commit's reader
+on the pull request's `maintainers.json` (read as data) and fails `check` if
+that reader refuses it, and `tests/test_maintainers.py` (in attack-tests)
+validates it too. A contributor's pull request that touches it is refused
+by the gate. A change of the schema itself therefore needs a reader that
+accepts the new form merged first.
+
+**The base commit decides; old bases.** A pull request that changes
+`maintainers.json` is checked with the base commit's list, not its own, so a
+new id takes effect only after the merge, and a pull request cannot list
+itself. A check run uses the base commit recorded in its event, which GitHub
+does not move when main moves, and a re-run reuses that event: it is not
+evidence of the current list. So:
+
+- a pull request whose base predates maintainer identity (no
+  `maintainers.json` or reader at its base) is **unknown**, and its `check`
+  fails until you update its branch onto current main and the checks run
+  afresh;
+- an older base may still list an account that has since been removed on
+  main. Enforced: every decision is bound to the event's base commit, and
+  `mandate` and the shadow always use current main. Not enforced: `check`
+  does not compare the base's list with main's tip, so a removed account's
+  pull request on an old base still takes the maintainer route. The remedy is
+  the same update requirement: after removing an id, update every open pull
+  request of that account onto current main (or close it) before relying on
+  its `check`, and never merge it on a check that ran on an older base.
+
+<!-- maintainers.json mirror: begin -->
+| id | login_at_review |
+|---|---|
+| 40625465 | nareshgoud274 |
+<!-- maintainers.json mirror: end -->
+
+#### Recovery: main's list is unreadable or invalid
+
+If `maintainers.json` (or `scripts/maintainers.py`) on main becomes missing,
+unreadable or invalid, every pull request opened or pushed after that has the
+broken list at its base, so it routes to **unknown** and its `check` fails,
+yours included; `mandate` refuses closes that need the answer; the shadow is
+incomplete. An ordinary pull request cannot repair it: the ruleset requires
+`check` and allows no bypass, and the repair pull request, being new, is
+itself routed by the broken list at its base. Opening the repair from another
+account changes nothing. A pull request last pushed before the breakage may
+still show a green `check` from its older base; that is not a repair path
+(see "never merge it on a check that ran on an older base" above).
+There is deliberately no automatic fallback: not to the repository's owner,
+not to the list in the pull request, and not to a search of the history for a
+list that would authorize the author.
+
+The validation above is what should keep this from happening. If it happens
+anyway, the only way out is the audited emergency procedure below. **This
+pull request does not authorize it**: using it requires a recorded decision
+by an authorized administrator of the repository, made at the time.
+
+1. Record the decision first, in an issue: who decides, when, why, the
+   broken commit on main, and the repair pull request (which changes only
+   `maintainers.json`, and the reader if it is the reader that broke, to a
+   form the previous reader accepted; check it locally with
+   `python3 -I scripts/maintainers.py --check`).
+2. An authorized administrator explicitly changes the protection of main to
+   allow exactly that one repair merge (for example, adds a bypass for their
+   own account), and nothing else.
+3. Merge the repair pull request, and record its merge commit.
+4. Restore the protection immediately: `check` required, no bypass. Compare
+   with `gh api repos/nareshgoud274/qpcp-proofs/rules/branches/main` and
+   record the restored state.
+5. Verify: open a throwaway pull request and confirm its `check` routes as
+   expected (your own: maintainer; then close it), and that
+   `python3 -I scripts/maintainers.py --check` passes on main. Add these
+   results to the issue and close it.
+
 ## How contributions are merged
 
 **For now, the maintainer merges by hand.** The `automerge` workflow runs in
@@ -493,6 +604,29 @@ proof text, ever.
   #208 reviews). It is display only: the step keeps its admission kind
   (`exercise`) and class, is counted by that kind, and its admission record is
   not edited.
+- `derivedFrom` (optional, recorded only): the claim of the research volumes
+  I to VII, an internally generated manuscript identified by its PDF's SHA-256,
+  that a step states: `source`, `sha256`, `item` (the volumes ledger's id, `<volume>:<number>`, e.g. `VI:18.1`),
+  `pdfPages`, `printedPages`, `part` (`whole` or a named part, such as
+  `inequality` or `sharpness`) and `relation` (`full statement`, `special case`,
+  `consequence`, `core inequality` or `conditional statement`, relative to that
+  part). `build_status.derivation_of` validates it and `tests/test_admissions.py`
+  checks every entry. The feed lists it as `volumesFormal` (each entry with the
+  step's own proved status, outside every count and credit total) and the
+  volumes ledger page (`docs/volumes-ledger.html`) shows it beside the item's
+  row: a list, never a count or a percentage. Only a proved `full statement`
+  of part `whole` reads "full claim formalised and proved"; a proved part,
+  special case, consequence, core inequality or conditional statement reads
+  "proved — this does not verify the source claim". The feed is built
+  from steps.json and the verification record only; the page joins it with
+  the ledger (`docs/volumes/ledger.json`, made by
+  `scripts/volumes_ledger.py`) in the browser, so an `item` that is not a
+  ledger id is shown on no row. The admission
+  record gives the same provenance in words. Volume VIII has its own
+  navigation ledger (`docs/volumes/ledger-viii.json`, the same script, its
+  own hash and id grammar, no formal mapping) under its own decision
+  (`docs/volumes-viii-ledger-decision.html`); `derivedFrom` still names only
+  the Volumes I–VII file.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.

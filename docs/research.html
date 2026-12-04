@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research records · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Research records</h1>
+  <p class="lede">Map entries and notes merged on main, and the check reports merged beside them. They are
+    not proofs: they are not counted among the proved steps, give no credit toward a step, and admit nothing.</p>
+  <p class="small sans muted">This page lists and links the committed files; it does not read claims or outcomes from
+    them. Every record shows "coverage unavailable: no canonical claim inventory or report": until claim inventories
+    and check reports have a canonical structured form, no claim, outcome, coverage or dispute is computed from their
+    Markdown. A report is listed on its own, not attached to a record: open it to see which record and claim it
+    says it covers. Nothing here is a whole-record outcome, a certification of a checker's independence or
+    eligibility, or a review by a specialist.</p>
+  <p class="small sans muted" id="withdrawn-display">An earlier version of this page showed "C1 confirmed, C3 confirmed" for
+    the product-states map entry. That display was withdrawn because it was an unsupported computation from Markdown;
+    the check reports themselves were not retracted and are still listed below.</p>
+  <p class="small sans muted">"Publisher" is the account whose pull request added the file to main. It is not the
+    author: the author is what the record declares (a declaration, not verified here), or "unavailable". For each
+    report, "added by" is the account whose commit added it. All links are pinned to the commit this list was built
+    from.</p>
+  <p class="muted small sans" id="load-note" aria-live="polite">Loading…</p>
+  <table class="sans small" id="records" hidden>
+    <thead><tr><th>Type</th><th>Title</th><th>Author</th><th>Publisher</th><th>Status</th><th>Links</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <h2 id="reports-head" hidden>Check reports</h2>
+  <table class="sans small" id="reports" hidden>
+    <thead><tr><th>Report</th><th>Blob</th><th>Added by</th><th>Publisher</th><th>Links</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</main>
+<footer id="site-footer"></footer>
+
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  var Q = window.QPCP, el = Q.el;
+  Q.chrome("research.html");
+  var UNAVAILABLE = "coverage unavailable: no canonical claim inventory or report";
+  var note = document.getElementById("load-note"), table = document.getElementById("records");
+  var str = function (v) { return typeof v === "string" ? v : ""; };
+  var linkCell = function (r, what) {
+    var links = [];
+    if (str(r.url)) links.push(Q.link(r.url, what));
+    if (str(r.prUrl)) {
+      if (links.length) links.push(document.createTextNode(" · "));
+      links.push(Q.link(r.prUrl, "pull request"));
+    }
+    return el("td", null, links);
+  };
+  Q.loadStatus().then(function (s) {
+    var rows = Array.isArray(s.research) ? s.research : [];
+    var reports = Array.isArray(s.researchReports) ? s.researchReports : [];
+    if (!rows.length) { note.textContent = "No research records on main yet."; }
+    else {
+      note.textContent = rows.length + " record" + (rows.length === 1 ? "" : "s") + " and " + reports.length
+        + " check report" + (reports.length === 1 ? "" : "s") + " on main, as of the published feed.";
+      var body = table.querySelector("tbody");
+      rows.forEach(function (r) {
+        body.appendChild(el("tr", null, [
+          el("td", { text: str(r.kind) }),
+          el("td", { text: str(r.title) || str(r.path) }),
+          el("td", { text: str(r.author) || "unavailable" }),
+          el("td", { class: "mono", text: str(r.publisher) }),
+          el("td", null, [el("div", { text: UNAVAILABLE }),
+                          el("div", { class: "muted", text: str(r.specialist) || "not reviewed by a specialist" })]),
+          linkCell(r, "record")
+        ]));
+      });
+      table.hidden = false;
+    }
+    if (reports.length) {
+      var rbody = document.getElementById("reports").querySelector("tbody");
+      reports.forEach(function (c) {
+        rbody.appendChild(el("tr", null, [
+          el("td", { class: "mono", text: str(c.path) }),
+          el("td", { class: "mono", text: str(c.blob) }),
+          el("td", { class: "mono", text: str(c.addedBy) || "unavailable" }),
+          el("td", { class: "mono", text: str(c.publisher) }),
+          linkCell(c, "report")
+        ]));
+      });
+      document.getElementById("reports-head").hidden = false;
+      document.getElementById("reports").hidden = false;
+    }
+  }).catch(function () { note.textContent = "Could not load the published feed right now."; });
+})();
+</script>
+</body>
+</html>
