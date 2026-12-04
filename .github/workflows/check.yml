@@ -571,6 +571,9 @@ jobs:
       - name: Volume VIII (the PDF byte for byte, its publication decision pinned unchanged, its ledger decision and instant, near-proofs named, outside every count and credit)
         run: python3 -I tests/test_volume_viii.py
 
+      - name: Volume IX (the PDF byte for byte, its own dated decision, the near-proof and partial overlaps named, in no ledger, outside every count and credit)
+        run: python3 -I tests/test_volume_ix.py
+
       - name: The API request meter (adds no requests; its exceptions are caught; the step summary is written only to a regular file, without blocking; endpoints allowlisted)
         run: python3 -I tests/test_api_meter.py
 
