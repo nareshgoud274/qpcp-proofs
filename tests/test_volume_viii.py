@@ -11,7 +11,12 @@
      endorsement; not reviewed by a specialist), the certificate naming OpenAI OpCo, LLC, the volume's own
      page-1 status line, outside every count and credit, the dated history of the ledger (left out by the
      publication decision; indexed for navigation only by the later ledger decision, both linked), the
-     S108/S109 near-proofs and the S043/S096/S097 partial overlaps, and a link to the decision.
+     S108/S109 near-proofs and the S043/S096/S097 partial overlaps, and a link to the decision. The wording
+     is read from the Volume VIII section only: from its heading to the next peer section (the Volume IX
+     section today) or the end of the main content, so a later section's similar wording cannot satisfy it.
+     Negative cases, on copies of the page text, remove one caveat from the Volume VIII section only (the
+     count-and-credit item, the not-machine-checked item, the certificate paragraph, the overlap item)
+     while Volume IX keeps the same wording: each must fail.
   3. The decision: a draft the maintainer confirms by merging; the date, time and time zone either the
      blank or filled in; the decision-maker by role; the exact file name, size and hash; the earlier
      Volumes I-VII exposure and its hash; S108 and S109 as near-proofs with pages; the partial overlaps
@@ -92,19 +97,29 @@ check("2. the Volume VIII block comes after the Volumes I-VII download (whose li
       "volumes/quantum_pcp_research_volumes_I_VII" in page
       and page.index("volumes/quantum_pcp") == page.index("volumes/quantum_pcp_research_volumes_I_VII")
       and page.index('id="volume-viii"') > page.index('id="volumes-sha256"'))
-viii = page[page.index('id="volume-viii"'):]
-check("2. the block links the PDF and shows its hash",
-      f'href="volumes/{NAME}"' in viii and f'id="volume-viii-sha256">{SHA}<' in viii)
+
+
+def plain(html):
+    return norm(re.sub(r"<[^>]+>", "", html))
+
+
+def section(text, anchor):
+    """The section headed <h2 id="anchor">, ending before the next peer section (the next <h2) or, for the
+    last section, before </main>. None if the heading or the end of the main content is missing."""
+    start = text.find(f'<h2 id="{anchor}"')
+    if start < 0:
+        return None
+    ends = [i for i in (text.find("<h2", start + 1), text.find("</main>", start + 1)) if i >= 0]
+    return text[start:min(ends)] if ends else None
+
+
 REVIEW_WORDING = ("Internally generated research manuscript. The PDF's Author field says ‘Agents operated from Codex’. "
                   "Its embedded Content Credentials name ChatGPT and gpt-6-pro; those credentials have not been "
                   "cryptographically validated in this review. Maintainer provenance is declared, not independently "
                   "authenticated. This is not an OpenAI publication or endorsement, and has not been reviewed by a "
                   "specialist.")
-m = re.search(r'id="volume-viii-provenance">(.*?)</p>', viii, re.S)
-check("2. the provenance paragraph is the review's suggested wording, verbatim",
-      m is not None and norm(m.group(1)) == REVIEW_WORDING, m and norm(m.group(1)))
 STATUS = "“Status. This work has not resolved the Hamiltonian quantum PCP conjecture.”"
-for desc, needle in (
+NEEDLES = (
         ("the certificate names OpenAI OpCo, LLC, as the bytes say, not validated",
          "The certificate in those Content Credentials names OpenAI OpCo, LLC; that, too, is what the bytes say, not a validated signature"),
         ("the volume's own page-1 status line", f"The volume's own status line (page 1): {STATUS}"),
@@ -123,12 +138,64 @@ for desc, needle in (
         ("credit stays with the verified Lean proof", "still credited to whoever submits a verified Lean proof"),
         ("exact bytes only, no precedent", "which applies to these exact bytes only and sets no precedent"),
         ("the sections above describe the Volumes I-VII file only",
-         "The sections above describe the Volumes I–VII file only; what this section says is what applies to Volume VIII.")):
-    check(f"2. the page says: {desc}", norm(needle) in norm(re.sub(r"<[^>]+>", "", viii)), needle)
-check("2. the page links the Volume VIII decision", 'href="volumes-viii-decision.html"' in viii)
-check("2. the page links the ledger decision and the Volume VIII ledger, and no longer says it is in no ledger",
-      'href="volumes-viii-ledger-decision.html"' in viii and 'href="volumes-ledger.html#volume-VIII"' in viii
-      and "is not added to any volumes ledger" not in page)
+         "The sections above describe the Volumes I–VII file only; what this section says is what applies to Volume VIII."))
+
+
+def viii_wording(text):
+    """Every wording check on the Volume VIII section, as (description, ok, detail). Only that section is read,
+    so text in a later section (Volume IX today) cannot satisfy them."""
+    viii = section(text, "volume-viii")
+    if viii is None:
+        return [("2. the Volume VIII section exists and ends before the next section or </main>", False, "missing")]
+    V = plain(viii)
+    m = re.search(r'id="volume-viii-provenance">(.*?)</p>', viii, re.S)
+    out = [("2. the section is one section: it holds one <h2> and no later section's anchor",
+            viii.count("<h2") == 1 and 'id="volume-ix"' not in viii, viii.count("<h2")),
+           ("2. the block links the PDF and shows its hash",
+            f'href="volumes/{NAME}"' in viii and f'id="volume-viii-sha256">{SHA}<' in viii, ""),
+           ("2. the provenance paragraph is the review's suggested wording, verbatim",
+            m is not None and norm(m.group(1)) == REVIEW_WORDING, m and norm(m.group(1)))]
+    out += [(f"2. the page says: {desc}", norm(needle) in V, needle) for desc, needle in NEEDLES]
+    out += [("2. the page links the Volume VIII decision", 'href="volumes-viii-decision.html"' in viii, ""),
+            ("2. the page links the ledger decision and the Volume VIII ledger, and no longer says it is in no ledger",
+             'href="volumes-viii-ledger-decision.html"' in viii and 'href="volumes-ledger.html#volume-VIII"' in viii
+             and "is not added to any volumes ledger" not in text, "")]
+    return out
+
+
+for desc, okay, detail in viii_wording(page):
+    check(desc, okay, detail)
+viii = section(page, "volume-viii") or ""
+
+# Negative cases, on copies of the page text (nothing on disk changes): remove one caveat from the Volume VIII
+# section only, while the Volume IX section still carries the same wording. Bounded to its own section, the
+# Volume VIII check for that caveat must fail, and no check fails but those whose wording was in the removed text.
+REMOVALS = (
+    ("the 'Outside every count and credit' item", r"<li><b>Outside every count and credit\.</b>.*?</li>",
+     "2. the page says: outside every count and credit"),
+    ("the 'Written arguments, not machine-checked' item", r"<li><b>Written arguments, not machine-checked\.</b>.*?</li>",
+     "2. the page says: not machine-checked, not reviewed by a specialist"),
+    ("the certificate (not a validated signature) paragraph",
+     r'<p class="small sans">The certificate in those Content Credentials.*?</p>',
+     "2. the page says: the certificate names OpenAI OpCo, LLC, as the bytes say, not validated"),
+    ("the overlap item", r"<li><b>Overlap with open steps\.</b>.*?</li>", "2. the page says: the partial overlaps"))
+NEEDLE_OF = {f"2. the page says: {d}": n for d, n in NEEDLES}
+for label, pattern, target in REMOVALS:
+    removed = re.findall(pattern, viii, flags=re.S)
+    changed, n = re.subn(pattern, "", viii, flags=re.S)
+    mutated = page.replace(viii, changed, 1)
+    later = section(mutated, "volume-ix") or ""
+    failed = {d for d, ok, _ in viii_wording(mutated) if not ok}
+    in_removed = {d for d, nd in NEEDLE_OF.items() if removed and norm(nd) in plain(removed[0])}
+    check(f"2. negative: {label} removed from the Volume VIII section only (one match; Volume IX unchanged and still "
+          "carrying that wording, which a slice to the end of the page would have accepted) fails that check",
+          n == 1 and viii and later == section(page, "volume-ix") and norm(NEEDLE_OF[target]) in plain(later)
+          and norm(NEEDLE_OF[target]) in plain(mutated[mutated.index('id="volume-viii"'):])
+          and target in failed and failed <= in_removed, (n, sorted(failed)))
+# A later section that repeats every Volume VIII caveat cannot stand in for a missing Volume VIII section body.
+gutted = page.replace(viii, viii[:viii.index("</h2>") + 5] + "\n", 1) if viii else page
+check("2. negative: a Volume VIII section emptied of its body fails every wording check, though Volume IX follows",
+      [ok for d, ok, _ in viii_wording(gutted) if d.startswith("2. the page says")] == [False] * len(NEEDLES))
 
 dt = re.search(r'id="decision-viii-datetime">([^<]*)<', decision)
 check("3. the decision instant is filled in by the maintainer: no blank, no placeholder, a date, a clock time and a zone with its UTC offset",
