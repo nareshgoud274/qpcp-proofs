@@ -324,6 +324,8 @@ Batch 1 (S061, S063, S064, S080, S081, S086, S098, S104) was admitted
 2026-11-29. Batch 2 (S071, S072, S090, S091, S094) was requested 2026-11-30.
 Batch 3 (S062, S067, S069, S082) was requested 2026-11-30.
 Batch 4 (S070, S076, S077, S096, S097, S101) was requested 2026-12-02.
+Volume batch 1 (S108 to S112) was requested 2026-12-02; see the section
+below.
 Maintainer-admitted statements; unproved; not reviewed by a specialist. Each
 has an admission record, `admissions/<id>.md`, with its elaborated form,
 hypotheses, degenerate cases, relationship to existing steps and to the pinned
@@ -492,5 +494,94 @@ def S101 : Prop :=
 `QPCP.Promise.boolTermDiagonal` and Mathlib's `Matrix.commute_diagonal`. -/
 def S104 : Prop :=
   ∀ (n k : ℕ) (c d : QPCP.Promise.BoolConstraint n k), Commute c.term.op d.term.op
+
+/-! ## Steps derived from the research volumes
+
+Volume batch 1 (S108, S109, S110, S111, S112) was requested 2026-12-02. Each
+states a claim, or a stated part of a claim, of the research volumes I to VII,
+an internally generated manuscript (maintainer-operated agent production; PDF
+SHA-256 `56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc`). A
+written proof exists in the volumes; unverified. Maintainer-admitted statements;
+unproved; not reviewed by a specialist. Each admission record,
+`admissions/<id>.md`, names the source item, its PDF and printed pages, and
+whether the statement is the full source claim, a part of it, its algebraic
+core or a special case. The Loewner order `X ≤ Y` is written
+`(Y - X).PosSemidef`; orthogonal projectors are Mathlib's `IsStarProjection`;
+real coefficients are cast to `ℂ`. -/
+
+open scoped ComplexOrder in
+/-- Volumes VI, Lemma 18.1 (full statement): if `0 ≤ A ≤ 1`, `0 ≤ B ≤ 1`, `P` is
+an orthogonal projector, `P A P ≤ C • P B P` and `Δ • (1 - P) ≤ K`, with `C ≥ 0`
+and `Δ > 0`, then `A ≤ (2 C) • B + (2 (√C + 1) ^ 2 / Δ) • K`. -/
+def S108 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (A B P K : Matrix ι ι ℂ) (C Δ : ℝ),
+    A.PosSemidef → (1 - A).PosSemidef → B.PosSemidef → (1 - B).PosSemidef →
+    IsStarProjection P →
+    ((C : ℂ) • (P * B * P) - P * A * P).PosSemidef →
+    (K - (Δ : ℂ) • (1 - P)).PosSemidef →
+    0 ≤ C → 0 < Δ →
+      (((2 * C : ℝ) : ℂ) • B + ((2 * (Real.sqrt C + 1) ^ 2 / Δ : ℝ) : ℂ) • K - A).PosSemidef
+
+open scoped ComplexOrder in
+/-- Volumes VII, Lemma 21.1, its inequality (58) (the sharpness clause is not
+stated): for an orthogonal projector `P`, `Q = 1 - P`, `0 ≤ B ≤ 1` and a
+complex-linear map `T` that preserves positive semidefiniteness and fixes `1`,
+with `P T(B) P = P B P`, `P T(B) Q = 0` and `Q T(B) Q ≤ Q`,
+`T(B) ≤ (1 + η) • B + (2 + η⁻¹) • Q` for every `η > 0`. No complete positivity. -/
+def S109 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (P B : Matrix ι ι ℂ)
+    (T : Matrix ι ι ℂ →ₗ[ℂ] Matrix ι ι ℂ) (η : ℝ),
+    IsStarProjection P → B.PosSemidef → (1 - B).PosSemidef →
+    (∀ M : Matrix ι ι ℂ, M.PosSemidef → (T M).PosSemidef) → T 1 = 1 →
+    P * T B * P = P * B * P → P * T B * (1 - P) = 0 →
+    ((1 - P) - (1 - P) * T B * (1 - P)).PosSemidef →
+    0 < η →
+      (((1 + η : ℝ) : ℂ) • B + ((2 + η⁻¹ : ℝ) : ℂ) • (1 - P) - T B).PosSemidef
+
+/-- Volumes VI, Lemma 2.3 (full statement): for `0 ≤ q ≤ 1`,
+`min q √(1 - q²) / (1 + q) ≤ √2 - 1`, with equality at `q = 1 / √2`. -/
+def S110 : Prop :=
+  (∀ q : ℝ, 0 ≤ q → q ≤ 1 → min q (Real.sqrt (1 - q ^ 2)) / (1 + q) ≤ Real.sqrt 2 - 1) ∧
+    min (1 / Real.sqrt 2) (Real.sqrt (1 - (1 / Real.sqrt 2) ^ 2)) / (1 + 1 / Real.sqrt 2) =
+      Real.sqrt 2 - 1
+
+open scoped ComplexOrder in
+/-- Volumes I, Lemma 3.5, in threshold form: let `H_raw = ∑ h i` have `m ≥ 1`
+terms `0 ≤ h i ≤ 1` and a simulator `K_raw = ∑ k j` have `M ≥ 1` terms
+`0 ≤ k j ≤ J • 1`, `J > 0`, on nonempty spaces, with the ground-energy guarantee
+`|e(K_raw) - (s e(H_raw) + c)| ≤ η`, `s > 0`. Then for `K = K_raw / (M J)`: a YES
+input `e(H_raw) ≤ m a` gives `e(K) ≤ (s m a + c + η) / (M J)`, and a NO input
+`e(H_raw) ≥ m b` gives `e(K) ≥ (s m b + c - η) / (M J)`. Conditional on the
+guarantee; a positive gap needs `s m (b - a) > 2 η`. -/
+def S111 : Prop :=
+  ∀ (ι κ : Type) [Fintype ι] [DecidableEq ι] [Nonempty ι] [Fintype κ] [DecidableEq κ] [Nonempty κ]
+    (m M : ℕ) (h : Fin m → Matrix ι ι ℂ) (k : Fin M → Matrix κ κ ℂ) (J s c η a b : ℝ),
+    1 ≤ m → 1 ≤ M → 0 < J → 0 < s →
+    (∀ i, (h i).PosSemidef ∧ (1 - h i).PosSemidef) →
+    (∀ j, (k j).PosSemidef ∧ ((J : ℂ) • (1 : Matrix κ κ ℂ) - k j).PosSemidef) →
+    |groundEnergyOn (∑ j, k j) - (s * groundEnergyOn (∑ i, h i) + c)| ≤ η →
+      (groundEnergyOn (∑ i, h i) ≤ (m : ℝ) * a →
+        groundEnergyOn (((((M : ℝ) * J)⁻¹ : ℝ) : ℂ) • ∑ j, k j) ≤
+          (s * (m : ℝ) * a + c + η) / ((M : ℝ) * J)) ∧
+      ((m : ℝ) * b ≤ groundEnergyOn (∑ i, h i) →
+        (s * (m : ℝ) * b + c - η) / ((M : ℝ) * J) ≤
+          groundEnergyOn (((((M : ℝ) * J)⁻¹ : ℝ) : ℂ) • ∑ j, k j))
+
+open scoped ComplexOrder in
+/-- Volumes VII, Proposition 31.4, its matrix inequality (113) only: for a
+rectangular `W`, `K_raw ≥ 0`, `0 ≤ B ≤ 1`, `Q ≥ 0`, a repaired matrix `Bbar`
+with `b • 1 ≤ Bbar ≤ α • B + β • Q`, `α, β > 0`, and `Wᴴ Q W ≤ χ • D`, where
+`D = Wᴴ K_raw W`: `b • S ≤ α • R + (β χ) • D`, with `S = Wᴴ W` and
+`R = Wᴴ B W`. The normalized-state and onto consequences are not stated. -/
+def S112 : Prop :=
+  ∀ (ι κ : Type) [Fintype ι] [Fintype κ] [DecidableEq κ]
+    (W : Matrix κ ι ℂ) (Kraw B Bbar Q : Matrix κ κ ℂ) (b α β χ : ℝ),
+    Kraw.PosSemidef → B.PosSemidef → (1 - B).PosSemidef → Q.PosSemidef →
+    0 < α → 0 < β →
+    (Bbar - (b : ℂ) • (1 : Matrix κ κ ℂ)).PosSemidef →
+    ((α : ℂ) • B + (β : ℂ) • Q - Bbar).PosSemidef →
+    ((χ : ℂ) • (W.conjTranspose * Kraw * W) - W.conjTranspose * Q * W).PosSemidef →
+      ((α : ℂ) • (W.conjTranspose * B * W) + ((β * χ : ℝ) : ℂ) • (W.conjTranspose * Kraw * W) -
+        (b : ℂ) • (W.conjTranspose * W)).PosSemidef
 
 end QPCP.Statement

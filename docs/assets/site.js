@@ -33,6 +33,8 @@
     ["live.html", "Live"],
     ["updates.html", "Updates"],
     ["reports.html", "Reports"],
+    ["volumes.html", "Research volumes"],
+    ["research.html", "Research"],
     ["how.html", "How it works"],
     ["contributors.html", "Contributors"],
     ["about.html", "What this is and is not"],
@@ -365,7 +367,9 @@
   window.QPCP = {
     cfg: CFG, repoUrl: repoUrl, raw: raw, siteData: siteData, joinUrl: joinUrl, api: api,
     el: el, link: link, getJson: getJson, getPaged: getPaged, ago: ago, stepOf: stepOf, stepUrl: stepUrl,
-    loadCore: loadCore, loadReports: loadReports, loadReleases: loadReleases, stamp: stamp, chrome: chrome, fail: fail,
+    loadCore: loadCore, loadReports: loadReports,
+    // The feed as published, with the same verified-file rule applied (the volumes ledger page).
+    loadVerifiedStatus: function (maxAgeMs) { return loadStatus(maxAgeMs).then(enforceVerified); }, loadReleases: loadReleases, stamp: stamp, chrome: chrome, fail: fail,
     verificationLine: verificationLine,
     admissionLine: admissionLine, admissionCounts: admissionCounts, labelLine: labelLine,
     admissionKind: ADMISSION_KIND, admissionClass: ADMISSION_CLASS,
