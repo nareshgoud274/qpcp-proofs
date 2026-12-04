@@ -1,0 +1,1216 @@
+{
+ "schema": "qpcp-volumes-ledger/1",
+ "pdfSha256": "fbae2dcce6a0600b845e02cd4fce8d9fa8bc356621265ba50f65a031ed28c35b",
+ "rows": [
+  {
+   "id": "VIII:1.1",
+   "volume": "VIII",
+   "number": "1.1",
+   "kind": "Theorem",
+   "title": "A fixed-filter three-XOR separation",
+   "pdfPage": 12,
+   "printedPage": 12,
+   "documentStatus": "front matter: \"Its matrix selection is an existence argument; no deterministic efficient selection or hardness reduction is asserted.\"; text: \"No computational promise-gap reduction is obtained here, and no circuit-depth claim is made for the trial vectors.\" [pdf p. 7, 15]"
+  },
+  {
+   "id": "VIII:1.2",
+   "volume": "VIII",
+   "number": "1.2",
+   "kind": "Lemma",
+   "title": "Combinatorial soundness is preserved exactly",
+   "pdfPage": 13,
+   "printedPage": 13,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:2.1",
+   "volume": "VIII",
+   "number": "2.1",
+   "kind": "Proposition",
+   "title": "A regular expanding choice",
+   "pdfPage": 15,
+   "printedPage": 15,
+   "documentStatus": "front matter: \"Proposition 2.1 strengthens the construction to degree exactly six and an expanding physical interaction graph along all sufficiently large multiples of three.\" [pdf p. 7]"
+  },
+  {
+   "id": "VIII:3.1",
+   "volume": "VIII",
+   "number": "3.1",
+   "kind": "Lemma",
+   "title": "Balanced signs in a physical Hamming ball",
+   "pdfPage": 17,
+   "printedPage": 17,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:3.2",
+   "volume": "VIII",
+   "number": "3.2",
+   "kind": "Proposition",
+   "title": "Product-magnitude variational state",
+   "pdfPage": 17,
+   "printedPage": 17,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:3.3",
+   "volume": "VIII",
+   "number": "3.3",
+   "kind": "Corollary",
+   "title": "A singleton hybrid achieves the fixed-filter exponential rate",
+   "pdfPage": 18,
+   "printedPage": 18,
+   "documentStatus": "front matter: \"Corollary 3.3 gives a low-energy trial with product magnitudes and one diagonal sign layer; that layer is not claimed to have an efficient description.\" [pdf p. 7]"
+  },
+  {
+   "id": "VIII:4.1",
+   "volume": "VIII",
+   "number": "4.1",
+   "kind": "Proposition",
+   "title": "Filter comparison on bounded-size block products",
+   "pdfPage": 19,
+   "printedPage": 19,
+   "documentStatus": "front matter: \"Nevertheless, Proposition 4.1 implies that every ground-state density matrix of this family has entanglement depth growing linearly with n.\"; \"entanglement depth is not a circuit-depth lower bound or a hardness statement.\" [pdf p. 7]"
+  },
+  {
+   "id": "VIII:5.1",
+   "volume": "VIII",
+   "number": "5.1",
+   "kind": "Theorem",
+   "title": "A fixed-alphabet separation",
+   "pdfPage": 20,
+   "printedPage": 20,
+   "documentStatus": "no per-result label; front matter on Sections 5 and 6 (p.7): \"These examples rule out implications based only on the stated combinatorial, local-matrix and interaction-graph properties; they do not rule out a quantum PCP construction with additional structure.\""
+  },
+  {
+   "id": "VIII:5.2",
+   "volume": "VIII",
+   "number": "5.2",
+   "kind": "Lemma",
+   "title": "Projectively free generators",
+   "pdfPage": 20,
+   "printedPage": 20,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:5.3",
+   "volume": "VIII",
+   "number": "5.3",
+   "kind": "Lemma",
+   "title": "Two independent cycles are unsatisfiable",
+   "pdfPage": 21,
+   "printedPage": 21,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:6.1",
+   "volume": "VIII",
+   "number": "6.1",
+   "kind": "Theorem",
+   "title": "Fixed alphabet, graph expansion, and vanishing energy",
+   "pdfPage": 24,
+   "printedPage": 24,
+   "documentStatus": "no per-result label; front matter on Sections 5 and 6 (p.7): \"The expander argument uses Bourgain–Gamburd’s published spectral-gap theorem[8].\"; \"These examples rule out implications based only on the stated combinatorial, local-matrix and interaction-graph properties; they do not rule out a quantum PCP construction with additional structure.\""
+  },
+  {
+   "id": "VIII:8.1",
+   "volume": "VIII",
+   "number": "8.1",
+   "kind": "Lemma",
+   "title": "Conditional collision, including physical-only generators",
+   "pdfPage": 28,
+   "printedPage": 28,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:8.2",
+   "volume": "VIII",
+   "number": "8.2",
+   "kind": "Lemma",
+   "title": "Weighted stability of conditional collision",
+   "pdfPage": 29,
+   "printedPage": 29,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:8.3",
+   "volume": "VIII",
+   "number": "8.3",
+   "kind": "Lemma",
+   "title": "A collision level has at most two points in one field",
+   "pdfPage": 29,
+   "printedPage": 29,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:9.1",
+   "volume": "VIII",
+   "number": "9.1",
+   "kind": "Theorem",
+   "title": "A Pauli-flat small-block obstruction",
+   "pdfPage": 30,
+   "printedPage": 30,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:9.2",
+   "volume": "VIII",
+   "number": "9.2",
+   "kind": "Corollary",
+   "title": "No exact two-qubit-block Hoggar hybrid, with any finite ancillas",
+   "pdfPage": 31,
+   "printedPage": 31,
+   "documentStatus": "text: \"Corollary 9.2 excludes every finite exact representation.\" [pdf p. 37]"
+  },
+  {
+   "id": "VIII:9.3",
+   "volume": "VIII",
+   "number": "9.3",
+   "kind": "Lemma",
+   "title": "Scope of the exactly Pauli-flat hypothesis",
+   "pdfPage": 32,
+   "printedPage": 32,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:10.1",
+   "volume": "VIII",
+   "number": "10.1",
+   "kind": "Theorem",
+   "title": "An explicit two-qubit-block Hoggar gap",
+   "pdfPage": 32,
+   "printedPage": 32,
+   "documentStatus": "front matter: \"The bound extends to the closed convex hull of all these reductions.\"; \"The constant is conservative and is not claimed to be optimal.\"; text: \"Theorem 10.1 proves the explicit bound directly, without a compactness or tensor-splitting step.\" [pdf p. 8, 36]"
+  },
+  {
+   "id": "VIII:11.1",
+   "volume": "VIII",
+   "number": "11.1",
+   "kind": "Theorem",
+   "title": "Uniform two-qubit-block Hoggar fidelity gap",
+   "pdfPage": 36,
+   "printedPage": 36,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:11.2",
+   "volume": "VIII",
+   "number": "11.2",
+   "kind": "Corollary",
+   "title": "Three-local energy density against two-qubit blocks",
+   "pdfPage": 37,
+   "printedPage": 37,
+   "documentStatus": "front matter: \"Its ground state is a product of three-qubit states. Thus the result is neither NLTS nor a larger-block obstruction.\" [pdf p. 8]"
+  },
+  {
+   "id": "VIII:12.1",
+   "volume": "VIII",
+   "number": "12.1",
+   "kind": "Theorem",
+   "title": "Exact three-qubit optimum without ancillas",
+   "pdfPage": 38,
+   "printedPage": 38,
+   "documentStatus": "front matter: \"The unrestricted ancillary optimum is not identified with this number.\" [pdf p. 8]"
+  },
+  {
+   "id": "VIII:13.1",
+   "volume": "VIII",
+   "number": "13.1",
+   "kind": "Proposition",
+   "title": "Four-law reduction",
+   "pdfPage": 40,
+   "printedPage": 40,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:14.1",
+   "volume": "VIII",
+   "number": "14.1",
+   "kind": "Theorem",
+   "title": "One-ancilla gap from an exact finite certificate",
+   "pdfPage": 42,
+   "printedPage": 42,
+   "documentStatus": "front matter: \"an independent full replay reproduced the witness hash.\"; \"This does not identify F1 with F0, or transfer the 1/50 loss to unbounded ancillas.\" [pdf p. 8]"
+  },
+  {
+   "id": "VIII:15.1",
+   "volume": "VIII",
+   "number": "15.1",
+   "kind": "Theorem",
+   "title": "Nonflat-target variance criterion",
+   "pdfPage": 44,
+   "printedPage": 44,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:15.2",
+   "volume": "VIII",
+   "number": "15.2",
+   "kind": "Corollary",
+   "title": "An open nonflat three-qubit family",
+   "pdfPage": 45,
+   "printedPage": 45,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:16.1",
+   "volume": "VIII",
+   "number": "16.1",
+   "kind": "Lemma",
+   "title": "A computable coefficient for blocks of size at most three",
+   "pdfPage": 46,
+   "printedPage": 46,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:16.2",
+   "volume": "VIII",
+   "number": "16.2",
+   "kind": "Lemma",
+   "title": "Commuting-clique bound",
+   "pdfPage": 47,
+   "printedPage": 47,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:16.3",
+   "volume": "VIII",
+   "number": "16.3",
+   "kind": "Lemma",
+   "title": "Conditional collision and a two-copy certificate",
+   "pdfPage": 47,
+   "printedPage": 47,
+   "documentStatus": "text: \"The spectral lower bound in Lemma 16.3 can also be substantially below the actual minimum, so its failure is not an exclusion of another proof method.\" [pdf p. 49]"
+  },
+  {
+   "id": "VIII:16.4",
+   "volume": "VIII",
+   "number": "16.4",
+   "kind": "Theorem",
+   "title": "Label-specific robust criterion",
+   "pdfPage": 48,
+   "printedPage": 48,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:17.1",
+   "volume": "VIII",
+   "number": "17.1",
+   "kind": "Proposition",
+   "title": "Every real target saves one input qubit",
+   "pdfPage": 50,
+   "printedPage": 50,
+   "documentStatus": "front matter: \"Proposition 17.1 identifies a constructive limitation for real target states.\" [pdf p. 8]"
+  },
+  {
+   "id": "VIII:18.1",
+   "volume": "VIII",
+   "number": "18.1",
+   "kind": "Lemma",
+   "title": "Affine monomial orbits give singleton hybrids",
+   "pdfPage": 51,
+   "printedPage": 51,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:19.1",
+   "volume": "VIII",
+   "number": "19.1",
+   "kind": "Proposition",
+   "title": "Bounded generator incidence gives a shallow input phase",
+   "pdfPage": 53,
+   "printedPage": 53,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:20.1",
+   "volume": "VIII",
+   "number": "20.1",
+   "kind": "Corollary",
+   "title": "DCP feasibility and globally commuting energy",
+   "pdfPage": 54,
+   "printedPage": 54,
+   "documentStatus": "front matter: \"The restricted NP boundary in Corollary 20.1 requires globally commuting DCP generators and does not classify general noncommuting energy optimization.\" [pdf p. 10]"
+  },
+  {
+   "id": "VIII:21.1",
+   "volume": "VIII",
+   "number": "21.1",
+   "kind": "Lemma",
+   "title": "Exact output compression",
+   "pdfPage": 56,
+   "printedPage": 56,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:22.1",
+   "volume": "VIII",
+   "number": "22.1",
+   "kind": "Theorem",
+   "title": "Constant combinatorial rejection with vanishing energy",
+   "pdfPage": 59,
+   "printedPage": 59,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:23.1",
+   "volume": "VIII",
+   "number": "23.1",
+   "kind": "Theorem",
+   "title": "A constant bound with retained records and balanced filters",
+   "pdfPage": 62,
+   "printedPage": 62,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:24.1",
+   "volume": "VIII",
+   "number": "24.1",
+   "kind": "Lemma",
+   "title": "Exact weakness of one-port edge checks",
+   "pdfPage": 65,
+   "printedPage": 65,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:24.2",
+   "volume": "VIII",
+   "number": "24.2",
+   "kind": "Theorem",
+   "title": "A code-gluing combinatorial/energetic separation",
+   "pdfPage": 66,
+   "printedPage": 66,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:25.1",
+   "volume": "VIII",
+   "number": "25.1",
+   "kind": "Theorem",
+   "title": "Fixed grouped noise does not prevent an alphabet-dependent collapse",
+   "pdfPage": 67,
+   "printedPage": 67,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:25.2",
+   "volume": "VIII",
+   "number": "25.2",
+   "kind": "Proposition",
+   "title": "The Choi-tape expansion preserves the collapse",
+   "pdfPage": 69,
+   "printedPage": 69,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:26.1",
+   "volume": "VIII",
+   "number": "26.1",
+   "kind": "Theorem",
+   "title": "Individual boundary filters still allow a vanishing energy",
+   "pdfPage": 71,
+   "printedPage": 71,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:27.1",
+   "volume": "VIII",
+   "number": "27.1",
+   "kind": "Theorem",
+   "title": "Decoder failure bounds a low-energy logical state",
+   "pdfPage": 73,
+   "printedPage": 73,
+   "documentStatus": "front matter: \"the theorem does not assert fixed physical-qubit locality or identify the construction with the BNZ parent.\" [pdf p. 9]"
+  },
+  {
+   "id": "VIII:28.1",
+   "volume": "VIII",
+   "number": "28.1",
+   "kind": "Theorem",
+   "title": "Full source-tape barrier at constant internal grouped noise",
+   "pdfPage": 76,
+   "printedPage": 76,
+   "documentStatus": "front matter: \"Theorem 28.1 includes a complete source preparation Choi tape at fixed internal grouped noise.\"; \"This prevents treating the source construction as a fixed-noise counterexample to a complete source-and-receiver compiler.\" [pdf p. 9]"
+  },
+  {
+   "id": "VIII:29.1",
+   "volume": "VIII",
+   "number": "29.1",
+   "kind": "Theorem",
+   "title": "Exact edge distance and parent variational gap",
+   "pdfPage": 79,
+   "printedPage": 79,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:29.2",
+   "volume": "VIII",
+   "number": "29.2",
+   "kind": "Corollary",
+   "title": "A product-comparison sufficient condition",
+   "pdfPage": 80,
+   "printedPage": 80,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:30.1",
+   "volume": "VIII",
+   "number": "30.1",
+   "kind": "Proposition",
+   "title": "Flat stabilizer Gram",
+   "pdfPage": 81,
+   "printedPage": 81,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:30.2",
+   "volume": "VIII",
+   "number": "30.2",
+   "kind": "Proposition",
+   "title": "A doubly exponentially small nonzero Gram eigenvalue",
+   "pdfPage": 82,
+   "printedPage": 82,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:31.1",
+   "volume": "VIII",
+   "number": "31.1",
+   "kind": "Theorem",
+   "title": "Energetic lift for fully recorded classical transcripts",
+   "pdfPage": 84,
+   "printedPage": 84,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:32.1",
+   "volume": "VIII",
+   "number": "32.1",
+   "kind": "Theorem",
+   "title": "Coherent output lift with full-rank flat Grams",
+   "pdfPage": 86,
+   "printedPage": 86,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:33.1",
+   "volume": "VIII",
+   "number": "33.1",
+   "kind": "Proposition",
+   "title": "All-state repair for factorized port Grams",
+   "pdfPage": 88,
+   "printedPage": 88,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:33.2",
+   "volume": "VIII",
+   "number": "33.2",
+   "kind": "Lemma",
+   "title": "Isotropic Gram comparison cost",
+   "pdfPage": 89,
+   "printedPage": 89,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:34.1",
+   "volume": "VIII",
+   "number": "34.1",
+   "kind": "Theorem",
+   "title": "All-state energetic repair near scalar Grams",
+   "pdfPage": 91,
+   "printedPage": 91,
+   "documentStatus": "front matter: \"This is an all-state coherent comparison. It still requires a genuine NO-instance rejection premise and a separate YES-completeness analysis; a scalar noise baseline alone is not a promise gap.\"; map table: \"The relative Gram condition and a rejection premise on the common parent kernel are both required.\" [pdf p. 9, 11]"
+  },
+  {
+   "id": "VIII:34.2",
+   "volume": "VIII",
+   "number": "34.2",
+   "kind": "Corollary",
+   "title": "Repair near a port-factorized reference",
+   "pdfPage": 93,
+   "printedPage": 93,
+   "documentStatus": "map table (row \"Theorem 34.1; Corollary 34.2\"): \"The relative Gram condition and a rejection premise on the common parent kernel are both required. A common positive baseline is insufficient.\" [pdf p. 11]"
+  },
+  {
+   "id": "VIII:35.1",
+   "volume": "VIII",
+   "number": "35.1",
+   "kind": "Lemma",
+   "title": "A product-reference distortion lower bound",
+   "pdfPage": 95,
+   "printedPage": 95,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:36.1",
+   "volume": "VIII",
+   "number": "36.1",
+   "kind": "Theorem",
+   "title": "Exact computational compression with near-flat Grams",
+   "pdfPage": 96,
+   "printedPage": 96,
+   "documentStatus": "no per-result label; front matter on Section 36 (p.9): \"Section 36 supplies a constructive quantum computational premise for this repair theorem.\"; \"It does not amplify that promise.\""
+  },
+  {
+   "id": "VIII:39.1",
+   "volume": "VIII",
+   "number": "39.1",
+   "kind": "Proposition",
+   "title": "Arbitrary-reference full-Pauli attenuation",
+   "pdfPage": 104,
+   "printedPage": 104,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:40.1",
+   "volume": "VIII",
+   "number": "40.1",
+   "kind": "Theorem",
+   "title": "Exact normalized energy identity",
+   "pdfPage": 107,
+   "printedPage": 107,
+   "documentStatus": "front matter: \"The complementary retained-register construction in Theorem 40.1 removes the marginal readout restriction.\"; \"so this is a controlled encoding rather than amplification.\" [pdf p. 9]"
+  },
+  {
+   "id": "VIII:41.1",
+   "volume": "VIII",
+   "number": "41.1",
+   "kind": "Lemma",
+   "title": "Short-path transport of a pair projector",
+   "pdfPage": 109,
+   "printedPage": 109,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:41.2",
+   "volume": "VIII",
+   "number": "41.2",
+   "kind": "Lemma",
+   "title": "A root-first ordering of a tree",
+   "pdfPage": 109,
+   "printedPage": 109,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:41.3",
+   "volume": "VIII",
+   "number": "41.3",
+   "kind": "Proposition",
+   "title": "Universal graph-to-chain comparison",
+   "pdfPage": 109,
+   "printedPage": 109,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:41.4",
+   "volume": "VIII",
+   "number": "41.4",
+   "kind": "Theorem",
+   "title": "Uniform graph gap",
+   "pdfPage": 110,
+   "printedPage": 110,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:42.1",
+   "volume": "VIII",
+   "number": "42.1",
+   "kind": "Theorem",
+   "title": "Energetic soundness for every state",
+   "pdfPage": 113,
+   "printedPage": 113,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:43.1",
+   "volume": "VIII",
+   "number": "43.1",
+   "kind": "Proposition",
+   "title": "Weighted signed cut bound",
+   "pdfPage": 116,
+   "printedPage": 116,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:43.2",
+   "volume": "VIII",
+   "number": "43.2",
+   "kind": "Proposition",
+   "title": "Ordered-relation energy certificate",
+   "pdfPage": 117,
+   "printedPage": 117,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:43.3",
+   "volume": "VIII",
+   "number": "43.3",
+   "kind": "Proposition",
+   "title": "Energy preserved near δ = 1",
+   "pdfPage": 118,
+   "printedPage": 118,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:46.1",
+   "volume": "VIII",
+   "number": "46.1",
+   "kind": "Lemma",
+   "title": "A fixed readout resource forbids a joint exact zero",
+   "pdfPage": 123,
+   "printedPage": 123,
+   "documentStatus": "no per-result label; front matter on the Section 46 source audit (p.10): \"positive injectivity rules out a joint exact zero of a local parent and its output check. This must be reconciled with the separately stated exact commuting-case completeness.\""
+  },
+  {
+   "id": "VIII:47.1",
+   "volume": "VIII",
+   "number": "47.1",
+   "kind": "Lemma",
+   "title": "Logical replacement outside a correctable erasure",
+   "pdfPage": 125,
+   "printedPage": 125,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:47.2",
+   "volume": "VIII",
+   "number": "47.2",
+   "kind": "Lemma",
+   "title": "Accepting preimage from a causal boundary strategy",
+   "pdfPage": 127,
+   "printedPage": 127,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:48.1",
+   "volume": "VIII",
+   "number": "48.1",
+   "kind": "Theorem",
+   "title": "One encoded-share edge has the full product range",
+   "pdfPage": 129,
+   "printedPage": 129,
+   "documentStatus": "front matter: \"Theorem 48.1 gives a different, complete-Choi mechanism.\"; text: \"The full-rank marginal hypothesis in Theorem 48.1 is needed for its claim about the unrestricted product range.\" [pdf p. 9, 138]"
+  },
+  {
+   "id": "VIII:50.1",
+   "volume": "VIII",
+   "number": "50.1",
+   "kind": "Lemma",
+   "title": "A changed fixed resource has zero intersection",
+   "pdfPage": 136,
+   "printedPage": 136,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:51.1",
+   "volume": "VIII",
+   "number": "51.1",
+   "kind": "Theorem",
+   "title": "Small energy in the specified buffered protocol template",
+   "pdfPage": 140,
+   "printedPage": 140,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:52.1",
+   "volume": "VIII",
+   "number": "52.1",
+   "kind": "Proposition",
+   "title": "Checks confined to correctable parts cannot read logical data",
+   "pdfPage": 141,
+   "printedPage": 141,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:53.1",
+   "volume": "VIII",
+   "number": "53.1",
+   "kind": "Proposition",
+   "title": "Directly linked records cannot amplify normalized energy",
+   "pdfPage": 143,
+   "printedPage": 143,
+   "documentStatus": "no per-result label; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:A.1",
+   "volume": "VIII",
+   "number": "A.1",
+   "kind": "Theorem",
+   "title": "A finite witness for a generic pure limit",
+   "pdfPage": 146,
+   "printedPage": 146,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:A.2",
+   "volume": "VIII",
+   "number": "A.2",
+   "kind": "Lemma",
+   "title": "The finite family contains every conditional target law",
+   "pdfPage": 147,
+   "printedPage": 147,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:A.3",
+   "volume": "VIII",
+   "number": "A.3",
+   "kind": "Lemma",
+   "title": "Finite intersections along a field coordinate",
+   "pdfPage": 147,
+   "printedPage": 147,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:A.4",
+   "volume": "VIII",
+   "number": "A.4",
+   "kind": "Lemma",
+   "title": "Finite-support extension of the biased-sign lemma",
+   "pdfPage": 148,
+   "printedPage": 148,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:A.5",
+   "volume": "VIII",
+   "number": "A.5",
+   "kind": "Lemma",
+   "title": "Removing an exact stabilizer factor",
+   "pdfPage": 148,
+   "printedPage": 148,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:B.1",
+   "volume": "VIII",
+   "number": "B.1",
+   "kind": "Lemma",
+   "title": "A uniform square-summability budget",
+   "pdfPage": 150,
+   "printedPage": 150,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:B.2",
+   "volume": "VIII",
+   "number": "B.2",
+   "kind": "Lemma",
+   "title": "Two-point limits of biased-sign sums",
+   "pdfPage": 151,
+   "printedPage": 151,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:B.3",
+   "volume": "VIII",
+   "number": "B.3",
+   "kind": "Lemma",
+   "title": "An exact finite collision obstruction",
+   "pdfPage": 152,
+   "printedPage": 152,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:B.4",
+   "volume": "VIII",
+   "number": "B.4",
+   "kind": "Theorem",
+   "title": "A uniform Hoggar fidelity gap",
+   "pdfPage": 152,
+   "printedPage": 152,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:B.5",
+   "volume": "VIII",
+   "number": "B.5",
+   "kind": "Corollary",
+   "title": "A three-local energy-density obstruction",
+   "pdfPage": 154,
+   "printedPage": 154,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:C.1",
+   "volume": "VIII",
+   "number": "C.1",
+   "kind": "Proposition",
+   "title": "No physical-only frame words below the target size",
+   "pdfPage": 154,
+   "printedPage": 154,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:D.1",
+   "volume": "VIII",
+   "number": "D.1",
+   "kind": "Lemma",
+   "title": "Nine Pauli labels admit four uncertainty groups",
+   "pdfPage": 155,
+   "printedPage": 155,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:D.2",
+   "volume": "VIII",
+   "number": "D.2",
+   "kind": "Theorem",
+   "title": "Three ancillary qubits do not suffice for two-qubit blocks",
+   "pdfPage": 156,
+   "printedPage": 156,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:E.1",
+   "volume": "VIII",
+   "number": "E.1",
+   "kind": "Lemma",
+   "title": "Removing an ancillary word inside one input block",
+   "pdfPage": 158,
+   "printedPage": 158,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:E.2",
+   "volume": "VIII",
+   "number": "E.2",
+   "kind": "Lemma",
+   "title": "Two independent coordinates with the same physical label",
+   "pdfPage": 158,
+   "printedPage": 158,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:E.3",
+   "volume": "VIII",
+   "number": "E.3",
+   "kind": "Lemma",
+   "title": "Ten labels with one dependence",
+   "pdfPage": 158,
+   "printedPage": 158,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:E.4",
+   "volume": "VIII",
+   "number": "E.4",
+   "kind": "Theorem",
+   "title": "Four ancillary qubits do not suffice for two-qubit blocks",
+   "pdfPage": 159,
+   "printedPage": 159,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:F.1",
+   "volume": "VIII",
+   "number": "F.1",
+   "kind": "Lemma",
+   "title": "A low-collision level contains no nonconstant exponential line",
+   "pdfPage": 160,
+   "printedPage": 160,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:F.2",
+   "volume": "VIII",
+   "number": "F.2",
+   "kind": "Theorem",
+   "title": "Only finitely many nonuniform blocks are needed by an exact collision law",
+   "pdfPage": 160,
+   "printedPage": 160,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:F.3",
+   "volume": "VIII",
+   "number": "F.3",
+   "kind": "Lemma",
+   "title": "Full support in a minimal two-qubit-block Hoggar representation",
+   "pdfPage": 161,
+   "printedPage": 161,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:F.4",
+   "volume": "VIII",
+   "number": "F.4",
+   "kind": "Theorem",
+   "title": "A finite exact search bound for two-qubit blocks",
+   "pdfPage": 162,
+   "printedPage": 162,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:G.1",
+   "volume": "VIII",
+   "number": "G.1",
+   "kind": "Lemma",
+   "title": "No exponential line below the half-support collision threshold",
+   "pdfPage": 162,
+   "printedPage": 162,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:G.2",
+   "volume": "VIII",
+   "number": "G.2",
+   "kind": "Theorem",
+   "title": "A weighted tensor cap allowing one zero per pair block",
+   "pdfPage": 163,
+   "printedPage": 163,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:H.1",
+   "volume": "VIII",
+   "number": "H.1",
+   "kind": "Proposition",
+   "title": "Repeated-type Hellinger budget",
+   "pdfPage": 164,
+   "printedPage": 164,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:I.1",
+   "volume": "VIII",
+   "number": "I.1",
+   "kind": "Theorem",
+   "title": "Finite witness for a two-qubit-block Hoggar limit",
+   "pdfPage": 165,
+   "printedPage": 165,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:J.1",
+   "volume": "VIII",
+   "number": "J.1",
+   "kind": "Theorem",
+   "title": "Generic finite witnesses for fixed-width blocks",
+   "pdfPage": 169,
+   "printedPage": 169,
+   "documentStatus": "front matter: \"Theorem J.1 separately proves a finite-witness theorem for a full-measure open set of targets and every fixed input-block width no larger than the target size.\"; \"It supplies no explicit target excluding blocks of size three or larger with arbitrary ancillas.\" [pdf p. 8]"
+  },
+  {
+   "id": "VIII:J.2",
+   "volume": "VIII",
+   "number": "J.2",
+   "kind": "Lemma",
+   "title": "Generic orbit support",
+   "pdfPage": 170,
+   "printedPage": 170,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:J.3",
+   "volume": "VIII",
+   "number": "J.3",
+   "kind": "Lemma",
+   "title": "Uniform positivity for injective small blocks",
+   "pdfPage": 170,
+   "printedPage": 170,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:J.4",
+   "volume": "VIII",
+   "number": "J.4",
+   "kind": "Lemma",
+   "title": "Support and exact polynomial description",
+   "pdfPage": 171,
+   "printedPage": 171,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:J.5",
+   "volume": "VIII",
+   "number": "J.5",
+   "kind": "Lemma",
+   "title": "Tensor cap for positive laws and an algebraic target set",
+   "pdfPage": 172,
+   "printedPage": 172,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:J.6",
+   "volume": "VIII",
+   "number": "J.6",
+   "kind": "Corollary",
+   "title": "Finite algebraic feasibility for algebraic targets",
+   "pdfPage": 174,
+   "printedPage": 174,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:K.1",
+   "volume": "VIII",
+   "number": "K.1",
+   "kind": "Theorem",
+   "title": "A generic one-ancilla exclusion",
+   "pdfPage": 175,
+   "printedPage": 175,
+   "documentStatus": "front matter: \"Separate inverse-fiber theorems establish generic larger-block exclusions with at most one, two or three discarded ancillary qubits (Theorems K.1 and L.2, and Theorem N.1).\"; \"There is no numerical gap, certified rational precision, or exclusion with four or more discarded ancillas.\" [pdf p. 8, 9]"
+  },
+  {
+   "id": "VIII:K.2",
+   "volume": "VIII",
+   "number": "K.2",
+   "kind": "Corollary",
+   "title": "An explicit computable target",
+   "pdfPage": 177,
+   "printedPage": 177,
+   "documentStatus": "front matter: \"Corollaries K.2 and N.2 give an explicit computable family using the classical Lindemann–Weierstrass theorem.\" [pdf p. 9]"
+  },
+  {
+   "id": "VIII:L.1",
+   "volume": "VIII",
+   "number": "L.1",
+   "kind": "Lemma",
+   "title": "Two-qubit Pauli-support fibers",
+   "pdfPage": 178,
+   "printedPage": 178,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:L.2",
+   "volume": "VIII",
+   "number": "L.2",
+   "kind": "Theorem",
+   "title": "A generic two-ancilla exclusion",
+   "pdfPage": 179,
+   "printedPage": 179,
+   "documentStatus": "front matter: \"Separate inverse-fiber theorems establish generic larger-block exclusions with at most one, two or three discarded ancillary qubits (Theorems K.1 and L.2, and Theorem N.1).\"; \"There is no numerical gap, certified rational precision, or exclusion with four or more discarded ancillas.\" [pdf p. 8, 9]"
+  },
+  {
+   "id": "VIII:L.3",
+   "volume": "VIII",
+   "number": "L.3",
+   "kind": "Corollary",
+   "title": "An explicit computable target for the two-ancilla cap",
+   "pdfPage": 181,
+   "printedPage": 181,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:M.1",
+   "volume": "VIII",
+   "number": "M.1",
+   "kind": "Theorem",
+   "title": "Three-qubit support–fiber tradeoff",
+   "pdfPage": 182,
+   "printedPage": 182,
+   "documentStatus": "map table (row \"Theorems J.1, M.1 and N.1\"): \"Unrestricted ancillas have a generic finite-witness reduction. Larger-block exclusions allow up to three discarded ancillas, with no numerical gap.\" [pdf p. 11]"
+  },
+  {
+   "id": "VIII:M.2",
+   "volume": "VIII",
+   "number": "M.2",
+   "kind": "Lemma",
+   "title": "Phase coordinates for a support measurement",
+   "pdfPage": 182,
+   "printedPage": 182,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:M.3",
+   "volume": "VIII",
+   "number": "M.3",
+   "kind": "Lemma",
+   "title": "A positive fiber and finite orthogonality branches",
+   "pdfPage": 183,
+   "printedPage": 183,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:M.4",
+   "volume": "VIII",
+   "number": "M.4",
+   "kind": "Lemma",
+   "title": "Two-qubit support bound",
+   "pdfPage": 183,
+   "printedPage": 183,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:M.5",
+   "volume": "VIII",
+   "number": "M.5",
+   "kind": "Lemma",
+   "title": "A four-dimensional branch is a stabilizer-coordinate space",
+   "pdfPage": 184,
+   "printedPage": 184,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:N.1",
+   "volume": "VIII",
+   "number": "N.1",
+   "kind": "Theorem",
+   "title": "A generic three-ancilla exclusion",
+   "pdfPage": 186,
+   "printedPage": 186,
+   "documentStatus": "front matter: \"Separate inverse-fiber theorems establish generic larger-block exclusions with at most one, two or three discarded ancillary qubits (Theorems K.1 and L.2, and Theorem N.1).\"; \"There is no numerical gap, certified rational precision, or exclusion with four or more discarded ancillas.\" [pdf p. 8, 9]"
+  },
+  {
+   "id": "VIII:N.2",
+   "volume": "VIII",
+   "number": "N.2",
+   "kind": "Corollary",
+   "title": "The explicit target also excludes three ancillas",
+   "pdfPage": 189,
+   "printedPage": 189,
+   "documentStatus": "front matter: \"Corollaries K.2 and N.2 give an explicit computable family using the classical Lindemann–Weierstrass theorem.\" [pdf p. 9]"
+  },
+  {
+   "id": "VIII:O.1",
+   "volume": "VIII",
+   "number": "O.1",
+   "kind": "Theorem",
+   "title": "Dimension-independent Pauli-stabilizer completion",
+   "pdfPage": 190,
+   "printedPage": 190,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:P.1",
+   "volume": "VIII",
+   "number": "P.1",
+   "kind": "Lemma",
+   "title": "Concentration of independent binary-group summands",
+   "pdfPage": 191,
+   "printedPage": 191,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:P.2",
+   "volume": "VIII",
+   "number": "P.2",
+   "kind": "Theorem",
+   "title": "Simultaneous stabilizer completion",
+   "pdfPage": 192,
+   "printedPage": 192,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:P.3",
+   "volume": "VIII",
+   "number": "P.3",
+   "kind": "Corollary",
+   "title": "Stable removal of an ancillary stabilizer group",
+   "pdfPage": 193,
+   "printedPage": 193,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  },
+  {
+   "id": "VIII:P.4",
+   "volume": "VIII",
+   "number": "P.4",
+   "kind": "Corollary",
+   "title": "Approximation gaps survive adjoining stabilizer states",
+   "pdfPage": 194,
+   "printedPage": 194,
+   "documentStatus": "no per-result label; appendix-level (pp.10–11): \"The appendices retain alternative proofs, finite-witness arguments, stabilizer repair results and exact small-instance certificates.\"; volume-level (p.1): \"Status. This work has not resolved the Hamiltonian quantum PCP conjecture. It proves restricted state-class obstructions and energetic statements for specified models.\""
+  }
+ ]
+}
