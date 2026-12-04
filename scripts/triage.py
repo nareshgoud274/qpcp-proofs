@@ -34,6 +34,8 @@ Rules (JOIN.md, "Claims"):
 
 Talks to GitHub only through `gh api` (GH_REPO, GH_TOKEN), so the tests can
 stand in a fake `gh`. QPCP_NOW (epoch seconds) overrides the clock in tests.
+QPCP_API_METER=1 counts the run's API requests (scripts/api_meter.py, #263).
+The meter makes no request of its own and its exceptions are caught.
 """
 
 import calendar
@@ -64,13 +66,59 @@ def repo():
     return r
 
 
+# ------------------------------------------------------------------ measurement (#263)
+#
+# Only with QPCP_API_METER=1, which the workflows set: counts this run's API requests
+# (scripts/api_meter.py, loaded by its path). The meter makes no request of its own;
+# it reads only what api() already got back. Every call into it is guarded here and in
+# the meter, so an exception in it (or a missing or unloadable meter) is caught and
+# leaves at most a one-line note on stderr. tests/test_api_meter.py checks this.
+
+_meter_mod = []
+
+
+def _meter():
+    if os.environ.get("QPCP_API_METER") != "1":
+        return None
+    if not _meter_mod:
+        mod = None
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("qpcp_api_meter", ROOT / "scripts" / "api_meter.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except KeyboardInterrupt:
+            raise
+        except BaseException as e:
+            mod = None
+            try:
+                sys.stderr.write(f"api-meter: unavailable ({type(e).__name__}); not metered\n")
+            except BaseException:
+                pass
+        _meter_mod.append(mod)
+    return _meter_mod[0]
+
+
+def _metered(name, *args):
+    try:
+        mod = _meter()
+        if mod is not None:
+            getattr(mod, name)(*args)
+    except KeyboardInterrupt:
+        raise
+    except BaseException:
+        pass
+
+
 def api(method, path, body=None, paginate=False, missing_ok=False):
     args = ["gh", "api", "-X", method, f"repos/{repo()}/{path}"]
     if paginate:
         args += ["--paginate", "--slurp"]
     if body is not None:
         args += ["--input", "-"]
+    t0 = time.monotonic()
     r = subprocess.run(args, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
+    _metered("note_gh", method, path, paginate, r.returncode, r.stdout, r.stderr, time.monotonic() - t0)
     if r.returncode != 0:
         if missing_ok and ("404" in r.stderr or "Not Found" in r.stderr):
             return None
@@ -584,4 +632,10 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    _metered("begin", "triage " + (sys.argv[1] if len(sys.argv) > 1 else ""), "gh")
+    rc = None
+    try:
+        rc = main(sys.argv)
+    finally:
+        _metered("end", rc)
+    sys.exit(rc)

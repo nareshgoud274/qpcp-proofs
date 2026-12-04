@@ -18,6 +18,14 @@ REVIEW-AUTOMERGE-PLAN-R3 item 3). All on a stand-in GitHub; no network.
      the rest are NOT CONSIDERED and complete_view is false.
   8. Strict parsing: a response with a repeated key is a failed read: incomplete, never parsed loosely.
   9. Statically: the client makes GET requests only.
+ 11. Maintainer identity (maintainers.json at M, numeric ids): a listed author id is the maintainer
+     (refused: merged by hand) whatever its login or association; an unlisted id is not, even as
+     OWNER, MEMBER or COLLABORATOR (a deliberate tightening from the association test: under an
+     organization every member is MEMBER). UNKNOWN is never "contributor": a missing, invalid,
+     oversized or deeply nested list at M, or a reader blob at M that is not the reader running, makes
+     the sweep INCOMPLETE (nothing considered); a missing or malformed author id makes that pull
+     request wait as incomplete. In none of these is any pull request eligible. The list is read
+     once, at M.
  10. REVIEW229: identity is separate from version. The same PR number with a different version on
      each side of a page boundary (in both passes) is incomplete, not a second PR; duplicate commit
      shas with a matching total are incomplete; a review whose consumed fields change between the
@@ -48,7 +56,11 @@ REPO = "o/r"
 R = f"/repos/{REPO}"
 M, H, MERGE = "a" * 40, "b" * 40, "c" * 40
 import base64
+import subprocess
 b64 = lambda s: base64.b64encode(s.encode()).decode()
+MAINTAINER_ID = 40625465
+MAINTAINERS = json.dumps([{"id": MAINTAINER_ID, "login_at_review": "maint"}], indent=2) + "\n"
+READER_BLOB = sh._blob_sha((ROOT / "scripts" / "maintainers.py").read_bytes())
 
 
 class World:
@@ -62,6 +74,8 @@ class World:
         self.d = {
             f"{R}/commits/main": {"sha": M},
             f"{R}/contents/.github/workflows/check.yml?ref={M}": {"sha": "4" * 40},
+            f"{R}/contents/maintainers.json?ref={M}": {"content": b64(MAINTAINERS)},
+            f"{R}/contents/scripts/maintainers.py?ref={M}": {"sha": READER_BLOB},
             f"{R}/contents/steps.json?ref={M}": {"content": b64(json.dumps([{"id": "S062"}]))},
             f"{R}/contents/QPCP/Statements.lean?ref={M}": {"content": b64("def S062 : Prop := True\n")},
             f"{R}/contents/status.json?ref=site-data": {"content": b64(json.dumps({"steps": [{"id": "S062", "status": "open"}]}))},
@@ -130,7 +144,7 @@ check("1. complete: every listing read to the end, complete_view true", rep["com
       rep["open_pulls_complete"] is True and not any(r.startswith("incomplete") for r in reasons(rep)), rep)
 pr, files, commits, reviews = sh.collect(sh.Reader(World().fetch), REPO, 1, M, sh.tree_of(sh.Reader(World().fetch), REPO, M)[1])
 snap = sh.snapshot(pr, files, commits, reviews, REPO, M, "4" * 40, [{"id": "S062"}], "def S062 : Prop", {"steps": []},
-                   "2026-12-01T00:00:00Z")
+                   "2026-12-01T00:00:00Z", maintainer_ids=frozenset({MAINTAINER_ID}))
 check("1. the snapshot conforms to the model's schema, with the proof file 'added' from Git objects",
       model.schema_errors(snap) == [] and files == [{"filename": "QPCP/Proofs/S062.lean", "status": "added", "sha": "3" * 40}],
       (model.schema_errors(snap), files))
@@ -268,6 +282,93 @@ w.reviews_pass = lambda n, k: [{"id": 5, "state": "DISMISSED", "user": {"login":
                                 "submitted_at": "2026-12-01T00:00:00Z"}]
 rep10g = run(w)
 check("10. control: an unchanged review in both passes is complete", rep10g["complete_view"] is True, reasons(rep10g))
+
+# 11. maintainer identity: numeric ids from maintainers.json at M
+def author(world, uid, assoc, login="someone"):
+    world.pr = (lambda base: lambda n: dict(base(n), user={"id": uid, "login": login}, author_association=assoc))(world.pr)
+    return world
+
+
+MREF = "a maintainer's pull request: merged by hand"
+for uid, assoc, login, want, what in (
+        (MAINTAINER_ID, "OWNER", "maint", True, "the listed id (OWNER today)"),
+        (MAINTAINER_ID, "MEMBER", "renamed-login", True, "the listed id after a rename and a move (MEMBER)"),
+        (MAINTAINER_ID, "NONE", "x", True, "the listed id whatever its association"),
+        (7, "OWNER", "maint", False, "an unlisted id with association OWNER and the old login"),
+        (7, "MEMBER", "member", False, "an unlisted organization member (MEMBER)"),
+        (7, "COLLABORATOR", "collab", False, "an unlisted collaborator (COLLABORATOR)"),
+        (7, "NONE", "x", False, "an unlisted contributor")):
+    w = author(World(), uid, assoc, login)
+    rep11 = run(w)
+    d = rep11["decisions"][0] if rep11["decisions"] else {}
+    check(f"11. {what}: {'a maintainer (refused, merged by hand)' if want else 'not a maintainer'}",
+          rep11["complete_view"] is True and (MREF in d.get("case_reasons", [])) == want, (rep11.get("incomplete"), d))
+for what, body in (("missing", None), ("not canonical", json.dumps([{"id": MAINTAINER_ID, "login_at_review": "m"}])),
+                   ("empty", "[]\n"), ("a string id", json.dumps([{"id": str(MAINTAINER_ID), "login_at_review": "m"}], indent=2) + "\n")):
+    w = author(World(), 7, "NONE")
+    if body is None:
+        del w.d[f"{R}/contents/maintainers.json?ref={M}"]
+    else:
+        w.d[f"{R}/contents/maintainers.json?ref={M}"] = {"content": b64(body)}
+    rep11 = run(w)
+    check(f"11. maintainers.json at M {what}: the sweep is incomplete, nothing considered, never 'nobody is a maintainer'",
+          "incomplete" in rep11 and not rep11["decisions"] and rep11["complete_view"] is False, rep11.get("incomplete"))
+w = World(n_open=3)
+run(w)
+check("11. the list is read once per sweep, at M (not from a pull request)",
+      w.calls.count(f"{R}/contents/maintainers.json?ref={M}") == 1
+      and not any("maintainers.json" in c and c != f"{R}/contents/maintainers.json?ref={M}" for c in w.calls), w.calls)
+# 11. the UNKNOWN identity state: never "contributor", never eligible
+for what, body in (("deeply nested (a resource error)", "[" * 200000 + "]" * 200000 + "\n"),
+                   ("larger than 64 KiB", MAINTAINERS + " " * 70000),
+                   ("not base64", None)):
+    w = author(World(), 7, "NONE")
+    w.d[f"{R}/contents/maintainers.json?ref={M}"] = {"content": b64(body) if body is not None else "!!!not base64!!!"}
+    rep11 = run(w)
+    check(f"11. maintainers.json at M {what}: incomplete ('maintainer identity unknown'), nothing considered or eligible",
+          "maintainer identity unknown" in rep11.get("incomplete", "") and not rep11["decisions"]
+          and rep11["complete_view"] is False, rep11.get("incomplete"))
+w = author(World(), 7, "NONE")
+w.d[f"{R}/contents/scripts/maintainers.py?ref={M}"] = {"sha": "9" * 40}
+rep11 = run(w)
+check("11. the reader at M is not the one running (reader and list from different commits): incomplete, nothing considered",
+      "not the reader running here" in rep11.get("incomplete", "") and not rep11["decisions"], rep11.get("incomplete"))
+w = author(World(), 7, "NONE")
+del w.d[f"{R}/contents/scripts/maintainers.py?ref={M}"]
+rep11 = run(w)
+check("11. no reader at M (a main before step 1): incomplete, nothing considered",
+      "incomplete" in rep11 and not rep11["decisions"] and rep11["complete_view"] is False, rep11.get("incomplete"))
+check("11. the reader's blob id is Git's (git hash-object)",
+      READER_BLOB == subprocess.run(["git", "hash-object", str(ROOT / "scripts" / "maintainers.py")], capture_output=True,
+                                    text=True).stdout.strip())
+for what, user in (("a missing author id", {"login": "x"}), ("a null author id", {"id": None}),
+                   ("a string author id", {"id": "7"}), ("a bool author id", {"id": True}), ("a zero author id", {"id": 0}),
+                   ("an author id of 2**53", {"id": 2 ** 53}), ("no user at all", None)):
+    w = World(n_open=2)
+    w.pr = (lambda base: lambda n: dict(base(n), user=user) if n == 1 else base(n))(w.pr)
+    w.open = [w.pr(n) for n in (1, 2)]
+    rep11 = run(w)
+    ds = {d["pr"]: d for d in rep11["decisions"]}
+    d1 = ds.get(1, {})
+    check(f"11. {what}: that pull request waits (incomplete, identity unknown), never eligible; the other is decided; "
+          "the view is not complete",
+          d1.get("decision") == "wait" and d1.get("eligible_if_enabled") is False
+          and any("maintainer identity unknown" in r for r in d1.get("case_reasons", []))
+          and 2 in ds and not any("maintainer identity unknown" in r for r in ds[2]["case_reasons"])
+          and rep11["complete_view"] is False, (d1, rep11.get("incomplete")))
+eligible = []
+for body in (None, "[]\n", "[" * 200000 + "]" * 200000 + "\n"):
+    for user in ({"id": 7}, {"id": None}, None):
+        w = World()
+        if body is None:
+            del w.d[f"{R}/contents/maintainers.json?ref={M}"]
+        else:
+            w.d[f"{R}/contents/maintainers.json?ref={M}"] = {"content": b64(body)}
+        w.pr = (lambda base, u: lambda n: dict(base(n), user=u))(w.pr, user)
+        eligible += [d["pr"] for d in run(w)["decisions"] if d["eligible_if_enabled"]]
+check("11. with an unknown list or an unknown author, the shadow never marks a pull request eligible", not eligible, eligible)
+src11 = (ROOT / "scripts" / "automerge_shadow.py").read_text()
+check("11. the shadow never reads author_association (no such key is read)", not re.search(r"[\x27\"]author_association[\x27\"]", src11))
 
 # 9. statically: GET only
 src = (ROOT / "scripts" / "automerge_shadow.py").read_text()

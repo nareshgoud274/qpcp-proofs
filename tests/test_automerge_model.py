@@ -565,7 +565,7 @@ def test_shadow():
     files = [{"filename": f["filename"], "status": f["status"], "sha": f["sha"]} for f in rec["files"]]
     snap = sh.snapshot(pr, files, [{"sha": rec["head_sha"], "commit": {"message": "Prove S031"}}], [], repo, "a" * 40,
                        "b" * 40, [{"id": "S031"}], "def S031 : Prop", {"steps": [{"id": "S031", "status": "open"}]},
-                       "2026-11-30T00:00:00Z")
+                       "2026-11-30T00:00:00Z", maintainer_ids=frozenset({40625465}))
     check("7. the shadow's snapshot conforms to the schema", model.schema_errors(snap) == [], model.schema_errors(snap))
     d = model.decide(snap)
     check("7. ... and waits, with the unknown generation, claims and evidence among its reasons",

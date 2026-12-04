@@ -1,0 +1,6 @@
+docs/volumes/*.pdf binary
+docs/volumes/ledger.csv -text
+docs/volumes/ledger.json -text
+docs/volumes/ledger-viii.csv -text
+docs/volumes/ledger-viii.json -text
+scripts/volumes_ledger_viii_inventory.csv -text

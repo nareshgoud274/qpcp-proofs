@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintainer decision: Volume IX · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Maintainer decision: Volume IX</h1>
+  <p class="small sans" id="draft-status"><b>Draft, confirmed by merging.</b> This record was prepared for the project
+    maintainer. The maintainer confirms it by merging the pull request that adds it to main; before that merge it is
+    not a decision. The decision instant below is the maintainer's; it is not backdated.</p>
+  <p class="small sans" id="prior-exposure">This file was already readable through the public pull request that adds it,
+    before the site merge. The decision records when the maintainer decided and when the site publishes it; it is not the
+    file's first public exposure.</p>
+  <p class="small sans muted">It applies to exactly one file:
+    <a href="volumes/quantum_pcp_continuation_IX_codex_agents.pdf">quantum_pcp_continuation_IX_codex_agents.pdf</a>
+    (216 pages, 1,843,043 bytes), SHA-256
+    <span class="mono" id="decision-ix-sha256">8c852a45bfae82ae75b770c4b1ecd507a62aecfa95a95a61de4fcb3983da4021</span>.</p>
+
+  <blockquote id="decision">
+    <p>Maintainer decision, <span id="decision-ix-datetime">Dec 4, 2026, 8:00 SGT (+08:00)</span>.
+      Decision-maker: the project maintainer. I am publishing "Quantum PCP continuation, Volume IX"
+      (quantum_pcp_continuation_IX_codex_agents.pdf, SHA-256
+      8c852a45bfae82ae75b770c4b1ecd507a62aecfa95a95a61de4fcb3983da4021) as an unreviewed archival snapshot, as an
+      exception, knowing that it nearly proves two open steps (S108 and S109) and partially overlaps three others
+      (S043, S096 and S097). The exception is restricted to these exact bytes and sets no precedent for any later
+      file, including a revised version of this one.</p>
+  </blockquote>
+
+  <h2>The file and its status</h2>
+  <ul>
+    <li><b>Internally generated research manuscript.</b> The PDF's Author field says ‘Agents operated from Codex’. Its
+      embedded Content Credentials name ChatGPT and gpt-6-pro, with a certificate naming OpenAI OpCo, LLC; those
+      credentials have not been cryptographically validated. Maintainer provenance is declared, not independently
+      authenticated. It is not an OpenAI publication or endorsement, and has not been reviewed by a specialist.</li>
+    <li><b>Archival and unreviewed.</b> Its written arguments are not machine-checked. Its own status line (page 1):
+      “Status. The Hamiltonian quantum PCP conjecture remains unresolved by this investigation. This report
+      establishes a conditional interactive proof, restricted energetic and state-class statements, and explicit
+      interfaces still missing from a constant-gap QMA-hardness reduction.”</li>
+  </ul>
+
+  <h2>Earlier exposure</h2>
+  <p>The Volumes I–VII file (SHA-256
+    <span class="mono" id="earlier-sha256">56f53f74d186443429985a00a8aa06a3ff08c3ccf0d5e925005d3339c47ed9dc</span>) and
+    the Volume VIII file (SHA-256
+    <span class="mono" id="earlier-viii-sha256">fbae2dcce6a0600b845e02cd4fce8d9fa8bc356621265ba50f65a031ed28c35b</span>)
+    were published under their own decisions (<a href="volumes-decision.html">Volumes I–VII</a>,
+    <a href="volumes-viii-decision.html">Volume VIII</a>), each for its own hash only. The source lemmas of S109
+    (Volumes VII, Lemma 21.1) and S108 (Volumes VI, Lemma 18.1) are in the Volumes I–VII file with written proofs, and
+    Volume VIII contains a near-proof of each, so Volume IX is not the first public occurrence of that mathematics.
+    That earlier exposure is not permission to publish this file; this decision is separate. Volume IX refers to
+    Volume VIII and to "the preceding volume" in places, but does not cite Volumes VII, Lemma 21.1; its independence
+    from the earlier volumes has not been established, and none is inferred.</p>
+
+  <h2>Overlap with the open steps</h2>
+  <p>From an internal agent overlap review of this file (not a specialist review and not a mathematical validation),
+    against the 17 open steps at main 129c52c (S037, S043, S047, S048, S055, S057, S070, S076, S077, S096, S097,
+    S101, S108, S109, S110, S111, S112). Page numbers are the PDF's, which equal its printed ones. No passage was
+    located that states and proves any open step in full as formalised.</p>
+  <ul>
+    <li><b>Near-proof.</b> <b>S108</b>: a near-proof by routine adaptation and assembly, pages 49–50. The proof of
+      Lemma 21.1 on page 50 prints one compression bound and the weighted norm estimate behind it; the reverse split
+      the step also needs is not printed, and is obtained by rerunning that displayed norm estimate with the other
+      split, then choosing the parameters. Pages 55, 187 and 203 are supporting context only, not the location of
+      the step's bound. It is not printed in full in the volume and is not a checked proof.
+      <b>S109</b>: a near-proof, pages 49–50 (Lemma 21.1, stated for a projective pinching, a
+      special case of the step), with a version for one reset channel on page 187. It is not a checked proof.</li>
+    <li><b>Partial overlap.</b> <b>S043</b> (pages 36, 63, 67, 73, 90, 202),
+      <b>S096</b> (pages 32, 36, 48) and <b>S097</b> (pages 36, 63, 67, 73, 90, 202): substantial proof ingredients,
+      without a complete general proof.</li>
+    <li><b>Related material.</b> S037 (pages 35, 45), S048 (pages 126, 133, 136), S101 (pages 32, 48, 59, 84, 119,
+      123), S110 (pages 13–22, 212) and S111 (pages 33, 46, 50–51, 53, 203): assertions, uses, special cases or different
+      inequalities, not general proofs.</li>
+    <li><b>No direct proof located</b> for S047, S055, S057, S070, S076, S077 and S112. That is not a finding that
+      the volume contains nothing that could help them.</li>
+  </ul>
+  <p><b>Limits of the audit.</b> It was a focused audit: all 216 pages were extracted and searched, and the relevant
+    statement and proof passages were read, but the volume was not reviewed line by line, and most of its parts on
+    interactive proofs, codes, circuit parents and hybrid state classes were searched rather than read in full. It
+    makes no universal claim that no other informal argument in the volume could help an open step.</p>
+
+  <h2>What stays the same</h2>
+  <ul>
+    <li>All verification, admission, definition sign-off, lane, cap (the five-note and fifteen-map-entry caps), count
+      and provenance rules are unchanged, and so is every check requirement.</li>
+    <li>Publication creates no map entry, idea note, lane slot, builder eligibility, reviewed status, founding step,
+      proof count or credit. The file stays outside every proof count and every credit total, and is not added to
+      any volumes ledger.</li>
+  </ul>
+
+  <h2 id="provenance-s108-s109">Provenance note: S108 and S109</h2>
+  <p>Formal proof credit for S108 and for S109 follows the verified Lean proof: it goes to the contributor whose Lean
+    proof passes the ordinary verification route, as for every step. This note records exposure only: their source
+    lemmas are in the Volumes I–VII file, Volume VIII contains a near-proof of each, and Volume IX (SHA-256
+    8c852a45bfae82ae75b770c4b1ecd507a62aecfa95a95a61de4fcb3983da4021) contains a near-proof of S109 and a near-proof
+    of S108 by routine adaptation and assembly (its reverse split is not printed; it is obtained by rerunning the
+    displayed norm estimate on pages 49–50). The volume receives no proof badge, and attribution is never changed
+    because of a paper's title. A proof of either step is not described as an independent rediscovery or an
+    uncoached test unless that is supported. A contributor's declared use of a source is recorded as declared; no
+    one guesses what a contributor read.</p>
+
+  <p><a href="volumes.html#volume-ix">Back to the Research volumes page</a></p>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>window.QPCP.chrome("volumes.html");</script>
+</body>
+</html>

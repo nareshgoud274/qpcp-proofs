@@ -9,6 +9,18 @@ name: mandate
 #
 # It always runs the version on main and never runs contributed code. Issue and
 # comment text reaches the shell only through environment variables.
+#
+# "Maintainer" is the comment AUTHOR's numeric account id, listed in
+# maintainers.json on main (scripts/maintainers.py and the list, both from the
+# one checkout of main below): not a login or the repository's owner, so a
+# rename or a move to an organization does not change it. Three outcomes:
+# maintainer, not a maintainer, or UNKNOWN (no well-formed comment author id; a
+# missing, unreadable or invalid list; a reader failure). A close by someone
+# other than the holder needs the answer, so on UNKNOWN it is refused, with a
+# comment on the issue and a failed run (MAINTAINERS.md, "Recovery"); it is
+# never treated as "not a maintainer". The holder is the issue's author, as
+# before, and the holder's own close does not need the list (the fault is
+# still logged).
 
 on:
   issues:
@@ -50,15 +62,18 @@ jobs:
       GH_REPO: ${{ github.repository }}
       NUMBER: ${{ github.event.issue.number }}
       ACTOR: ${{ github.event.comment.user.login }}
+      ACTOR_ID: ${{ github.event.comment.user.id }}
       HOLDER: ${{ github.event.issue.user.login }}
-      OWNER: ${{ github.repository_owner }}
       BODY: ${{ github.event.comment.body }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: barriers.json
+          sparse-checkout: |
+            barriers.json
+            maintainers.json
+            scripts/maintainers.py
           sparse-checkout-cone-mode: false
 
       - name: Handle the command
@@ -69,10 +84,34 @@ jobs:
           rest="$(printf '%s' "$line" | sed -E 's/^[^[:space:]]+[[:space:]]*//' | cut -c1-300)"
 
           may_close=false
-          if [ "$ACTOR" = "$HOLDER" ] || [ "$ACTOR" = "$OWNER" ]; then may_close=true; fi
+          if [ "$ACTOR" = "$HOLDER" ]; then may_close=true; fi
+
+          # The maintainer: main's reader and list, by the comment author's id.
+          # who is true, false or unknown (with a fixed reason in why); unknown is never false.
+          who=unknown
+          why="the comment has no well-formed author id"
+          if [[ "$ACTOR_ID" =~ ^[1-9][0-9]{0,14}$ ]]; then
+            why="maintainers.json or its reader on main is missing, unreadable or invalid"
+            if timeout 60 python3 -I scripts/maintainers.py --check > /dev/null 2>&1; then
+              out="$(timeout 60 python3 -I scripts/maintainers.py is-maintainer "$ACTOR_ID" 2> /dev/null)" && rc=0 || rc=$?
+              case "$rc:$out" in
+                0:maintainer=true) who=true ;;
+                0:maintainer=false) who=false ;;
+                *) why="the reader on main gave no decision" ;;
+              esac
+            fi
+          fi
+          if [ "$who" = true ]; then may_close=true; fi
 
           close_with() {  # $1 outcome label, $2 close reason
+            if [ "$who" = unknown ]; then
+              echo "::error::maintainer identity unknown: $why; see MAINTAINERS.md recovery"
+            fi
             if [ "$may_close" != true ]; then
+              if [ "$who" = unknown ]; then
+                gh issue comment "$NUMBER" --body "Maintainer identity unknown ($why), so this command was not carried out. See \`MAINTAINERS.md\` (Maintainer accounts, Recovery)."
+                exit 1
+              fi
               gh issue comment "$NUMBER" --body "Only the mandate's holder or the maintainer can close a mandate."
               return
             fi
