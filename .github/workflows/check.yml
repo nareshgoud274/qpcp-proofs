@@ -577,6 +577,9 @@ jobs:
       - name: Volume XI (the PDF byte for byte, its own dated decision, no near-proof or partial overlap of the steps open at 78070bf, its claims about others' work its own, in no ledger, outside every count and credit)
         run: python3 -I tests/test_volume_xi.py
 
+      - name: Volume XII (the PDF byte for byte, its own dated decision, its own single-session words quoted and never called multi-agent work, partial overlap with S096 and S097 named, in no ledger, outside every count and credit)
+        run: python3 -I tests/test_volume_xii.py
+
       - name: The API request meter (adds no requests; its exceptions are caught; the step summary is written only to a regular file, without blocking; endpoints allowlisted)
         run: python3 -I tests/test_api_meter.py
 

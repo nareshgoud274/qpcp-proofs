@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintainer decision: Volume XII · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Maintainer decision: Volume XII</h1>
+  <p class="small sans" id="draft-status"><b>Draft, confirmed by merging.</b> This record was prepared for the project
+    maintainer. The maintainer confirms it by merging the pull request that adds it to main; before that merge it is
+    not a decision. The decision instant below is the maintainer's; it is not backdated.</p>
+  <p class="small sans" id="prior-exposure">This file was already readable through the public pull request that adds it,
+    before the site merge. The decision records when the maintainer decided and when the site publishes it; it is not the
+    file's first public exposure.</p>
+  <p class="small sans muted">It applies to exactly one file:
+    <a href="volumes/quantum_pcp_continuation_XII.pdf">quantum_pcp_continuation_XII.pdf</a>
+    (10 pages, 326,069 bytes), SHA-256
+    <span class="mono" id="decision-xii-sha256">d965da71ade741700ac84ebec97ae6fba9647ccf784c218e59659dbf9c2c61cb</span>.</p>
+
+  <blockquote id="decision">
+    <p>Maintainer decision, <span id="decision-xii-datetime">Dec 5, 2026, 10:00 SGT (+08:00)</span>.
+      Decision-maker: the project maintainer. I am publishing "Quantum PCP continuation, Volume XII"
+      (quantum_pcp_continuation_XII.pdf, SHA-256
+      d965da71ade741700ac84ebec97ae6fba9647ccf784c218e59659dbf9c2c61cb) as an unreviewed archival snapshot, as an
+      exception, knowing that the internal overlap review found partial overlap with two of the four steps open at
+      main 78070bf (S096 and S097) and no near-proof. The exception is restricted to these exact bytes and sets no
+      precedent for any later file, including a revised version of this one.</p>
+  </blockquote>
+
+  <h2>The file and its status</h2>
+  <ul>
+    <li><b>Internally generated research note.</b> The PDF's Author field is empty. Its embedded Content Credentials
+      name ChatGPT and gpt-6-2-thinking, with a certificate naming OpenAI OpCo, LLC; those credentials have not been
+      cryptographically validated. Maintainer provenance is declared, not independently authenticated. It is not an
+      OpenAI publication or endorsement, and has not been reviewed by a specialist.</li>
+    <li><b>Archival and unreviewed.</b> Its written arguments are not machine-checked. Its own words (page 1): “The
+      quantum PCP conjecture remains unresolved.” and “Provenance and scope. This is a limited, single-session
+      continuation produced in ChatGPT. The requested further six-hour execution and independent group of at least
+      five Codex agents were not available in this session. No such execution, agent attribution, independent review,
+      or proof-assistant certification is claimed.” This decision describes it as a single-session note and as
+      nothing more.</li>
+    <li><b>Its claims about others' work are its own.</b> What the note says about published constructions and
+      results by named researchers is the document's own reading; those claims have not been reviewed here, and this
+      decision does not adopt them.</li>
+  </ul>
+
+  <h2>Overlap with the open steps</h2>
+  <p>From an internal overlap review of this file (not a specialist review and not a mathematical validation),
+    against the four steps open at main 78070bf (S076, S077, S096 and S097). Page numbers are the PDF's, which equal
+    its printed ones. All 10 pages were read. No passage was located that states and proves any open step in full as
+    formalised.</p>
+  <ul>
+    <li><b>Near-proof.</b> None located.</li>
+    <li><b>Partial overlap.</b> <b>S096</b> and <b>S097</b> (page 6, §4.2): for one fixed family of diagonal checks
+      on neighbouring clock bits, every basis string that is not a legal clock string violates at least one check, so
+      the normalized penalty is at least 1/(T−1) on the illegal subspace, and the checks vanish on the legal strings.
+      The step from basis strings to all states is asserted, not written, and it is not a general proof for a list of
+      Boolean constraints (arbitrary constraints, the empty list, the ground energy as an infimum).</li>
+    <li><b>Related material.</b> None beyond the above.</li>
+    <li><b>No direct proof located</b> for S076 and S077. That is not a finding that the note contains nothing that
+      could help them.</li>
+  </ul>
+  <p><b>Limits of the audit.</b> All 10 pages were read and searched, but the note was not checked as mathematics: its
+    proofs and its numerical checks were not verified or reproduced. It makes no universal claim that no informal
+    argument in the note could help an open step. Steps proved before main 78070bf were not graded.</p>
+
+  <h2>What stays the same</h2>
+  <ul>
+    <li>All verification, admission, definition sign-off, lane, cap (the five-note and fifteen-map-entry caps), count
+      and provenance rules are unchanged, and so is every check requirement.</li>
+    <li>Publication creates no map entry, idea note, lane slot, builder eligibility, reviewed status, founding step,
+      proof count or credit. The file stays outside every proof count and every credit total, and is not added to
+      any volumes ledger.</li>
+    <li>The earlier volumes and their decisions are unchanged; each decision applies to its own hash only.</li>
+  </ul>
+
+  <h2 id="provenance-credit">Proof credit</h2>
+  <p>Formal proof credit for every step, including S096 and S097, follows the verified Lean proof: it goes to the
+    contributor whose Lean proof passes the ordinary verification route, as for every step. The note receives no proof
+    badge, and attribution is never changed because of a paper's title. A contributor's declared use of a source is
+    recorded as declared; no one guesses what a contributor read. The independence of this note from any earlier work
+    has not been established, and none is inferred.</p>
+
+  <p><a href="volumes.html#volume-xii">Back to the Research volumes page</a></p>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>window.QPCP.chrome("volumes.html");</script>
+</body>
+</html>
