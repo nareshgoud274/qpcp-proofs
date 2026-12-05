@@ -580,6 +580,12 @@ jobs:
       - name: Volume XII (the PDF byte for byte, its own dated decision, its own single-session words quoted and never called multi-agent work, its declared relationship to Volume XI, related material (not partial overlap) for S096 and S097 named, in no ledger, outside every count and credit)
         run: python3 -I tests/test_volume_xii.py
 
+      - name: Volume XIII (the PDF byte for byte, its own dated decision, the near-proof of S097 by routine adaptation and assembly named with its pages at e8c60bd and no partial overlap, only the PDF published (not its source archive, agent reviews or execution record), its claims about others' work its own, in no ledger, outside every count and credit)
+        run: python3 -I tests/test_volume_xiii.py
+
+      - name: The volumes index (one block at the top listing exactly the tracked volume PDFs in order, with titles, page counts and links only; every link resolves; page counts match the PDFs)
+        run: python3 -I tests/test_volumes_index.py
+
       - name: The API request meter (adds no requests; its exceptions are caught; the step summary is written only to a regular file, without blocking; endpoints allowlisted)
         run: python3 -I tests/test_api_meter.py
 
