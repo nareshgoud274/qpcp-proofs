@@ -43,7 +43,8 @@
      the current totals.)
  11. Volume batch 1 (REVIEW265 candidates 1 and 2; request 068 section 8):
      exactly S108 to S112 are added, each of class lemma, with no deps, no
-     exercise flag and no label, and no proof file; S108, S109 and S110 are
+     exercise flag and no label, and each retains its valid admission record
+     (proof and refutation files are the proof checker's); S108, S109 and S110 are
      program targets and S111 (a corollary of the proved S071 scaling) and
      S112 (PSD congruence, addition and nonnegative scaling) library
      applications, with the difficulties and programs of review 069; S111 has
@@ -373,8 +374,9 @@ check("11. S111's record calls it a corollary of the proved S071 scaling; S112's
 check("11. S112's record calls Bbar a repaired matrix, not an effect, and says empty input empties the sandwich matrices",
       "repaired effect `Bbar`" not in r112 and "repaired matrix `Bbar`" in r112
       and "every matrix is empty" not in r112 and "sandwich matrices" in r112)
-check("11. volume batch 1: no proof or refutation file for any of the five",
-      not any((ROOT / "QPCP" / d / f"{i}.lean").exists() for i in V1 for d in ("Proofs", "Refutations")))
+check("11. volume batch 1: each step retains its valid admission record",
+      all(i in by_id and bs.admission_of(by_id[i], ROOT) is not None
+          for i in V1))
 body11 = {i: (re.search(rf"^def {i} : Prop :=\n(.*?)(?=\n\n|\nend )", src, re.S | re.M) or re.search("", "")).group(0)
           for i in V1}
 check("11. projectors are IsStarProjection, used directly (no alias, no new definition in Statements.lean)",
