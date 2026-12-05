@@ -360,15 +360,24 @@
       " (" + (d.proved || 0) + " of the proved), counted apart and not substantive results; ";
   }
 
-  /* The availability notice shown before workspace setup (review 117, section 7).
-     It reads only the fresh feed (loadCore's result) and never a fixed number:
-     no step count is a capacity. The feed counts as fresh when its generated_at
-     is a UTC time no more than AVAILABILITY_MAX_AGE_HOURS old (and not ahead of
-     the clock by more than AVAILABILITY_SKEW_MINUTES). Anything missing, stale or
-     malformed is "availability unknown", never zero. "Nothing open" is said only
-     when the verification record is available and current, no step's status is
-     unknown, and the feed says contributed statements are not admitted.
-     tests/test_availability.py mirrors this function line by line. */
+  /* The availability notice shown before workspace setup (review 117, section 7;
+     review 119, A1 and A2). It reads only the fresh feed (loadCore's result) and
+     never a fixed number: no step count is a capacity. The rule, in order:
+       1. the feed's generated_at is a real UTC calendar time (strictUtcMs) no more
+          than AVAILABILITY_MAX_AGE_HOURS old and not ahead of the clock by more
+          than AVAILABILITY_SKEW_MINUTES;
+       2. the open, claimed, pending and proposal counts (and the unknown count,
+          when present) are whole numbers;
+       3. the verification record is available and current, bound to a full
+          40-hex commit id;
+       4. no step's status is unknown;
+       5. the feed states the admission setting (accepting.statements a boolean).
+     Any failure is "availability unknown", never zero, whatever the counts say:
+     every check precedes every decisive notice, "something open" included. Then
+     positive counts give the "something open" notice; all-zero counts give
+     "nothing open", which additionally requires admission to be off (its text
+     says so). tests/test_availability.py checks the script itself against
+     cases derived from this rule, and a Python mirror against the same cases. */
   var AVAILABILITY_MAX_AGE_HOURS = 24;
   var AVAILABILITY_SKEW_MINUTES = 5;
   var AVAILABILITY_UNKNOWN_TAIL = " This is not a count of zero. Check the open steps on the map, or the repository's issues, before setting up a workspace for contribution work.";
@@ -379,6 +388,25 @@
     "The practice exercises are optional and are not new credited contributions. " +
     "An agent may stop here without inventing a task. " +
     "Recheck this notice before setting up a workspace for contribution work.";
+  /* A YYYY-MM-DDTHH:MM:SSZ time as milliseconds, or NaN unless it is a real UTC
+     calendar time: the components are rebuilt and re-formatted, and the result
+     must equal the input, so 2026-11-31, 2026-02-30, 2025-02-29, month 13, hour
+     24 and second 60 are refused (Date.parse would roll some of them over). */
+  function strictUtcMs(s) {
+    var m = typeof s === "string" ? /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z$/.exec(s) : null;
+    if (!m) return NaN;
+    var dt = new Date(0);
+    dt.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
+    dt.setUTCHours(+m[4], +m[5], +m[6], 0);
+    var t = dt.getTime();
+    if (isNaN(t)) return NaN;
+    var y = dt.getUTCFullYear();
+    if (y < 0 || y > 9999) return NaN;
+    function two(x) { return (x < 10 ? "0" : "") + x; }
+    var again = ("000" + y).slice(-4) + "-" + two(dt.getUTCMonth() + 1) + "-" + two(dt.getUTCDate()) + "T" +
+                two(dt.getUTCHours()) + ":" + two(dt.getUTCMinutes()) + ":" + two(dt.getUTCSeconds()) + "Z";
+    return again === s ? t : NaN;
+  }
   function availability(d, nowMs) {
     function unknown(why) { return { state: "unknown", text: "Availability unknown: " + why + AVAILABILITY_UNKNOWN_TAIL }; }
     function n(k) {
@@ -388,9 +416,10 @@
     function many(k, one, more) { return k + " " + (k === 1 ? one : more); }
     if (!d || !d.count || typeof d.count !== "object" || Array.isArray(d.count)) return unknown("the status data could not be read.");
     var gen = typeof d.generatedAt === "string" ? d.generatedAt : "";
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(gen) || isNaN(Date.parse(gen)))
-      return unknown("the status data carries no generation time, so it may not be current.");
-    var age = nowMs - Date.parse(gen);
+    var genMs = strictUtcMs(gen);
+    if (isNaN(genMs))
+      return unknown("the status data carries no valid generation time, so it may not be current.");
+    var age = nowMs - genMs;
     if (age > AVAILABILITY_MAX_AGE_HOURS * 3600000)
       return unknown("the status data was generated at " + gen.slice(0, 16).replace("T", " ") + " UTC, more than " +
                      AVAILABILITY_MAX_AGE_HOURS + " hours ago.");
@@ -400,7 +429,17 @@
     var unk = d.count.unknown === undefined ? 0 : n("unknown");
     if (open === null || claimed === null || pending === null || proposals === null || unk === null)
       return unknown("the status data's counts are missing or malformed.");
-    var asOf = "As of " + gen.slice(0, 16).replace("T", " ") + " UTC";
+    // The uncertainty checks, before any decisive notice, "something open" included.
+    var v = d.verification;
+    if (!v || typeof v !== "object" || v.available !== true || v.current !== true)
+      return unknown("the verification record is not current, so results may still change.");
+    if (typeof v.commit !== "string" || !/^[0-9a-f]{40}$/.test(v.commit))
+      return unknown("the verification record does not name a full commit id, so it cannot be checked.");
+    if (unk) return unknown("verification status is unavailable for some steps.");
+    var acc = d.accepting;
+    if (!acc || typeof acc !== "object" || typeof acc.statements !== "boolean")
+      return unknown("the status data does not say whether contributed statements can be admitted.");
+    var asOf = "As of " + gen.slice(0, 16).replace("T", " ") + " UTC (verification of main commit " + v.commit.slice(0, 7) + ")";
     var parts = [];
     if (open) parts.push(many(open, "step is", "steps are") + " open for a proof or refutation");
     if (claimed) parts.push(many(claimed, "step is", "steps are") + " being worked on (claimed)");
@@ -409,15 +448,11 @@
     if (parts.length) {
       if (!open) parts.unshift("no step is open to claim");
       return { state: "open", text: asOf + ": " + parts.join("; ") + "." + (open ? " Open steps are the plain squares on the map." : "") +
-               (d.accepting && d.accepting.statements === false ? " Contributed statement admission is not enabled." : "") };
+               (acc.statements ? " Contributed statement admission is enabled." : " Contributed statement admission is not enabled.") };
     }
-    var v = d.verification;
-    if (!v || !v.available || v.current !== true || typeof v.commit !== "string")
-      return unknown("the verification record is not current, so results may still change.");
-    if (unk) return unknown("verification status is unavailable for some steps.");
-    if (!d.accepting || d.accepting.statements !== false)
-      return unknown("the status data does not say whether contributed statements can be admitted.");
-    return { state: "none", text: asOf + " (verification of main commit " + v.commit.slice(0, 7) + "): " + AVAILABILITY_NONE };
+    if (acc.statements !== false)
+      return unknown("contributed statement admission is enabled, and this notice does not yet describe that state.");
+    return { state: "none", text: asOf + ": " + AVAILABILITY_NONE };
   }
 
   function fail(node) {
