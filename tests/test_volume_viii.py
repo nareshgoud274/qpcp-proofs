@@ -132,8 +132,8 @@ NEEDLES = (
          "effect from the merge that published it, supersedes only that exclusion: its numbered assertions are indexed "
          "in a separate Volume VIII ledger, with the document's own status words (unverified) and no formal mapping, "
          "proof count or credit."),
-        ("S108 a near-proof by assembly, pages 57-58", "a near-proof by assembly of the open step S108 (pages 57–58)"),
-        ("S109 a near-proof, pages 57 and 86-87", "a near-proof of the open step S109 (pages 57 and 86–87)"),
+        ("S108 a near-proof by assembly, pages 57-58", "a near-proof by assembly of S108 (pages 57–58)"),
+        ("S109 a near-proof, pages 57 and 86-87", "a near-proof of S109 (pages 57 and 86–87)"),
         ("the partial overlaps", "partial overlap with S043, S096 and S097"),
         ("credit stays with the verified Lean proof", "still credited to whoever submits a verified Lean proof"),
         ("exact bytes only, no precedent", "which applies to these exact bytes only and sets no precedent"),
