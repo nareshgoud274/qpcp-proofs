@@ -21,17 +21,31 @@ is this file's own; where the amendment is silent, the choice is labelled as suc
   (comment id 7436767460, author id 40625465, the maintainer's account; created 2026-12-05T10:52:40Z;
   not edited when the comments were read at 2026-12-05T11:01:19Z, after the instant:
   `updated_at` equals `created_at`, and its body was identical to a copy read at 10:56:08Z).
-- **Effective instant, as written: "Dec 5, 7:00 PM SGT"** (the comment's line reads
-  "Effective from Dec 5, 7:00 PM SGT (date, time and time zone of posting)").
-  - Dec 5, 2026, 7:00 PM SGT (+08:00) — as written: 'Dec 5, 7:00 PM SGT'
-  - The year is not in the text as written;
-    2026 is taken from the comment's `created_at`.
+- **Effective instant: the stated-time reading.** The comment states a time, and this
+  register reads that stated time. Each part of the reading is recorded on its own line:
+  - Source line, verbatim: `**Effective from Dec 5, 7:00 PM SGT (date, time and time zone of posting).**`
+    (the first sentence of the comment's first paragraph, Markdown markers included).
+  - Comment created_at: 2026-12-05T10:52:40Z
+  - Year: 2026, inferred from the comment's created_at; the source line states no year.
+  - Reading: Dec 5, 2026, 7:00 PM SGT (+08:00)
   - Effective instant (UTC): 2026-12-05T11:00:00Z
-  - The instant is about 7 minutes (7 min 20 s) after the comment's creation, not the
-    moment of posting. Events from 10:52:40Z up to 11:00:00Z precede it: the amendment
-    governs events at or after the instant, and only those (its opening paragraph).
-    Section 8 records what this scan found in that interval (nothing but the comment
-    itself).
+  - Discrepancy, preserved: 7 min 20 s. The stated time is that long after the comment's
+    created_at, although the line calls it the time "of posting". The register reads the
+    stated time, and the maintainer's clarification (next line) confirms that reading; the
+    discrepancy itself is kept as recorded. So events from 10:52:40Z up to
+    11:00:00Z precede the instant: the amendment governs events at or after the instant,
+    and only those (its opening paragraph). Section 8 records what this scan found in that
+    interval (nothing but the comment itself).
+  - Maintainer clarification: <https://github.com/nareshgoud274/qpcp-proofs/issues/160#issuecomment-7441238057>
+    (comment id 7441238057, author id 40625465, the maintainer's account; created
+    2026-12-05T16:21:23Z; not edited when read at 2026-12-05T16:37:03Z: `updated_at` equals
+    `created_at`; recorded by entry E4). It states that the effective time is 5 December
+    2026, 19:00 SGT (UTC+08:00), i.e. 2026-12-05T11:00:00Z; that the instant is
+    deliberately later than the comment's creation at 2026-12-05T10:52:40Z and the
+    parenthetical "of posting" was imprecise; that the omitted year is 2026; and that it
+    confirms the stated effective instant, changes no earlier record or counted opening,
+    and does not enable admission. The amendment comment itself is unchanged.
+    The clarification agrees with the reading above, so no correction entry is needed.
 
 ## 2. How to read this register
 
@@ -40,9 +54,32 @@ is this file's own; where the amendment is silent, the choice is labelled as suc
   item that opened it (§4.3). An attempt's aliases are its proposal issue, its statement
   pull request, on admission the lemma id its file uses, and for a rehearsal the
   rehearsal record. An issue and its pull request are one attempt and use one slot.
-- **Opening time** is the earliest GitHub `created_at` among the attempt's aliases, with
-  that item's numeric GitHub id. It does not depend on an "opened" event being returned
+- **Opening time** of a GitHub opening is the earliest GitHub `created_at` among the
+  attempt's aliases, with that item's numeric GitHub id; a rehearsal's is its declared
+  opening time (§4.6; ties, below). It does not depend on an "opened" event being returned
   and does not change if the title is later edited (§4.3, §4.4).
+- **Opening identity** (section 4's column; the forms are this file's own convention,
+  from §4.3 and §4.6). Exactly one of:
+  - a GitHub opening: `github issue #<n>, id <numeric id>` or
+    `github pull request #<n>, id <numeric id>`, optionally followed by `, node <node id>`.
+    Its opening time is that item's `created_at`, written as a plain UTC time. Event ids
+    are entered where GitHub returns them, otherwise `—`.
+  - a rehearsal never on GitHub (§4.6): `local sha256 <64 lowercase hex digits>, no GitHub item`,
+    the SHA-256 of its bytes as the maintainer declares them. Its opening time is the
+    declared one, written `<UTC time> (declared)`. It has no GitHub id and no event ids
+    (`—`); none is invented, and `0` is not used as one.
+  - a rehearsal identified by commit and blob (§4.6): `git commit <hex>, blob <hex>, no GitHub item`
+    (full 40- or 64-digit object ids), with a declared opening time as above, no GitHub id
+    and no event ids.
+
+  A rehearsal later proposed for real keeps its opening identity and opening time (§4.6);
+  the continuation's issue or pull request is added to its aliases, with a transition
+  recording the link.
+- **Ties** (this file's own convention). Equal opening times are ordered by the opening
+  item's numeric GitHub id only when both openings are GitHub openings. A tie involving a
+  local or commit-and-blob opening is not ordered: every count-dependent decision it
+  affects is `held (unresolved tie)` until a dated entry resolves it. No GitHub id is
+  invented to order it.
 - **Late processing.** An event processed late is entered with its own time and the time
   it was observed; order uses the event's own time (§4.3).
 - **States** (§4.5): active `opened`, `statement-pr-open`, `awaiting-decision`,
@@ -52,7 +89,17 @@ is this file's own; where the amendment is silent, the choice is labelled as suc
 - **Entry ids `E<n>`** (this file's own convention; the amendment is silent) number the
   entries of section 3 in the order they were written, so that an attempt, a transition,
   a hold's resolution or a correction can cite one. They are not attempt ids.
-- **Times** are UTC, `YYYY-MM-DDTHH:MM:SSZ`.
+- **Records and views.** The entries (section 3), the opening rows (section 4, except
+  their Aliases and State columns), the transitions (section 5), the scans (section 8)
+  and the corrections (section 9) are records: once merged, they are never edited. Three
+  kinds of column are current-state views: an attempt's Aliases and State (section 4) and
+  a hold's Status, Entry and "What would resolve it, or how it was resolved" (section 6). A view changes only in the pull request that
+  appends the dated record behind the change: a transition row for a state or a recorded
+  alias or continuation, a resolving entry for a hold. The view is never the only record
+  of a change; an attempt's State is the `To` state of its last transition, when it has
+  one.
+- **Times** are UTC, `YYYY-MM-DDTHH:MM:SSZ`, real calendar times. A declared opening time
+  of a rehearsal is written `<UTC time> (declared)`.
 
 ## 3. Entries
 
@@ -60,16 +107,18 @@ is this file's own; where the amendment is silent, the choice is labelled as suc
 |---|---|---|---|
 | E1 | 2026-12-05T11:12:27Z | `note` | Day-one evidence as the amendment states it (§4.9): read-only on 2026-12-02 at about 23:45 +08:00, against `main` 99458038; items 1–292 (145 pull requests), no title starting `Proposal:`, no `proposal` label on any item, no `proposal` label event or proposal-like rename among 1,120 issue events, only `QPCP/Lemmas/.gitkeep` under `QPCP/Lemmas/` (in #92), no rehearsal draft found. Copied from the amendment, not re-derived here. |
 | E2 | 2026-12-05T11:12:27Z | `scan` | Read-only re-read through the effective instant (section 8): items 1–314, all created before 2026-12-05T11:00:00Z; every item from #293 to #314 classified; no proposal-like item, label, label event, rename, file or comment found; no read failed. No attempt is entered from it. |
+| E4 | 2026-12-05T16:37:03Z | `note` | The maintainer's clarification of the effective instant, comment 7441238057 on #160 (created 2026-12-05T16:21:23Z, not edited when read): 5 December 2026, 19:00 SGT = 2026-12-05T11:00:00Z, deliberately later than the posting; "of posting" imprecise; year 2026; it changes no earlier record or counted opening and enables nothing. It confirms the reading of section 1; it resolves no hold and enters no attempt. |
 | E3 | 2026-12-05T11:12:27Z | `hold` | Hold status at this version (section 6): H2 resolved by E2; H1, H3 and H4 open. |
 
 ## 4. Attempts
 
 Opening entries (§4.3). Columns: attempt; its opening entry; aliases (kind, number,
-numeric id); account (login, numeric id); opening time; the opening item's numeric id;
-event ids where GitHub returns them; title as opened; statement as first proposed (blob
-or SHA-256); program named; current state.
+numeric id); account (login, numeric id); opening time; opening identity (section 2: a
+GitHub opening with its numeric id, or a rehearsal's SHA-256 or commit and blob with no
+GitHub id); event ids where GitHub returns them; title as opened; statement as first
+proposed (blob or SHA-256); program named; current state (a view, section 2).
 
-| Attempt | Entry | Aliases | Account | Opening time (UTC) | Opening item id | Event ids | Title as opened | Statement as first proposed | Program named | State |
+| Attempt | Entry | Aliases | Account | Opening time (UTC) | Opening identity | Event ids | Title as opened | Statement as first proposed | Program named | State |
 |---|---|---|---|---|---|---|---|---|---|---|
 
 None found by this scan (entry E2).
@@ -100,7 +149,7 @@ eligibility decision that depends on the count is held.
 
 ## 7. Count
 
-Counted openings: not established. While H1, H3 or H4 is open, no number of counted
+Counted openings: not established. While any hold is open, no number of counted
 openings or slots used is stated here (§4.9).
 
 ## 8. Scans
