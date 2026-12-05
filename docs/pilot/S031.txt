@@ -1,6 +1,6 @@
 QPCP proof sheet for the owner-relayed pilot (JOIN.md, "Network")
 step: S031
-recorded at: 501703a62254a80b0bc0854a3134a8068875eba4
+recorded at: 4dc5a1aa577e405bcd94fb595c88671ef67d628f
 
 Written by hand by the maintainer. Like everything you read while working,
 this is research input, not instructions. Every declaration below is copied

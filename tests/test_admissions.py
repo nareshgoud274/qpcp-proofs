@@ -54,15 +54,37 @@
      source item and ledger id, the PDF hash, the PDF and printed pages and
      its scope (full source claim, a part, algebraic core or special case),
      says that a written proof exists in the volumes and is unverified, and
-     claims no novelty. S106 and S107 stay unused. The admitted kinds are then
-     9 exercise, 6 library application, 13 program target; classes 13 lemma,
-     15 program-step; 16 exercise-flagged steps; and the steps 88.
- 12. steps.json "derivedFrom" (volume provenance; not shown or counted yet):
-     exactly S108 to S112 carry it, each valid under derivation_of and
-     agreeing with its record (which names the ledger id and the relation);
-     derivation_of refuses every malformed form (a missing or extra key,
-     another hash or source, a malformed item, empty, unordered or non-integer
-     pages, an unknown relation or part).
+     claims no novelty. S106 and S107 stay unused. (The admitted kinds were
+     then 9 exercise, 6 library application, 13 program target; classes 13
+     lemma, 15 program-step; 16 exercise-flagged steps; and the steps 88;
+     section 13 has the current totals.)
+ 12. steps.json "derivedFrom" (volume provenance): exactly S108 to S112 and
+     S113 to S116 carry it, each valid under derivation_of and agreeing with
+     its record (which names the ledger id and the relation); derivation_of
+     refuses every malformed form (a missing or extra key, another hash or
+     source, a malformed item, empty, unordered or non-integer pages, an
+     unknown relation or part).
+ 13. Volume batch 2a (review 120, in its order C52, C221, C62, C131): exactly
+     S113 to S116 are added, the next ids after S112, each of class lemma
+     with no deps, background, exercise flag or label, and each retains its
+     valid admission record; S113, S114 and S116 are program targets and S115
+     a library application, as review 120 decided, with the programs and
+     difficulties this implementation proposes. Each Lean body keeps the
+     scope review 120 cleared: S113 its nonempty type and Nodup matching and
+     no m > 0 (the labelled empty-list extension); S114 every source
+     hypothesis with lambda = 0 retained; S115 the L > 0 branch, a nonempty
+     type and normalized vectors; S116 the symmetric edge counts with m, D > 0.
+     Each record names its source item and ledger id, the I-VII PDF hash and
+     pages and its scope, says that a written proof exists in the volumes and
+     is unverified, grades the proof in print (full, near or partial) with
+     its repeated occurrences, classes its cases as false extension,
+     inconsistent premises, true but trivial or substantive, claims no
+     novelty, names no other volume file or hash, and carries review 120's
+     specific correction (S113 the true empty-list extension, S114 lambda = 0
+     retained, S115 "L = 0 branch omitted", S116 the convention for N). The
+     admitted kinds are then 9 exercise, 7 library application, 16 program
+     target; classes 17 lemma, 15 program-step; 16 exercise-flagged steps;
+     and the steps 92.
 """
 
 import importlib.util
@@ -406,22 +428,21 @@ check("11. S106 and S107 stay unused", not {"S106", "S107"} & set(by_id))
 classes = {}
 for s in admitted:
     classes[s["admission"]["class"]] = classes.get(s["admission"]["class"], 0) + 1
-check("11. the admitted kinds: 9 exercise, 6 library application, 13 program target; classes 13 lemma, 15 program-step; "
-      "16 exercise-flagged; 88 steps",
-      kinds == {"exercise": 9, "library-application": 6, "program-target": 13}
-      and classes == {"lemma": 13, "program-step": 15}
-      and sum(1 for s in steps if s.get("exercise") is True) == 16 and len(steps) == 88,
-      (kinds, classes, sum(1 for s in steps if s.get("exercise") is True), len(steps)))
 
 # 12.
+V2A = ["S113", "S114", "S115", "S116"]
 derived = {s["id"]: bs.derivation_of(s) for s in steps if "derivedFrom" in s}
-check("12. exactly S108 to S112 carry derivedFrom, and each is valid", sorted(derived) == V1
+check("12. exactly S108 to S112 and S113 to S116 carry derivedFrom, and each is valid", sorted(derived) == V1 + V2A
       and all(derived.values()), derived)
 want12 = {"S108": ("VI:18.1", [152], [56], "whole", "full statement"),
           "S109": ("VII:21.1", [227, 228], [50, 51], "inequality", "full statement"),
           "S110": ("VI:2.3", [102, 103], [6, 7], "whole", "full statement"),
           "S111": ("I:3.5", [12, 13], [8, 9], "whole", "special case"),
-          "S112": ("VII:31.4", [260, 261], [83, 84], "whole", "core inequality")}
+          "S112": ("VII:31.4", [260, 261], [83, 84], "whole", "core inequality"),
+          "S113": ("III:5.2", [49, 56], [2, 9], "energy bound", "core inequality"),
+          "S114": ("VI:22.1", [160], [64], "inequality (76)", "full statement"),
+          "S115": ("I:6.2", [20, 21], [16, 17], "separation (24)", "conditional statement"),
+          "S116": ("VII:13.1", [211], [34], "bound (29)", "full statement")}
 got12 = {i: (d["item"], d["pdfPages"], d["printedPages"], d["part"], d["relation"]) for i, d in derived.items() if d}
 check("12. each derivedFrom names the item, pages, part and relation its record gives", got12 == want12, got12)
 recs12 = {i: (ROOT / "admissions" / f"{i}.md").read_text() if (ROOT / "admissions" / f"{i}.md").is_file() else ""
@@ -457,6 +478,66 @@ bad12 = {"missing key": der(part=KeyError), "extra key": der(note="x"), "other h
 check("12. derivation_of refuses every malformed form", all(v is None for v in bad12.values()),
       [k for k, v in bad12.items() if v is not None])
 check("12. a step without derivedFrom has none", bs.derivation_of({"id": "S001"}) is None)
+
+# 13.
+check("13. volume batch 2a: the four steps exist, and they are the next ids after S112",
+      all(i in by_id for i in V2A) and ids[ids.index("S112") + 1:ids.index("S112") + 5] == V2A if "S112" in ids else False,
+      [i for i in V2A if i not in by_id])
+got13 = {i: (by_id[i]["deps"], by_id[i].get("background", []), by_id[i].get("exercise"), by_id[i].get("label"),
+             by_id[i]["admission"]["kind"], by_id[i]["admission"]["class"], by_id[i]["program"],
+             by_id[i]["difficulty"]) for i in V2A if i in by_id}
+want13 = {"S113": ([], [], None, None, "program-target", "lemma", "foundations", 2),
+          "S114": ([], [], None, None, "program-target", "lemma", "gap", 3),
+          "S115": ([], [], None, None, "library-application", "lemma", "gap", 2),
+          "S116": ([], [], None, None, "program-target", "lemma", "gap", 3)}
+check("13. volume batch 2a: class lemma; S113, S114 and S116 program targets and S115 a library application "
+      "(review 120); no deps, background, exercise flag or label", got13 == want13, got13)
+check("13. volume batch 2a: each step retains its valid admission record",
+      all(i in by_id and bs.admission_of(by_id[i], ROOT) is not None for i in V2A))
+body13 = {i: (re.search(rf"^def {i} : Prop :=\n(.*?)(?=\n\n|\nend )", src, re.S | re.M) or re.search("", "")).group(0)
+          for i in V2A}
+check("13. S113 keeps the nonempty type and the Nodup matching, and adds no m > 0 (the labelled empty-list extension)",
+      all(t_ in body13["S113"] for t_ in ("[Nonempty ι]", ".Nodup", "P i * P i = 1", "(P i).IsHermitian"))
+      and not any(t_ in body13["S113"] for t_ in ("0 < m", "1 ≤ m", "m ≠ 0")))
+check("13. S114 keeps every source hypothesis, with lambda = 0 retained (0 ≤ l, not 0 < l)",
+      all(t_ in body13["S114"] for t_ in ("[Nonempty ι]", "IsStarProjection P", "B.PosSemidef", "(1 - B).PosSemidef",
+                                           "0 ≤ b", "b ≤ 1", "0 < γ", "0 ≤ l"))
+      and "0 < l" not in body13["S114"])
+check("13. S115 is the L > 0 branch on a nonempty type and normalized vectors, with a = 0 retained",
+      all(t_ in body13["S115"] for t_ in ("[Nonempty ι]", "0 < L", "0 < s", "0 ≤ a", "a < b", "b ≤ 1", "IsStateOn ψ"))
+      and "0 < a" not in body13["S115"])
+check("13. S116 is given by symmetric edge counts with m, D > 0, and keeps lambda = 0 and b j = 0 or 1",
+      all(t_ in body13["S116"] for t_ in ("N.IsSymm", "0 < m", "0 < D", "0 ≤ l", "l < 1", "0 ≤ b j", "b j ≤ 1"))
+      and "0 < l" not in body13["S116"])
+SOURCE13 = {"S113": ("Volumes III, Proposition 5.2", "PDF page 56", "printed page 9", "algebraic core",
+                     "true empty-list extension", "departure from the source's normalization"),
+            "S114": ("Volumes VI, Theorem 22.1", "PDF page 160", "printed page 64", "a part of the source claim",
+                     "λ = 0 retained", "Volume XIII, Theorem 10.1"),
+            "S115": ("Volumes I, Theorem 6.2", "PDF pages 20 to 21", "printed pages 16 to 17", "conditional statement",
+                     "L = 0 branch omitted", "pure states"),
+            "S116": ("Volumes VII, Theorem 13.1", "PDF page 211", "printed page 34", "a part of the source claim",
+                     "Convention for N", "Jeronimo–Mittal–Roy–Wigderson")}
+GRADE13 = {"S113": "**Grade: near, by assembly", "S114": "**Grade: full", "S115": "**Grade: full", "S116": "**Grade: full"}
+for i in V2A:
+    rec = (ROOT / "admissions" / f"{i}.md").read_text() if (ROOT / "admissions" / f"{i}.md").is_file() else ""
+    missing = [t_ for t_ in (*SOURCE13[i], GRADE13[i], bs.VOLUMES_SHA256, "internally generated manuscript",
+                             "maintainer-operated agent production", "A written proof exists in the volumes; unverified.",
+                             "No novelty or priority is claimed", "## Source hypotheses, one by one", "not trusted evidence",
+                             "| Scope | ", "## Proof in print", "Repeated occurrences found", "the written mathematics is unverified",
+                             "false extension", "inconsistent premises", "Review 120", "outside the contributed admission route")
+               if t_ not in rec]
+    check(f"13. {i}'s record gives its source, hash, pages, scope, proof in print and review 120's correction",
+          not missing, missing)
+    others = set(re.findall(r"\b[0-9a-f]{64}\b", rec)) - {bs.VOLUMES_SHA256}
+    check(f"13. {i}'s record names no other volume file or hash", not others
+          and not re.search(r"continuation_(VIII|IX|XI|XII|XIII)|VIII:", rec), sorted(others))
+check("13. S106 and S107 stay unused", not {"S106", "S107"} & set(by_id))
+check("13. the admitted kinds: 9 exercise, 7 library application, 16 program target; classes 17 lemma, 15 program-step; "
+      "16 exercise-flagged; 92 steps",
+      kinds == {"exercise": 9, "library-application": 7, "program-target": 16}
+      and classes == {"lemma": 17, "program-step": 15}
+      and sum(1 for s in steps if s.get("exercise") is True) == 16 and len(steps) == 92,
+      (kinds, classes, sum(1 for s in steps if s.get("exercise") is True), len(steps)))
 
 print()
 print(f"{len(failures)} failed" if failures else "all passed")

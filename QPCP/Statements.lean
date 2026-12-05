@@ -326,6 +326,8 @@ Batch 3 (S062, S067, S069, S082) was requested 2026-11-30.
 Batch 4 (S070, S076, S077, S096, S097, S101) was requested 2026-12-02.
 Volume batch 1 (S108 to S112) was requested 2026-12-02; see the section
 below.
+Volume batch 2a (S113 to S116) was requested 2026-12-06; see the same
+section.
 Maintainer-admitted statements; unproved; not reviewed by a specialist. Each
 has an admission record, `admissions/<id>.md`, with its elaborated form,
 hypotheses, degenerate cases, relationship to existing steps and to the pinned
@@ -583,5 +585,96 @@ def S112 : Prop :=
     ((χ : ℂ) • (W.conjTranspose * Kraw * W) - W.conjTranspose * Q * W).PosSemidef →
       ((α : ℂ) • (W.conjTranspose * B * W) + ((β * χ : ℝ) : ℂ) • (W.conjTranspose * Kraw * W) -
         (b : ℂ) • (W.conjTranspose * W)).PosSemidef
+
+/-! ### Volume batch 2a
+
+Volume batch 2a (S113, S114, S115, S116) was requested 2026-12-06, from the same
+file, in the order review 120 set. Maintainer-admitted statements; unproved; not
+reviewed by a specialist. Each admission record also grades how much of the
+argument is in print (full, near or partial), with the proof pages and the
+repeated occurrences found in Volumes I to XIII, and says that the written
+mathematics is unverified. -/
+
+/-- Volumes III, Proposition 5.2, its energy bound, algebraic core: Hermitian involutions
+`P i` in place of signed Pauli strings, and an explicit list `M` of index pairs with all
+endpoints distinct, each pair anticommuting, in place of a maximum matching of the
+anticommutation graph. On a nonempty finite index type,
+`e(∑ i, (1 / m) (1 - P i) / 2) ≥ (1 - 1 / √2) |M| / m`. The source normalizes a
+nonempty list (`m ≥ 1`); here `m = 0` is allowed, a true extension (the list and the
+matching are empty and both sides are `0`). The rank bound and the PromiseNP clause are
+not stated. -/
+def S113 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] [Nonempty ι] (m : ℕ) (P : Fin m → Matrix ι ι ℂ)
+    (M : List (Fin m × Fin m)),
+    (∀ i, (P i).IsHermitian ∧ P i * P i = 1) →
+    (M.flatMap fun e => [e.1, e.2]).Nodup →
+    (∀ e ∈ M, P e.1 * P e.2 = -(P e.2 * P e.1)) →
+      (1 - 1 / Real.sqrt 2) * (M.length : ℝ) / (m : ℝ) ≤
+        groundEnergyOn (∑ i, (((2 * (m : ℝ))⁻¹ : ℝ) : ℂ) • (1 - P i))
+
+open scoped ComplexOrder in
+/-- Volumes VI, Theorem 22.1, inequality (76) (the sharpness clause is not stated): on a
+nonempty finite index type, let `P` be an orthogonal projector, `Q = 1 - P`, `0 ≤ B ≤ 1`,
+`P B P ≥ b P`, `K ≥ γ Q`, `0 ≤ b ≤ 1`, `γ > 0` and `λ ≥ 0` (`λ = 0` included), and put
+`t = λ γ`. Then `e(B + λ K) ≥ φ_t(b) = (1 + t - √((1 + t)² - 4 t b)) / 2 ≥ t b / (1 + t)`.
+`P` need not be the ground-space projector of `K`, and `K` need not commute with `P`. -/
+def S114 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] [Nonempty ι] (B K P : Matrix ι ι ℂ) (b γ l : ℝ),
+    IsStarProjection P → B.PosSemidef → (1 - B).PosSemidef →
+    (P * B * P - (b : ℂ) • P).PosSemidef → (K - (γ : ℂ) • (1 - P)).PosSemidef →
+    0 ≤ b → b ≤ 1 → 0 < γ → 0 ≤ l →
+      (1 + l * γ - Real.sqrt ((1 + l * γ) ^ 2 - 4 * (l * γ) * b)) / 2 ≤
+          groundEnergyOn (B + (l : ℂ) • K) ∧
+        (l * γ) * b / (1 + l * γ) ≤ (1 + l * γ - Real.sqrt ((1 + l * γ) ^ 2 - 4 * (l * γ) * b)) / 2
+
+open scoped ComplexOrder in
+/-- Volumes I, Theorem 6.2, its separation (24), the `L > 0` branch (the `L = 0` branch is
+omitted), conditional on the robust-checking inequalities (23) of Hypothesis 6.1 for this one
+instance, on normalized vectors (pure states only): with `d = b - a`,
+`p = L / √(L² + 4 s d)` and `F = p A + (1 - p) B`, a YES vector gives
+`e(F) ≤ (1 - p) a`, and the NO premise gives `e(F) ≥ (1 - p) a + Δ`,
+`Δ = (√(L² + 4 s d) - L)² / (4 s)`. -/
+def S115 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] [Nonempty ι] (A B : Matrix ι ι ℂ) (s L a b : ℝ),
+    A.PosSemidef → (1 - A).PosSemidef → B.PosSemidef → (1 - B).PosSemidef →
+    0 < s → 0 < L → 0 ≤ a → a < b → b ≤ 1 →
+      let p : ℝ := L / Real.sqrt (L ^ 2 + 4 * s * (b - a))
+      let F : Matrix ι ι ℂ := (p : ℂ) • A + ((1 - p : ℝ) : ℂ) • B
+      ((∃ ψ : ι → ℂ, IsStateOn ψ ∧ energyOn A ψ = 0 ∧ energyOn B ψ ≤ a) →
+          groundEnergyOn F ≤ (1 - p) * a) ∧
+        ((∀ ψ : ι → ℂ, IsStateOn ψ → ∃ r : ℝ, 0 ≤ r ∧ r ≤ 1 ∧
+            s * r ≤ energyOn A ψ ∧ b - L * Real.sqrt r ≤ energyOn B ψ) →
+          (1 - p) * a + (Real.sqrt (L ^ 2 + 4 * s * (b - a)) - L) ^ 2 / (4 * s) ≤
+            groundEnergyOn F)
+
+open scoped ComplexOrder in
+/-- Volumes VII, Theorem 13.1, bound (29), for walks of length `t = n + 2 ≥ 2` (the
+`t = 1` sentence and the consequences are not stated). The walk is given by a symmetric
+`ℕ`-matrix `N` on `Fin m` with every row sum `D > 0`: `N i j` counts the outgoing choices
+from `i` to `j`, a loop at `i` counted once per choice in `N i i` (no factor of two), and
+`T = N / D` is the symmetric regular transition matrix. `Jm` is the all-`1/m` matrix
+`|u⟩⟨u|`, and `‖T - Jm‖ ≤ λ < 1` is written as `λ² 1 - (T - Jm)ᵀ (T - Jm) ≥ 0` with
+`λ ≥ 0`. Position `j` (0-based here) has positive contractions `A j i` with
+`(1/m) ∑ i, A j i ≤ (1 - b j) 1`, `0 ≤ b j ≤ 1`. The ordered walk average
+`X = ∑ w, (1/m) ∏ T (w k) (w (k+1)) • A (n+1) (w (n+1)) ⋯ A 0 (w 0)` has operator norm
+at most `c = √((1 - b first)(1 - b last)) √(s first · s last) ∏ (middle) s j`,
+`s j = 1 - (1 - λ) b j`, written as `c² 1 - Xᴴ X ≥ 0`. -/
+def S116 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (m n D : ℕ) (N : Matrix (Fin m) (Fin m) ℕ)
+    (l : ℝ) (A : Fin (n + 2) → Fin m → Matrix ι ι ℂ) (b : Fin (n + 2) → ℝ),
+    0 < m → 0 < D → N.IsSymm → (∀ i, ∑ j, N i j = D) →
+      let T : Matrix (Fin m) (Fin m) ℝ := fun i j => (N i j : ℝ) / D
+      let Jm : Matrix (Fin m) (Fin m) ℝ := fun _ _ => 1 / (m : ℝ)
+      0 ≤ l → l < 1 → ((l ^ 2) • (1 : Matrix (Fin m) (Fin m) ℝ) - (T - Jm).transpose * (T - Jm)).PosSemidef →
+      (∀ j i, (A j i).PosSemidef ∧ (1 - A j i).PosSemidef) →
+      (∀ j, 0 ≤ b j ∧ b j ≤ 1 ∧
+        (((1 - b j : ℝ) : ℂ) • (1 : Matrix ι ι ℂ) - (((m : ℝ)⁻¹ : ℝ) : ℂ) • ∑ i, A j i).PosSemidef) →
+        let s : Fin (n + 2) → ℝ := fun j => 1 - (1 - l) * b j
+        let X : Matrix ι ι ℂ := ∑ w : Fin (n + 2) → Fin m,
+          (((m : ℝ)⁻¹ * ∏ k : Fin (n + 1), T (w k.castSucc) (w k.succ) : ℝ) : ℂ) •
+            (List.ofFn fun k : Fin (n + 2) => A (Fin.rev k) (w (Fin.rev k))).prod
+        let c : ℝ := Real.sqrt ((1 - b 0) * (1 - b (Fin.last (n + 1)))) *
+          Real.sqrt (s 0 * s (Fin.last (n + 1))) * ∏ j : Fin n, s j.succ.castSucc
+        (((c ^ 2 : ℝ) : ℂ) • (1 : Matrix ι ι ℂ) - X.conjTranspose * X).PosSemidef
 
 end QPCP.Statement
