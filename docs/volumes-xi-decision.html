@@ -26,9 +26,10 @@
       Decision-maker: the project maintainer. I am publishing "Quantum PCP continuation, Volume XI"
       (quantum_pcp_continuation_XI_codex_agents.pdf, SHA-256
       7254c94331636a54c58705b8eb9a85f93b8337df9bdb7270c297e59b2825e71d) as an unreviewed archival snapshot, as an
-      exception. The internal overlap review found no near-proof and no partial overlap of the four steps open at
-      main 78070bf (S076, S077, S096 and S097). The exception is restricted to these exact bytes and sets no
-      precedent for any later file, including a revised version of this one.</p>
+      exception, knowing that the internal overlap review found near-proofs by routine adaptation and assembly of two
+      of the four steps open at main 78070bf (S096 and S097; PDF pages 55–56 and 74, printed 48–49 and 67) and no
+      partial overlap. The exception is restricted to these exact bytes and sets no precedent for any later file,
+      including a revised version of this one.</p>
   </blockquote>
 
   <h2>The file and its status</h2>
@@ -53,20 +54,32 @@
     is unnumbered, PDF pages 2–7 are printed i–vi, and from PDF page 8 on the printed page number is the PDF page
     minus 7. No passage was located that states and proves any open step in full as formalised.</p>
   <ul>
-    <li><b>Near-proof.</b> None located.</li>
+    <li><b>Near-proof.</b> <b>S096</b> and <b>S097</b>, each a near-proof by routine adaptation and assembly (PDF
+      pages 55–56 and 74, printed 48–49 and 67). Pages 55–56 compare subspaces for commuting projectors; with the
+      identity filter this is the inequality that the complement of their product is at most the sum of their
+      complements. Page 74 writes a counting argument over the common eigenvalues of commuting projections; its
+      displayed inequality runs the other way, and the same counting, repeated in the other direction, gives the
+      lower bound on the sum. Applied to the accepting projectors of a list of Boolean constraints, these give energy
+      at least one when no assignment satisfies the list; a satisfying basis vector and positivity then give zero
+      ground energy exactly when some assignment satisfies it, the empty list included. The volume does not print
+      the statements for a list of Boolean constraints: its applications there concern resource blocks and disjoint
+      paths, and the Boolean diagonal identities, the empty list, the basis vector and the passage to the infimum
+      are routine steps it does not write out. Neither near-proof is a checked proof. The examples and bounds for
+      specific constructions on PDF pages 72, 79, 147 and 174 (printed 65, 72, 140 and 167) are related material
+      only.</li>
     <li><b>Partial overlap.</b> None located.</li>
     <li><b>Related material.</b> <b>S077</b> (PDF pages 62 and 68, printed 55 and 61: the volume asserts, for one
       construction, that unitary equivalence preserves every eigenvalue; no proof, and not the step's relabelling
-      statement) and <b>S097</b> (PDF pages 72, 79, 147 and 174, printed 65, 72, 140 and 167: a contrasting example
-      for non-commuting projectors and energy bounds for specific constructions).</li>
-    <li><b>No direct proof located</b> for S076 and S096. That is not a finding that the volume contains nothing
-      that could help them.</li>
+      statement).</li>
+    <li><b>No direct proof located</b> for S076. That is not a finding that the volume contains nothing that could
+      help it.</li>
   </ul>
   <p><b>Limits of the audit.</b> It was a focused audit: all 178 pages were extracted and searched, and the relevant
     statement and proof passages were read, but the volume was not reviewed line by line, and most of its parts on circuit fault
     spaces, parent Hamiltonians, codes and reduction interfaces were searched rather than read in full. It makes no
     universal claim that no other informal argument in the volume could help an open step. Steps proved before
-    main 78070bf were not graded.</p>
+    main 78070bf were not graded. The grades are those at main 78070bf; a step proved later keeps its exposure at
+    that snapshot.</p>
 
   <h2>What stays the same</h2>
   <ul>
@@ -83,7 +96,8 @@
     to the contributor whose Lean proof passes the ordinary verification route, as for every step. The volume receives
     no proof badge, and attribution is never changed because of a paper's title. A contributor's declared use of a
     source is recorded as declared; no one guesses what a contributor read. The independence of this volume from any
-    earlier work has not been established, and none is inferred.</p>
+    earlier work has not been established, and none is inferred. The near-proof findings for S096 and S097 change no
+    contributor's credit.</p>
 
   <p><a href="volumes.html#volume-xi">Back to the Research volumes page</a></p>
 </main>

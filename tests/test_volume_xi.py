@@ -9,18 +9,25 @@
      cryptographically validated; not an OpenAI publication or endorsement; not reviewed by a specialist),
      the certificate naming OpenAI OpCo, LLC, the volume's own page-1 status line verbatim (its "internally
      reviewed" marked as its own words), its claims about named researchers' published work unreviewed and
-     its own, outside every count and credit, in no volumes ledger, the overlap result (no near-proof, no
-     partial overlap of the four steps open at main 78070bf; related material for S077 and S097), and a link
-     to the decision. The wording is read from the Volume XI section only: from its heading to the next peer
+     its own, the manuscript's own scope limits on its ABN counterexample and BNZ discussion (unreviewed
+     claims, not adopted), outside every count and credit, in no volumes ledger, the overlap result at main
+     78070bf (near-proofs by routine adaptation and assembly of S096 and S097, PDF pages 55-56 and 74; the
+     Boolean-list statements not printed and neither near-proof a checked proof; no partial overlap; related
+     material for S077; no direct proof located for S076; the grades fixed at that snapshot and no credit
+     changed), and a link to the decision. The wording is read from the Volume XI section only: from its heading to the next peer
      section (<h2>) or the end of the main content. Negative cases, on copies of the page text, append a later
      section repeating the Volume XI body and remove one caveat from the Volume XI section: each must fail.
-     Claiming a near-proof or partial overlap, or swapping the software agent, must fail too. The earlier
+     Dropping the near-proofs or their caveat, claiming a near-proof of S077 or a partial overlap, claiming a
+     refutation of ABN's theorem, or swapping the software agent, must fail too. The earlier
      sections and links are still there.
   3. The decision: a draft the maintainer confirms by merging, not backdated; the instant exactly
      "Dec 5, 2026, 10:00 SGT (+08:00)" (no blank, no placeholder, a date, a clock time and a zone with its
      offset); the decision-maker by role; the exact file name, size, page count and hash; readable through
-     the public pull request before the site merge (not its first public exposure); the overlap result with
-     pages and the steps open at main 78070bf, every one graded exactly once; the audit's limits; these exact
+     the public pull request before the site merge (not its first public exposure); the exception sentence
+     acknowledging the near-proofs of S096 and S097 with their pages; the overlap result with pages and the
+     steps open at main 78070bf, every one graded exactly once (near-proofs S096 and S097, explained, not
+     printed for Boolean lists, not checked proofs; no partial overlap; related S077; S076 not located); the
+     grades kept at that snapshot; no contributor's credit changed; the audit's limits; these exact
      bytes only, no precedent; every rule unchanged; formal proof credit follows the verified Lean proof; no
      independence inferred; not in any ledger.
   4. Outside every count and credit: no feed builder, step record, admission record, Statements.lean,
@@ -125,7 +132,14 @@ PROVENANCE = ("Internally generated research manuscript. The PDF's Author field 
               "cryptographically validated in this review. Maintainer provenance is declared, not independently "
               "authenticated. This is not an OpenAI publication or endorsement, and has not been reviewed by a specialist.")
 OVERLAP = ("An internal overlap review (not a specialist review), against the four steps open at main 78070bf (S076, "
-           "S077, S096 and S097), found no near-proof and no partial overlap of any of them.")
+           "S077, S096 and S097), found near-proofs by routine adaptation and assembly of S096 and S097 (PDF pages "
+           "55–56 and 74, printed 48–49 and 67:")
+NOT_PRINTED = ("The volume does not print the statements for a list of Boolean constraints, and neither near-proof is a "
+               "checked proof.")
+SCOPE = ("The manuscript claims a counterexample to a proposed universal polynomial energy-to-noisy-output strengthening "
+         "for a specified ABN construction; it expressly says this does not contradict ABN's proved theorem (PDF p. 2). "
+         "Its discussion of BNZ also distinguishes its examples and added layouts from the native BNZ construction "
+         "(PDF pp. 147, 174). These are unreviewed claims of this manuscript, not findings adopted by the site.")
 NEEDLES = (
         ("the certificate names OpenAI OpCo, LLC, as the bytes say, not validated",
          "The certificate in those Content Credentials names OpenAI OpCo, LLC; that, too, is what the bytes say, not a validated signature"),
@@ -139,17 +153,26 @@ NEEDLES = (
          "It stays outside every proof count and every credit total on this site. It admits, proves and credits nothing"),
         ("in no volumes ledger", "Not in any volumes ledger. This file is not indexed in the volumes ledger, in the Volume VIII "
                                  "ledger or in any other ledger, and no step is derived from it."),
-        ("the overlap result: no near-proof, no partial overlap, at main 78070bf", OVERLAP),
-        ("related material for S077 and S097 with PDF pages",
-         "It found related material for S077 (an asserted general fact about unitary equivalence, PDF pages 62 and 68) "
-         "and for S097 (a contrasting example and bounds for specific constructions, PDF pages 72, 79, 147 and 174), "
-         "and no direct proof located for S076 or S096."),
+        ("the overlap result: near-proofs of S096 and S097 with pages, at main 78070bf", OVERLAP),
+        ("the Boolean-list statements are not printed and neither near-proof is a checked proof", NOT_PRINTED),
+        ("no partial overlap", "It found no partial overlap of any step."),
+        ("related material for S077 with PDF pages, S076 not located",
+         "It found related material for S077 (an asserted general fact about unitary equivalence, PDF pages 62 and 68), "
+         "and no direct proof located for S076."),
+        ("the construction-specific pages are related only",
+         "The examples and bounds for specific constructions on PDF pages 72, 79, 147 and 174 are related material only."),
+        ("the grades stay at 78070bf and change no credit",
+         "These grades are at main 78070bf; a later proof of a step does not change them, and they change no "
+         "contributor's credit."),
+        ("the manuscript's own scope limits on ABN and BNZ, unreviewed and not adopted", SCOPE),
         ("which page numbers are used", "Page numbers are the PDF's; from PDF page 8 on, the printed page number is the PDF page minus 7."),
         ("credit stays with the verified Lean proof", "still credited to whoever submits a verified Lean proof"),
         ("exact bytes only, no precedent", "which applies to these exact bytes only and sets no precedent"),
         ("this section is what applies to Volume XI", "what this section says is what applies to Volume XI"))
-# Nothing in the section claims a near-proof or partial overlap of a step, or a complete proof.
-WRONG = re.compile(r"near-proof (?:of|by)|nearly proves|partial overlap (?:with|of) S|partially overlaps|complete proof of|proves S\d")
+# Nothing in the section claims a partial overlap of a step, a complete proof, a near-proof of a step other than
+# S096 and S097, or a refutation.
+WRONG = re.compile(r"near-proofs? (?:of|by)[^.]*S07[67]|nearly proves|partial overlap (?:with|of) S|partially overlaps"
+                   r"|complete proof of|proves S\d|refut", re.I)
 
 
 def xi_wording(text):
@@ -165,7 +188,10 @@ def xi_wording(text):
             f'href="volumes/{NAME}"' in xi and f'id="volume-xi-sha256">{SHA}<' in xi, ""),
            ("2. the provenance paragraph", m is not None and norm(m.group(1)) == PROVENANCE, m and norm(m.group(1)))]
     out += [(f"2. the page says: {desc}", norm(needle) in XI, needle) for desc, needle in NEEDLES]
-    out += [("2. the section claims no near-proof, partial overlap or complete proof of a step",
+    m = re.search(r"found near-proofs by routine adaptation and assembly of (.*?)\. The volume", XI)
+    out += [("2. exactly two near-proofs are named: S096 and S097",
+             m is not None and set(re.findall(r"S\d{3}", m.group(1))) == {"S096", "S097"}, m and m.group(1)[:120])]
+    out += [("2. the section claims no partial overlap, complete proof, near-proof beyond S096 and S097, or refutation",
              not WRONG.search(XI), WRONG.search(XI) and WRONG.search(XI).group(0)),
             ("2. the page links the Volume XI decision", 'href="volumes-xi-decision.html"' in xi, "")]
     return out
@@ -195,12 +221,16 @@ for label, pattern, target in (
          "2. the page says: its claims about named researchers' published work are unreviewed and its own"),
         ("the 'Not in any volumes ledger' item", r'<li id="volume-xi-ledger">.*?</li>', "2. the page says: in no volumes ledger"),
         ("the overlap item", r'<li id="volume-xi-overlap">.*?</li>',
-         "2. the page says: the overlap result: no near-proof, no partial overlap, at main 78070bf")):
+         "2. the page says: the overlap result: near-proofs of S096 and S097 with pages, at main 78070bf"),
+        ("the scope paragraph", r'<p id="volume-xi-scope">.*?</p>',
+         "2. the page says: the manuscript's own scope limits on ABN and BNZ, unreviewed and not adopted")):
     removed = re.findall(pattern, xi, flags=re.S)
     changed, n = re.subn(pattern, "", xi, flags=re.S)
     mutated = with_later.replace(xi, changed, 1)
     failed = {d for d, ok, _ in xi_wording(mutated) if not ok}
     in_removed = {d for d, nd in NEEDLE_OF.items() if removed and norm(nd) in plain(removed[0])}
+    if removed and "found near-proofs" in plain(removed[0]):
+        in_removed.add("2. exactly two near-proofs are named: S096 and S097")
     check(f"2. negative: {label} removed from the Volume XI section only (one match; the later section still carries "
           "that wording, which a slice to the end of the page would have accepted) fails that check",
           n == 1 and norm(NEEDLE_OF[target]) in plain(section(mutated, "volume-later") or "")
@@ -208,10 +238,16 @@ for label, pattern, target in (
           and target in failed and failed <= in_removed, (n, sorted(failed)))
 xi_flat = re.sub(r"\s+", " ", xi)
 for label, old, new in (
-        ("a near-proof claimed for S097", "found no near-proof and no partial overlap of any of them.",
-         "found a near-proof of S097."),
-        ("a partial overlap claimed", "found no near-proof and no partial overlap of any of them.",
-         "found partial overlap with S096 and S097."),
+        ("the near-proofs dropped", "found near-proofs by routine adaptation and assembly of S096 and S097",
+         "found no near-proof of S096 and S097"),
+        ("a near-proof claimed for S077", "It found related material for S077", "It found a near-proof of S077"),
+        ("a partial overlap claimed", "It found no partial overlap of any step.", "It found partial overlap with S076."),
+        ("the not-printed, not-checked caveat dropped", NOT_PRINTED, ""),
+        ("the credit sentence dropped", "and they change no contributor's credit.", "."),
+        ("a refutation of ABN's theorem claimed", "it expressly says this does not contradict ABN's proved theorem",
+         "it refutes ABN's proved theorem"),
+        ("the BNZ distinction dropped", "Its discussion of BNZ also distinguishes its examples and added layouts from the "
+         "native BNZ construction (PDF pp. 147, 174).", ""),
         ("the software agent swapped", "name ChatGPT and gpt-6-pro;", "name ChatGPT and gpt-6-2-thinking;"),
         ("the Author field emptied", "Author field says ‘Agents operated from Codex’.", "Author field is empty.")):
     mutated = page.replace(xi, xi_flat.replace(old, new), 1)
@@ -244,9 +280,10 @@ DECISION_NEEDLES = (
         ("the exact file name and hash", f"(quantum_pcp_continuation_XI_codex_agents.pdf, SHA-256 {SHA})"),
         ("its page count and size", "(178 pages, 1,321,148 bytes)"),
         ("an unreviewed archival snapshot, as an exception", "as an unreviewed archival snapshot, as an exception"),
-        ("the overlap result in the decision itself",
-         "The internal overlap review found no near-proof and no partial overlap of the four steps open at main 78070bf "
-         "(S076, S077, S096 and S097)."),
+        ("the exception sentence acknowledges the two near-proofs and their pages",
+         "as an exception, knowing that the internal overlap review found near-proofs by routine adaptation and assembly "
+         "of two of the four steps open at main 78070bf (S096 and S097; PDF pages 55–56 and 74, printed 48–49 and 67) "
+         "and no partial overlap."),
         ("these exact bytes only, no precedent",
          "The exception is restricted to these exact bytes and sets no precedent for any later file, including a revised version of this one."),
         ("the Author field", "The PDF's Author field says ‘Agents operated from Codex’."),
@@ -261,11 +298,26 @@ DECISION_NEEDLES = (
          "reading; those claims have not been reviewed here, and this decision does not adopt them."),
         ("the page numbering", "from PDF page 8 on the printed page number is the PDF page minus 7."),
         ("no complete proof located", "No passage was located that states and proves any open step in full as formalised."),
-        ("no near-proof", "Near-proof. None located."),
+        ("the near-proofs of S096 and S097 with pages",
+         "Near-proof. S096 and S097, each a near-proof by routine adaptation and assembly (PDF pages 55–56 and 74, "
+         "printed 48–49 and 67)."),
+        ("the near-proof passages explained",
+         "with the identity filter this is the inequality that the complement of their product is at most the sum of "
+         "their complements. Page 74 writes a counting argument over the common eigenvalues of commuting projections; "
+         "its displayed inequality runs the other way, and the same counting, repeated in the other direction, gives "
+         "the lower bound on the sum."),
+        ("the Boolean-list statements not printed", "The volume does not print the statements for a list of Boolean "
+                                                     "constraints"),
+        ("neither near-proof is a checked proof", "Neither near-proof is a checked proof."),
+        ("the construction-specific pages are related only",
+         "The examples and bounds for specific constructions on PDF pages 72, 79, 147 and 174 (printed 65, 72, 140 and "
+         "167) are related material only."),
         ("no partial overlap", "Partial overlap. None located."),
-        ("the related steps with pages", "S077 (PDF pages 62 and 68, printed 55 and 61"),
-        ("S097 related with pages", "S097 (PDF pages 72, 79, 147 and 174, printed 65, 72, 140 and 167"),
-        ("the remaining open steps", "No direct proof located for S076 and S096."),
+        ("the related step with pages", "S077 (PDF pages 62 and 68, printed 55 and 61"),
+        ("the remaining open step", "No direct proof located for S076."),
+        ("the grades kept at the snapshot",
+         "The grades are those at main 78070bf; a step proved later keeps its exposure at that snapshot."),
+        ("no contributor's credit changed", "The near-proof findings for S096 and S097 change no contributor's credit."),
         ("the audit's limits", "It makes no universal claim that no other informal argument in the volume could help an open step."),
         ("every rule unchanged",
          "All verification, admission, definition sign-off, lane, cap (the five-note and fifteen-map-entry caps), count "
@@ -287,7 +339,10 @@ def decision_wording(text):
     lst = T[T.index("Near-proof."):T.index("Limits of the audit")] if "Near-proof." in T and "Limits of the audit" in T else ""
     out.append(("3. every open step is graded exactly once in the overlap list",
                 lst != "" and all(len(re.findall(rf"\b{s}\b", lst)) == 1 for s in OPEN_STEPS), ""))
-    out.append(("3. the decision claims no near-proof, partial overlap or complete proof of a step",
+    near = T[T.index("Near-proof."):T.index("Partial overlap.")] if "Near-proof." in T and "Partial overlap." in T else ""
+    out.append(("3. the near-proof item names exactly two steps, S096 and S097",
+                set(re.findall(r"S\d{3}", near)) == {"S096", "S097"}, near[:120]))
+    out.append(("3. the decision claims no partial overlap, complete proof, near-proof beyond S096 and S097, or refutation",
                 not WRONG.search(T), WRONG.search(T) and WRONG.search(T).group(0)))
     return out
 
@@ -295,11 +350,20 @@ def decision_wording(text):
 for desc, okay, detail in decision_wording(decision):
     check(desc, okay, detail)
 for label, old, new in (
-        ("a near-proof claimed", "<li><b>Near-proof.</b> None located.</li>", "<li><b>Near-proof.</b> S097, page 147.</li>"),
+        ("the near-proofs dropped from the list", re.search(r"<li><b>Near-proof\.</b>.*?</li>", decision, re.S).group(0)
+         if re.search(r"<li><b>Near-proof\.</b>.*?</li>", decision, re.S) else "<li><b>Near-proof.</b>",
+         "<li><b>Near-proof.</b> None located.</li>"),
         ("a partial overlap claimed", "<li><b>Partial overlap.</b> None located.</li>",
-         "<li><b>Partial overlap.</b> S096 (page 147).</li>"),
-        ("the decision's own overlap sentence changed", "found no near-proof and no partial overlap of the four steps",
-         "found a near-proof of one of the four steps")):
+         "<li><b>Partial overlap.</b> S076 (page 147).</li>"),
+        ("a near-proof claimed for S077", "<li><b>Related material.</b> <b>S077</b>", "<li><b>Related material.</b> a near-proof of S077"),
+        ("the exception sentence without the near-proofs", "found near-proofs by routine adaptation and assembly of two",
+         "found no near-proof of any"),
+        ("the exception sentence without the locators", "(S096 and S097; PDF pages 55–56 and 74, printed 48–49 and 67)",
+         "(S096 and S097)"),
+        ("the not-checked caveat dropped", "Neither near-proof is a checked proof.", ""),
+        ("the credit sentence dropped", "The near-proof findings for S096 and S097 change no\n    contributor's credit.", ""),
+        ("the prior public exposure dropped",
+         "This file was already readable through the public pull request that adds it,", "This file")):
     failed = {d for d, ok, _ in decision_wording(decision.replace(old, new, 1)) if not ok}
     check(f"3. negative: {label} fails", old in decision and bool(failed), sorted(failed))
 check("3. the decision shows the hash and links the file and the page",

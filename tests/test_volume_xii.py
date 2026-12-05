@@ -10,19 +10,24 @@
      the certificate naming OpenAI OpCo, LLC, the note's own page-1 words verbatim (the conjecture remains
      unresolved; a single-session note; the six-hour run with a group of agents was not available), its
      claims about named researchers' published work unreviewed and its own, outside every count and credit,
-     in no volumes ledger, the overlap result (no near-proof; partial overlap with S096 and S097, page 6; no
-     direct proof located for S076 and S077, at main 78070bf), and a link to the decision. Outside the quoted
+     in no volumes ledger, its declared relationship to Volume XI (reference [1] calls XI the preceding
+     "private manuscript"; the note's account at writing, not a statement that the file is private now; no
+     recertification of XI's proofs, no independent authorship or review established; the XI hash never
+     named in the section), the overlap result (no near-proof, no partial overlap; related material for S096
+     and S097, page 6, section 4.2, with why it is only related; no direct proof located for S076 and S077,
+     at main 78070bf), and a link to the decision. Outside the quoted
      words, the section never mentions agents or Codex, so it cannot describe the note as multi-agent work.
      The wording is read from the Volume XII section only: from its heading to the next peer section (<h2>)
      or the end of the main content. Negative cases, on copies of the page text, append a later section
      repeating the Volume XII body and remove one caveat from the Volume XII section: each must fail. Naming
-     an Author, swapping the software agent, calling the note multi-agent work or claiming a near-proof must
-     fail too. The earlier sections and links are still there.
+     an Author, swapping the software agent, calling the note multi-agent work, claiming a near-proof or a
+     partial overlap, or claiming that the note authenticated the archived XI file must fail too. The earlier sections and links are still there.
   3. The decision: a draft the maintainer confirms by merging, not backdated; the instant exactly
      "Dec 5, 2026, 10:00 SGT (+08:00)" (no blank, no placeholder, a date, a clock time and a zone with its
      offset); the decision-maker by role; the exact file name, size, page count and hash; readable through
-     the public pull request before the site merge (not its first public exposure); the overlap result with
-     pages, every step open at main 78070bf graded exactly once; the audit's limits; these exact bytes only,
+     the public pull request before the site merge (not its first public exposure); the declared relationship to
+     Volume XI; the overlap result with pages (related material for S096 and S097, no partial overlap), every
+     step open at main 78070bf graded exactly once; the audit's limits; these exact bytes only,
      no precedent; every rule unchanged; formal proof credit follows the verified Lean proof; no
      independence inferred; not in any ledger; the same rule on agents and Codex outside the quoted words.
   4. Outside every count and credit: no feed builder, step record, admission record, Statements.lean,
@@ -63,7 +68,7 @@ UNCHANGED = {
     "docs/volumes-decision.html": "b9f39465879a6474ae8098f78740c7433738f36fe77b87c238de5e1fd7138e2f",
     "docs/volumes-viii-decision.html": "a055463266e13fe4951202e5e9d1557dc043209274c6fa1053f78bdc3752ed5a",
     "docs/volumes-ix-decision.html": "6d62c0b3dea9a92f5c44b5eb4080d8b0b1d5f476663ffa8a3c672063df89dfdb",
-    "docs/volumes-xi-decision.html": "08eaab368ec8b7218f319dba0b7a5cfdf715a19874f8c6164e042b5dd9327c7b",
+    "docs/volumes-xi-decision.html": "05cf61f7ed65a30e0fb2952dbb5b2bda4a4cdfee23144d46365fcc4add222a72",
     "docs/volumes/quantum_pcp_continuation_IX_codex_agents.pdf": "8c852a45bfae82ae75b770c4b1ecd507a62aecfa95a95a61de4fcb3983da4021",
     "docs/volumes/quantum_pcp_continuation_XI_codex_agents.pdf": "7254c94331636a54c58705b8eb9a85f93b8337df9bdb7270c297e59b2825e71d",
 }
@@ -137,10 +142,18 @@ PROVENANCE = ("Internally generated research note. The PDF's Author field is emp
               "Maintainer provenance is declared, not independently authenticated. This is not an OpenAI publication or "
               "endorsement, and has not been reviewed by a specialist.")
 OVERLAP = ("An internal overlap review (not a specialist review), against the four steps open at main 78070bf (S076, "
-           "S077, S096 and S097), found no near-proof. It found partial overlap with S096 and S097 (page 6: for one fixed "
-           "family of diagonal checks on neighbouring clock bits, every basis string that is not a legal clock string "
-           "violates at least one check, and the checks vanish on the legal strings; not a general proof for a list of "
-           "Boolean constraints), and no direct proof located for S076 or S077.")
+           "S077, S096 and S097), found no near-proof and no partial overlap. It found related material for S096 and "
+           "S097 (page 6, section 4.2: for one fixed, satisfiable family of diagonal checks on neighbouring clock bits, "
+           "every basis string that is not a legal clock string violates at least one check, so the penalty is bounded "
+           "below on the illegal subspace only, and the checks vanish on the legal strings; the step from basis strings "
+           "to all states is asserted, not developed, and the page's worked proof is mainly a clock-gradient estimate "
+           "for a different Hamiltonian; not a general proof for a list of Boolean constraints), and no direct proof "
+           "located for S076 or S077.")
+RELATION = ("The note says it consulted Continuation XI, which reference [1] on page 10 calls the preceding “private "
+            "manuscript”; page 1 says its earlier historical archive was not inspected. That is the note's account of its "
+            "source at writing, not a statement that the archived file is private now. It does not recertify XI's earlier "
+            "proofs or establish independent authorship or review.")
+XI_SHA = "7254c94331636a54c58705b8eb9a85f93b8337df9bdb7270c297e59b2825e71d"
 NEEDLES = (
         ("the certificate names OpenAI OpCo, LLC, as the bytes say, not validated",
          "The certificate in those Content Credentials names OpenAI OpCo, LLC; that, too, is what the bytes say, not a validated signature"),
@@ -155,12 +168,15 @@ NEEDLES = (
          "It stays outside every proof count and every credit total on this site. It admits, proves and credits nothing"),
         ("in no volumes ledger", "Not in any volumes ledger. This file is not indexed in the volumes ledger, in the Volume VIII "
                                  "ledger or in any other ledger, and no step is derived from it."),
-        ("the overlap result at main 78070bf, with page 6", OVERLAP),
+        ("the overlap result at main 78070bf: related material for S096 and S097, page 6", OVERLAP),
+        ("its declared relationship to Volume XI", RELATION),
         ("which page numbers are used", "Page numbers are the PDF's, which equal its printed ones."),
         ("credit stays with the verified Lean proof", "still credited to whoever submits a verified Lean proof"),
         ("exact bytes only, no precedent", "which applies to these exact bytes only and sets no precedent"),
         ("this section is what applies to Volume XII", "what this section says is what applies to Volume XII"))
-WRONG = re.compile(r"near-proof (?:of|by)|nearly proves|complete proof of|proves S\d|multi-agent|agents operated", re.I)
+WRONG = re.compile(r"near-proof (?:of|by)|nearly proves|complete proof of|proves S\d|multi-agent|agents operated"
+                   r"|partial overlap (?:with|of) S|partially overlaps|authenticat\w* (?:the )?(?:archived )?(?:Volume )?XI"
+                   r"|refut", re.I)
 
 
 def xii_wording(text):
@@ -182,6 +198,8 @@ def xii_wording(text):
              not AGENTS.search(rest), AGENTS.search(rest) and rest[max(0, AGENTS.search(rest).start() - 60):AGENTS.search(rest).end() + 20]),
             ("2. the section claims no near-proof or complete proof and never says multi-agent",
              not WRONG.search(rest), WRONG.search(rest) and WRONG.search(rest).group(0)),
+            ("2. the section never names the Volume XI hash (no claim that the note authenticated that file)",
+             XI_SHA not in xii, ""),
             ("2. the page links the Volume XII decision", 'href="volumes-xii-decision.html"' in xii, "")]
     return out
 
@@ -208,7 +226,10 @@ for label, pattern, target in (
         ("the 'claims about others' work are its own' item", r'<li id="volume-xii-claims">.*?</li>',
          "2. the page says: its claims about named researchers' published work are unreviewed and its own"),
         ("the 'Not in any volumes ledger' item", r'<li id="volume-xii-ledger">.*?</li>', "2. the page says: in no volumes ledger"),
-        ("the overlap item", r'<li id="volume-xii-overlap">.*?</li>', "2. the page says: the overlap result at main 78070bf, with page 6")):
+        ("the overlap item", r'<li id="volume-xii-overlap">.*?</li>',
+         "2. the page says: the overlap result at main 78070bf: related material for S096 and S097, page 6"),
+        ("the relationship-to-XI paragraph", r'<p id="volume-xii-relation">.*?</p>',
+         "2. the page says: its declared relationship to Volume XI")):
     removed = re.findall(pattern, xii, flags=re.S)
     changed, n = re.subn(pattern, "", xii, flags=re.S)
     mutated = with_later.replace(xii, changed, 1)
@@ -227,8 +248,17 @@ for label, old, new in (
          "It is multi-agent work."),
         ("a mention of agents outside the quoted words", "This is not an OpenAI publication",
          "It was produced by a group of agents. This is not an OpenAI publication"),
-        ("a near-proof claimed", "found no near-proof.", "found a near-proof of S097."),
-        ("the partial overlap dropped", "It found partial overlap with S096 and S097", "It found related material for S096 and S097")):
+        ("a near-proof claimed", "found no near-proof and", "found a near-proof of S097 and"),
+        ("a partial overlap claimed", "found no near-proof and no partial overlap. It found related material for S096 and S097",
+         "found no near-proof. It found partial overlap with S096 and S097"),
+        ("the explanation dropped", "the step from basis strings to all states is asserted, not developed, and the page's "
+         "worked proof is mainly a clock-gradient estimate for a different Hamiltonian; ", ""),
+        ("the file said to be private now", "not a statement that the archived file is private now",
+         "and the archived file is private now"),
+        ("the recertification caveat dropped", " It does not recertify XI's earlier proofs or establish independent "
+         "authorship or review.", ""),
+        ("the note said to have authenticated the XI file", "page 1 says its earlier historical archive was not inspected.",
+         "page 1 says its earlier historical archive was not inspected. The note authenticated the archived XI file.")):
     mutated = page.replace(xii, xii_flat.replace(old, new), 1)
     failed = {d for d, ok, _ in xii_wording(mutated) if not ok}
     check(f"2. negative: {label} fails", old in xii_flat and bool(failed), sorted(failed))
@@ -261,8 +291,8 @@ DECISION_NEEDLES = (
         ("its page count and size", "(10 pages, 326,069 bytes)"),
         ("an unreviewed archival snapshot, as an exception", "as an unreviewed archival snapshot, as an exception"),
         ("the overlap result in the decision itself",
-         "knowing that the internal overlap review found partial overlap with two of the four steps open at main 78070bf "
-         "(S096 and S097) and no near-proof."),
+         "knowing that the internal overlap review found related material for two of the four steps open at main 78070bf "
+         "(S096 and S097), and no near-proof and no partial overlap."),
         ("these exact bytes only, no precedent",
          "The exception is restricted to these exact bytes and sets no precedent for any later file, including a revised version of this one."),
         ("the Author field is empty", "The PDF's Author field is empty."),
@@ -273,15 +303,21 @@ DECISION_NEEDLES = (
          "It is not an OpenAI publication or endorsement, and has not been reviewed by a specialist."),
         ("the note's own words", f"Its own words (page 1): {UNRESOLVED} and {OWN}"),
         ("a single-session note and nothing more", "This decision describes it as a single-session note and as nothing more."),
+        ("its declared relationship to Volume XI", f"Its declared relationship to Volume XI. {RELATION}"),
         ("its claims about others' work are its own",
          "What the note says about published constructions and results by named researchers is the document's own "
          "reading; those claims have not been reviewed here, and this decision does not adopt them."),
         ("the page numbering", "Page numbers are the PDF's, which equal its printed ones."),
         ("no complete proof located", "No passage was located that states and proves any open step in full as formalised."),
         ("no near-proof", "Near-proof. None located."),
-        ("the partial overlaps with the page", "Partial overlap. S096 and S097 (page 6, §4.2)"),
-        ("why only partial", "The step from basis strings to all states is asserted, not written, and it is not a general "
-                             "proof for a list of Boolean constraints"),
+        ("no partial overlap", "Partial overlap. None located."),
+        ("the related material with the page", "Related material. S096 and S097 (page 6, §4.2)"),
+        ("why only related",
+         "so the normalized penalty is at least 1/(T−1) on the illegal subspace only, and the checks vanish on the legal "
+         "strings. That is not a bound for every assignment violating an arbitrary Boolean list. The step from basis "
+         "strings to all states is asserted, not developed as a general argument, and the page's worked proof is mainly "
+         "a clock-gradient estimate for a different, partly non-diagonal Hamiltonian. It is not a general proof for a "
+         "list of Boolean constraints"),
         ("the remaining open steps", "No direct proof located for S076 and S077."),
         ("the audit's limits", "It makes no universal claim that no informal argument in the note could help an open step."),
         ("every rule unchanged",
@@ -305,6 +341,7 @@ def decision_wording(text):
     lst = T[T.index("Near-proof."):T.index("Limits of the audit")] if "Near-proof." in T and "Limits of the audit" in T else ""
     out.append(("3. every open step is graded exactly once in the overlap list",
                 lst != "" and all(len(re.findall(rf"\b{s}\b", lst)) == 1 for s in OPEN_STEPS), ""))
+    out.append(("3. the decision never names the Volume XI hash", XI_SHA not in text, ""))
     out.append(("3. outside the note's quoted words, the decision mentions no agents and no Codex",
                 not AGENTS.search(rest), AGENTS.search(rest) and AGENTS.search(rest).group(0)))
     out.append(("3. the decision claims no near-proof or complete proof and never says multi-agent",
@@ -318,8 +355,14 @@ for label, old, new in (
         ("a near-proof claimed", "<li><b>Near-proof.</b> None located.</li>", "<li><b>Near-proof.</b> S097, page 6.</li>"),
         ("an Author named", "The PDF's Author field is empty.", "The PDF's Author field says ‘Agents operated from Codex’."),
         ("the software agent swapped", "ChatGPT and gpt-6-2-thinking", "ChatGPT and gpt-6-pro"),
-        ("the decision's own overlap sentence changed", "found partial overlap with two of the four steps",
-         "found no overlap with the four steps")):
+        ("the decision's own overlap sentence changed", "found related material for two of the four steps",
+         "found partial overlap with two of the four steps"),
+        ("a partial overlap claimed in the list", "<li><b>Partial overlap.</b> None located.</li>",
+         "<li><b>Partial overlap.</b> S096 and S097, page 6.</li>"),
+        ("the relationship item removed", re.search(r'<li id="decision-xii-relation">.*?</li>', decision, re.S).group(0)
+         if re.search(r'<li id="decision-xii-relation">.*?</li>', decision, re.S) else '<li id="decision-xii-relation">', ""),
+        ("the note said to have authenticated the XI file", "was not inspected. That is",
+         "was not inspected. The note authenticated the archived Volume XI file. That is")):
     failed = {d for d, ok, _ in decision_wording(decision.replace(old, new, 1)) if not ok}
     check(f"3. negative: {label} fails", old in decision and bool(failed), sorted(failed))
 check("3. the decision shows the hash and links the file and the page",
