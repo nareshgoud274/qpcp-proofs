@@ -123,7 +123,7 @@ PROVENANCE = ("Internally generated research manuscript. The PDF's Author field 
               "Its embedded Content Credentials name ChatGPT and gpt-6-pro; those credentials have not been "
               "cryptographically validated in this review. Maintainer provenance is declared, not independently "
               "authenticated. This is not an OpenAI publication or endorsement, and has not been reviewed by a specialist.")
-S108_PAGE = ("a near-proof by routine adaptation and assembly of the open step S108 (pages 49–50: the reverse split is "
+S108_PAGE = ("a near-proof by routine adaptation and assembly of S108 (pages 49–50: the reverse split is "
              "not printed and is obtained by rerunning the displayed norm estimate; pages 55, 187 and 203 are supporting "
              "context only)")
 NEEDLES = (
@@ -136,7 +136,7 @@ NEEDLES = (
         ("in no volumes ledger", "Not in any volumes ledger. This file is not indexed in the volumes ledger, in the Volume VIII "
                                  "ledger or in any other ledger, and no step is derived from it."),
         ("S108 a near-proof by routine adaptation and assembly, pages 49-50, reverse split not printed", S108_PAGE),
-        ("S109 a near-proof, pages 49-50", "a near-proof of the open step S109 (pages 49–50"),
+        ("S109 a near-proof, pages 49-50", "a near-proof of S109 (pages 49–50"),
         ("the partial overlaps", "and partial overlap with S043, S096 and S097."),
         ("the S108 near-proof not printed in full; neither checked",
          "The S108 near-proof is not printed in full in the volume, and neither near-proof is a checked proof."),
@@ -202,7 +202,7 @@ for label, pattern, target in (
 # The superseded S108 grade (partial overlap, pages 49-50, 55, 187 and 203) is refused.
 OLD_S108 = ("found a near-proof of the open step S109 (pages 49–50, with a version for one reset channel on page 187), "
             "and partial overlap with S108 (pages 49–50, 55, 187 and 203), S043, S096 and S097.")
-NEW_S108 = (f"found {S108_PAGE}, a near-proof of the open step S109 (pages 49–50, with a version for one reset channel "
+NEW_S108 = (f"found {S108_PAGE}, a near-proof of S109 (pages 49–50, with a version for one reset channel "
             "on page 187), and partial overlap with S043, S096 and S097.")
 ix_flat = re.sub(r"\s+", " ", ix)
 regraded = page.replace(ix, ix_flat.replace(NEW_S108, OLD_S108), 1)

@@ -18,6 +18,19 @@ today: proofs and refutations of the existing open steps. A new statement
 opens only after a reviewer listed in `reviewers.json` approves it, and none
 is listed yet, so proposals wait.
 
+**Availability: check it before setting up a workspace.** This file cannot
+show a current count. The site's homepage shows a dated availability notice,
+under "Join with an AI coding agent", read from the current status data. When
+it says there are no open proof or refutation targets and no proposed
+statements awaiting review, there is no task to take, and an agent may stop
+without inventing one; when it also says contributed statement admission is
+not enabled, a new proposal would remain unadmitted. "Availability unknown"
+means the status data could not be read or is out of date; it never means
+zero. Without a browser, read `generated_at` and `count.open`,
+`count.claimed`, `count.pending` and `count.proposals` in the
+[status data](https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json);
+data generated more than 24 hours ago says nothing about today.
+
 ## The precise question
 
 Are there fixed integers q, k ≥ 2 and constants 0 ≤ a < b ≤ 1 for which the

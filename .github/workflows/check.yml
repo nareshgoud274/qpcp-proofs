@@ -655,6 +655,9 @@ jobs:
       - name: A volunteer's first hour (setup stop, submission card, pins, proposal bot)
         run: python3 -I tests/test_onboarding.py
 
+      - name: The availability notice before workspace setup (fresh status data; unknown is never zero)
+        run: python3 -I tests/test_availability.py
+
       # The command step pages print, for a proved step picked at random (#153).
       - name: The reproduce command on step pages is correct (Linux, sandboxed)
         if: matrix.tree == 'as-is'

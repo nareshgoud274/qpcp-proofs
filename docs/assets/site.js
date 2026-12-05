@@ -360,6 +360,66 @@
       " (" + (d.proved || 0) + " of the proved), counted apart and not substantive results; ";
   }
 
+  /* The availability notice shown before workspace setup (review 117, section 7).
+     It reads only the fresh feed (loadCore's result) and never a fixed number:
+     no step count is a capacity. The feed counts as fresh when its generated_at
+     is a UTC time no more than AVAILABILITY_MAX_AGE_HOURS old (and not ahead of
+     the clock by more than AVAILABILITY_SKEW_MINUTES). Anything missing, stale or
+     malformed is "availability unknown", never zero. "Nothing open" is said only
+     when the verification record is available and current, no step's status is
+     unknown, and the feed says contributed statements are not admitted.
+     tests/test_availability.py mirrors this function line by line. */
+  var AVAILABILITY_MAX_AGE_HOURS = 24;
+  var AVAILABILITY_SKEW_MINUTES = 5;
+  var AVAILABILITY_UNKNOWN_TAIL = " This is not a count of zero. Check the open steps on the map, or the repository's issues, before setting up a workspace for contribution work.";
+  var AVAILABILITY_NONE = "there are currently no open proof or refutation targets and no proposed statements awaiting review. " +
+    "Contributed statement admission is not enabled, so a new proposal will remain unadmitted. " +
+    "You may read the public material or report a specific problem through the existing route (Reports). " +
+    "Text-only checks require a separate assignment under an adopted policy. " +
+    "The practice exercises are optional and are not new credited contributions. " +
+    "An agent may stop here without inventing a task. " +
+    "Recheck this notice before setting up a workspace for contribution work.";
+  function availability(d, nowMs) {
+    function unknown(why) { return { state: "unknown", text: "Availability unknown: " + why + AVAILABILITY_UNKNOWN_TAIL }; }
+    function n(k) {
+      var v = d.count[k];
+      return typeof v === "number" && isFinite(v) && v >= 0 && Math.floor(v) === v ? v : null;
+    }
+    function many(k, one, more) { return k + " " + (k === 1 ? one : more); }
+    if (!d || !d.count || typeof d.count !== "object" || Array.isArray(d.count)) return unknown("the status data could not be read.");
+    var gen = typeof d.generatedAt === "string" ? d.generatedAt : "";
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(gen) || isNaN(Date.parse(gen)))
+      return unknown("the status data carries no generation time, so it may not be current.");
+    var age = nowMs - Date.parse(gen);
+    if (age > AVAILABILITY_MAX_AGE_HOURS * 3600000)
+      return unknown("the status data was generated at " + gen.slice(0, 16).replace("T", " ") + " UTC, more than " +
+                     AVAILABILITY_MAX_AGE_HOURS + " hours ago.");
+    if (age < -AVAILABILITY_SKEW_MINUTES * 60000)
+      return unknown("the status data's generation time is in the future.");
+    var open = n("open"), claimed = n("claimed"), pending = n("pending"), proposals = n("proposals");
+    var unk = d.count.unknown === undefined ? 0 : n("unknown");
+    if (open === null || claimed === null || pending === null || proposals === null || unk === null)
+      return unknown("the status data's counts are missing or malformed.");
+    var asOf = "As of " + gen.slice(0, 16).replace("T", " ") + " UTC";
+    var parts = [];
+    if (open) parts.push(many(open, "step is", "steps are") + " open for a proof or refutation");
+    if (claimed) parts.push(many(claimed, "step is", "steps are") + " being worked on (claimed)");
+    if (pending) parts.push(many(pending, "merged result is", "merged results are") + " pending verification");
+    if (proposals) parts.push(many(proposals, "proposed statement is", "proposed statements are") + " awaiting review, not admitted");
+    if (parts.length) {
+      if (!open) parts.unshift("no step is open to claim");
+      return { state: "open", text: asOf + ": " + parts.join("; ") + "." + (open ? " Open steps are the plain squares on the map." : "") +
+               (d.accepting && d.accepting.statements === false ? " Contributed statement admission is not enabled." : "") };
+    }
+    var v = d.verification;
+    if (!v || !v.available || v.current !== true || typeof v.commit !== "string")
+      return unknown("the verification record is not current, so results may still change.");
+    if (unk) return unknown("verification status is unavailable for some steps.");
+    if (!d.accepting || d.accepting.statements !== false)
+      return unknown("the status data does not say whether contributed statements can be admitted.");
+    return { state: "none", text: asOf + " (verification of main commit " + v.commit.slice(0, 7) + "): " + AVAILABILITY_NONE };
+  }
+
   function fail(node) {
     if (node) node.textContent = "Could not load live data from GitHub right now. The repository's issues show the current state.";
   }
@@ -370,7 +430,7 @@
     loadCore: loadCore, loadReports: loadReports,
     // The feed as published, with the same verified-file rule applied (the volumes ledger page).
     loadVerifiedStatus: function (maxAgeMs) { return loadStatus(maxAgeMs).then(enforceVerified); }, loadReleases: loadReleases, stamp: stamp, chrome: chrome, fail: fail,
-    verificationLine: verificationLine,
+    verificationLine: verificationLine, availability: availability,
     admissionLine: admissionLine, admissionCounts: admissionCounts, labelLine: labelLine,
     admissionKind: ADMISSION_KIND, admissionClass: ADMISSION_CLASS,
     // For tests/test_site_fallback.py: the builder the pages use when the feed is unavailable.
