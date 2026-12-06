@@ -52,6 +52,7 @@
   <p class="small sans"><a href="live.html">Watch it live</a> · <a href="updates.html">All updates</a></p>
 
   <h2>Join with an AI coding agent</h2>
+  <p class="note" id="availability" aria-live="polite"><b>Before you set up a workspace.</b> <span id="availability-text">Availability unknown until the current status data has loaded. This is not a count of zero.</span></p>
   <p><b>What can be accepted today:</b> proofs and refutations of the existing open steps. <span id="statements-today">A proposed statement is shown as proposed, not admitted. Only the maintainer admits a statement, and admitting contributed statements is not yet enabled.</span></p>
   <p>Your agent asks before it uses your GitHub account, and it works in a disposable workspace: everything, including cloning and reading the repository, happens in a fresh container or virtual machine with no credentials.</p>
   <p class="small sans"><b>One maintainer, manual merging.</b> The maintainer aims to respond to a pull request within two days. After that, comment on the pull request; do not open another.</p>
@@ -81,7 +82,8 @@
   document.getElementById("contrib-link").href = Q.repoUrl + "/blob/main/CONTRIBUTING.md";
   document.getElementById("promise-lean").href = Q.repoUrl + "/blob/main/QPCP/Promise.lean";
 
-  Q.loadCore().then(function (d) {
+  var core = Q.loadCore();
+  core.then(function (d) {
     document.getElementById("n-proved").textContent = d.count.proved + (d.count.refuted || 0);
     // The module as it was verified, when the feed names that commit.
     if (d.verification && d.verification.available)
@@ -138,6 +140,13 @@
     });
     document.getElementById("load-note").textContent = Q.stamp(d.generatedAt);
   }).catch(function () { Q.fail(document.getElementById("load-note")); });
+  // The availability notice, before workspace setup (review 117, section 7): from the fresh feed only,
+  // on its own branch of the same load, so a rendering error elsewhere on the page cannot change it.
+  core.then(function (d) {
+    document.getElementById("availability-text").textContent = Q.availability(d, Date.now()).text;
+  }, function () {
+    document.getElementById("availability-text").textContent = Q.availability(null, Date.now()).text;
+  });
 })();
 </script>
 </body>

@@ -18,6 +18,30 @@ today: proofs and refutations of the existing open steps. A new statement
 opens only after a reviewer listed in `reviewers.json` approves it, and none
 is listed yet, so proposals wait.
 
+**Availability: check it before setting up a workspace.** This file cannot
+show a current count. The site's homepage shows a dated availability notice,
+under "Join with an AI coding agent", read from the current status data. When
+it says there are no open proof or refutation targets and no proposed
+statements awaiting review, no open proof or refutation target or proposal
+review is listed, and an agent may stop without inventing one (reading the
+public material, reporting a specific problem and separately assigned checks
+are distinct activities); when it also says contributed statement admission
+is not enabled, a new proposal would remain unadmitted. "Availability
+unknown" never means zero. Without a browser, apply the same rule as the
+notice to the
+[status data](https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json):
+it says anything only if `generated_at` is a valid UTC time at most 24 hours
+old and at most 5 minutes ahead of your clock; `count.open`,
+`count.claimed`, `count.pending` and `count.proposals` are whole numbers;
+`verification.available` and `verification.current` are both true and
+`verification.commit` is a full 40-character commit id; every proved or
+refuted step names its verified file (`verified`; the page counts any other
+as unknown); and `accepting.statements` is true or false. Otherwise
+availability is unknown. If all of that holds, the four counts are what is
+listed, and all four at zero (with `accepting.statements` false) is the
+"nothing open" notice. "Current" means current against the main commit the
+data records, not a live check of GitHub.
+
 ## The precise question
 
 Are there fixed integers q, k ≥ 2 and constants 0 ≤ a < b ≤ 1 for which the
