@@ -15,7 +15,8 @@
      and line endings, and refuses one whose formal columns are filled in or whose ids are the other
      source's.
   2. Every derivedFrom on main names a ledger row of an assertion kind, whose heading page is among its PDF
-     pages; S108 to S112 read as their admission records' scopes (full claim, part, special case, core).
+     pages; S108 to S116 read as their admission records' scopes (full claim, part, special case, core,
+     conditional statement).
   3. The feed lists them as volumesFormal, each with its step's own status, and nothing else changes:
      counts, steps, people and programs are equal with and without them (as #231's tests do).
   4. Positive controls: a proved full statement of the whole item, and only that, gives the full-claim
@@ -41,7 +42,7 @@
      script itself is not executed: there is no JavaScript runtime in this test) shows VIII:21.1 beside
      VII:21.1 with only VII:21.1 carrying S109 and different PDF targets, even when the feed names VIII ids.
   7. Volume VIII stays outside derivedFrom (grammar and source unchanged), the feed (no VIII id, hash or
-     file), volumesFormal (S108 to S112 only), the counts (88 steps; proved = proof files the record
+     file), volumesFormal (S108 to S116 only), the counts (92 steps; proved = proof files the record
      accepts) and every step record.
 """
 import copy
@@ -451,7 +452,11 @@ check("2. the feed never names the volumes' folder, the ledger file or a PDF (it
       "docs/volumes" not in bs_src and "ledger.json" not in bs_src and ".pdf" not in bs_src)
 SCOPES = {"S108": ("full claim", "full source claim"), "S109": ("part: inequality", "a part of the source claim"),
           "S110": ("full claim", "full source claim"), "S111": ("special case", "special case"),
-          "S112": ("algebraic core", "algebraic core")}
+          "S112": ("algebraic core", "algebraic core"),
+          "S113": ("algebraic core, part: energy bound", "algebraic core"),
+          "S114": ("part: inequality (76)", "a part of the source claim"),
+          "S115": ("conditional statement, part: separation (24)", "conditional statement"),
+          "S116": ("part: bound (29)", "a part of the source claim")}
 # A relabel within derivedFrom's vocabulary (e.g. S112 to a full statement of the whole item) is valid
 # data, so the defence is this pinned table: every derivedFrom on main must appear here, with its scope.
 check("2. every derivedFrom on main is pinned in this test's scope table (no unpinned relabel)",
@@ -871,13 +876,14 @@ main_feed = feed_of(stand_in, stand_in_rec)
 n_proofs = sum(1 for s in tree["steps"] if s["id"] in tree["proofs"])
 print(f"  note  measured on this tree with every proof file accepted: {len(tree['steps'])} steps, "
       f"{main_feed['count']['proved']} proved, {main_feed['count']['open']} open")
-check("7. counts: 88 steps; proved is exactly the proof files on main the record accepts; the rest are open",
-      len(tree["steps"]) == 88 and main_feed["count"]["proved"] == n_proofs
-      and main_feed["count"]["open"] == 88 - n_proofs and all(main_feed["count"][k] == 0 for k in ("pending", "claimed", "refuted")),
+check("7. counts: 92 steps; proved is exactly the proof files on main the record accepts; the rest are open",
+      len(tree["steps"]) == 92 and main_feed["count"]["proved"] == n_proofs
+      and main_feed["count"]["open"] == 92 - n_proofs and all(main_feed["count"][k] == 0 for k in ("pending", "claimed", "refuted")),
       main_feed["count"])
-check("7. volumesFormal is unchanged: exactly S108 to S112 on their Volumes I-VII rows, and no entry names Volume VIII",
+check("7. volumesFormal: exactly S108 to S116 on their Volumes I-VII rows, and no entry names Volume VIII",
       [(e["ledgerId"], e["step"]) for e in main_feed["volumesFormal"]]
-      == [("VI:18.1", "S108"), ("VII:21.1", "S109"), ("VI:2.3", "S110"), ("I:3.5", "S111"), ("VII:31.4", "S112")])
+      == [("VI:18.1", "S108"), ("VII:21.1", "S109"), ("VI:2.3", "S110"), ("I:3.5", "S111"), ("VII:31.4", "S112"),
+          ("III:5.2", "S113"), ("VI:22.1", "S114"), ("I:6.2", "S115"), ("VII:13.1", "S116")])
 feed_text = json.dumps(main_feed, ensure_ascii=False)
 check("7. the feed carries no Volume VIII id, hash or file (no formal link, count or credit can name it)",
       "VIII:" not in feed_text and V8_PDF_SHA not in feed_text and "continuation_VIII" not in feed_text
