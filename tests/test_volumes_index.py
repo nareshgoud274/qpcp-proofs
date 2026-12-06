@@ -5,7 +5,7 @@ volume, in order, with titles, page counts and links only.
   1. There is exactly one block (<nav id="volumes-index">), after the page heading and before the Volumes I–VII
      download link and every volume section.
   2. It lists exactly the published PDFs: the set of docs/volumes/*.pdf that Git tracks (git ls-files) equals
-     the set the block links, one item each, in the order I–VII, VIII, IX, XI, XII, XIII, XV.
+     the set the block links, one item each, in the order I–VII, VIII, IX, XI, XII, XIII, XV, XVI.
   3. Every link resolves: each PDF link to a tracked file; each section link to an id on this page (the volume
      sections, or the I–VII status paragraph beside its download); each decision link to an existing decision
      page that links back to this page.
@@ -37,6 +37,7 @@ VOLUMES = (
     ("Volume XII", "quantum_pcp_continuation_XII.pdf", 10, "volume-xii", "volumes-xii-decision.html"),
     ("Volume XIII", "quantum_pcp_continuation_XIII.pdf", 270, "volume-xiii", "volumes-xiii-decision.html"),
     ("Volume XV", "quantum_pcp_continuation_XV_recovered_working.pdf", 132, "volume-xv", "volumes-xv-decision.html"),
+    ("Volume XVI", "quantum_pcp_continuation_XVI_final.pdf", 165, "volume-xvi", "volumes-xvi-decision.html"),
 )
 # The one marker the block may carry, and the volumes that carry it (each a working draft by its own account).
 MARKER = "working draft"
@@ -98,7 +99,7 @@ def index_checks(page, tracked):
     linked = [i[1] for i in items]
     out.append(("2. the block links exactly the tracked PDFs, one item each",
                 set(linked) == tracked and len(linked) == len(set(linked)), (sorted(linked), sorted(tracked))))
-    out.append(("2. in the order I–VII, VIII, IX, XI, XII, XIII, XV, with those titles",
+    out.append(("2. in the order I–VII, VIII, IX, XI, XII, XIII, XV, XVI, with those titles",
                 [(i[0], i[1]) for i in items] == [(v[0], v[1]) for v in VOLUMES], [(i[0], i[1]) for i in items]))
     by_name = {v[1]: v for v in VOLUMES}
     out.append(("6. the working-draft marker is on exactly the marked volumes",
@@ -129,7 +130,7 @@ def index_checks(page, tracked):
 
 page = (ROOT / "docs" / "volumes.html").read_text()
 tracked = tracked_pdfs()
-check("0. the tracked PDFs are the seven published files", tracked == {v[1] for v in VOLUMES}, sorted(tracked))
+check("0. the tracked PDFs are the eight published files", tracked == {v[1] for v in VOLUMES}, sorted(tracked))
 for desc, okay, detail in index_checks(page, tracked):
     check(desc, okay, detail)
 

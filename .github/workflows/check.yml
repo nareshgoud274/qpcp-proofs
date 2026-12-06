@@ -589,6 +589,9 @@ jobs:
       - name: Volume XV, a working draft (the PDF byte for byte, its own dated decision, the near-proof of S114 by routine adaptation and assembly named with its pages at 96aff44 and no partial overlap, its cover's own words and its self-assessment quoted only in its own section, its claims about others' work its own, in no ledger, outside every count and credit)
         run: python3 -I tests/test_volume_xv.py
 
+      - name: Volume XVI (the PDF byte for byte, its own dated decision, the near-proof of S113 by routine adaptation and assembly named with its pages at 96aff44 and no partial overlap, its own status line and its account of its agents quoted as its own, its self-assessment quoted only in its own section, its claims about others' work its own, in no ledger, outside every count and credit)
+        run: python3 -I tests/test_volume_xvi.py
+
       - name: The volumes' own progress scores stay inside their own volume sections (not on the homepage, in the feed builder or fixtures, the index block, a decision page or another section)
         run: python3 -I tests/test_progress_scores.py
 

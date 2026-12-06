@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # section anchor -> the one score it may quote
-ALLOWED = {"volume-xv": "10/100"}
+ALLOWED = {"volume-xv": "10/100", "volume-xvi": "12/100"}
 TEST_FILES = {"tests/test_progress_scores.py", "tests/test_volume_xv.py", "tests/test_volume_xvi.py"}
 SCORE = re.compile(r"(?<![\d/])\d{1,3}\s*/\s*100(?!\d)")
 fails = 0
