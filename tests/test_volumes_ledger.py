@@ -15,7 +15,7 @@
      and line endings, and refuses one whose formal columns are filled in or whose ids are the other
      source's.
   2. Every derivedFrom on main names a ledger row of an assertion kind, whose heading page is among its PDF
-     pages; S108 to S116 read as their admission records' scopes (full claim, part, special case, core,
+     pages; S108 to S117 read as their admission records' scopes (full claim, part, special case, core,
      conditional statement).
   3. The feed lists them as volumesFormal, each with its step's own status, and nothing else changes:
      counts, steps, people and programs are equal with and without them (as #231's tests do).
@@ -42,8 +42,11 @@
      script itself is not executed: there is no JavaScript runtime in this test) shows VIII:21.1 beside
      VII:21.1 with only VII:21.1 carrying S109 and different PDF targets, even when the feed names VIII ids.
   7. Volume VIII stays outside derivedFrom (grammar and source unchanged), the feed (no VIII id, hash or
-     file), volumesFormal (S108 to S116 only), the counts (92 steps; proved = proof files the record
-     accepts) and every step record.
+     file), volumesFormal (S108 to S117 only), the counts (96 steps; proved = proof files the record
+     accepts) and every step record except the C461 admission record (admissions/S119.md), which names its row
+     VIII:46.1 in words under the Volume VIII admissions decision, and no other VIII row. Negative controls, on
+     in-memory copies: a context row in another record, a second row in S119's, S119 without its row, and
+     steps.json naming a row.
 """
 import copy
 import csv
@@ -456,7 +459,8 @@ SCOPES = {"S108": ("full claim", "full source claim"), "S109": ("part: inequalit
           "S113": ("algebraic core, part: energy bound", "algebraic core"),
           "S114": ("part: inequality (76)", "a part of the source claim"),
           "S115": ("conditional statement, part: separation (24)", "conditional statement"),
-          "S116": ("part: bound (29)", "a part of the source claim")}
+          "S116": ("part: bound (29)", "a part of the source claim"),
+          "S117": ("algebraic core", "algebraic core")}
 # A relabel within derivedFrom's vocabulary (e.g. S112 to a full statement of the whole item) is valid
 # data, so the defence is this pinned table: every derivedFrom on main must appear here, with its scope.
 check("2. every derivedFrom on main is pinned in this test's scope table (no unpinned relabel)",
@@ -791,7 +795,8 @@ check("6. a source that fails shows its own error and no rows; the other source 
 check("6. a source without formal mapping never joins the feed: Volume VIII rows say they have no formal mapping",
       "var formal = src.formal && known ? formalOf(feed) : {};" in script
       and "if (!src.formal) {\n        cell = el(\"span\", { class: \"muted\", text: NO_FORMAL });" in script
-      and js_str("NO_FORMAL") == "no formal mapping (Volume VIII is indexed for navigation only)")
+      and js_str("NO_FORMAL") == "no machine-readable formal mapping (Volume VIII is indexed for navigation only; "
+                                 "a step admitted from it names its source in its admission record)")
 viii_html = page[page.index('<section id="source-VIII">'):page.index("</section>", page.index('<section id="source-VIII">'))]
 check("6. Volume VIII has its own heading, 'Volume VIII — separate continuation PDF', after the I-VII section",
       '<h2 id="volume-VIII">Volume VIII — separate continuation PDF</h2>' in viii_html
@@ -879,21 +884,52 @@ main_feed = feed_of(stand_in, stand_in_rec)
 n_proofs = sum(1 for s in tree["steps"] if s["id"] in tree["proofs"])
 print(f"  note  measured on this tree with every proof file accepted: {len(tree['steps'])} steps, "
       f"{main_feed['count']['proved']} proved, {main_feed['count']['open']} open")
-check("7. counts: 92 steps; proved is exactly the proof files on main the record accepts; the rest are open",
-      len(tree["steps"]) == 92 and main_feed["count"]["proved"] == n_proofs
-      and main_feed["count"]["open"] == 92 - n_proofs and all(main_feed["count"][k] == 0 for k in ("pending", "claimed", "refuted")),
+check("7. counts: 96 steps; proved is exactly the proof files on main the record accepts; the rest are open",
+      len(tree["steps"]) == 96 and main_feed["count"]["proved"] == n_proofs
+      and main_feed["count"]["open"] == 96 - n_proofs and all(main_feed["count"][k] == 0 for k in ("pending", "claimed", "refuted")),
       main_feed["count"])
-check("7. volumesFormal: exactly S108 to S116 on their Volumes I-VII rows, and no entry names Volume VIII",
+check("7. volumesFormal: exactly S108 to S117 on their Volumes I-VII rows, and no entry names Volume VIII",
       [(e["ledgerId"], e["step"]) for e in main_feed["volumesFormal"]]
       == [("VI:18.1", "S108"), ("VII:21.1", "S109"), ("VI:2.3", "S110"), ("I:3.5", "S111"), ("VII:31.4", "S112"),
-          ("III:5.2", "S113"), ("VI:22.1", "S114"), ("I:6.2", "S115"), ("VII:13.1", "S116")])
+          ("III:5.2", "S113"), ("VI:22.1", "S114"), ("I:6.2", "S115"), ("VII:13.1", "S116"), ("VI:7.2", "S117")])
 feed_text = json.dumps(main_feed, ensure_ascii=False)
 check("7. the feed carries no Volume VIII id, hash or file (no formal link, count or credit can name it)",
       "VIII:" not in feed_text and V8_PDF_SHA not in feed_text and "continuation_VIII" not in feed_text
       and "ledger-viii" not in feed_text)
-check("7. no step record names a Volume VIII row (steps.json, admissions)",
-      "VIII:" not in (ROOT / "steps.json").read_text()
-      and not any("VIII:" in p.read_text() for p in (ROOT / "admissions").glob("*.md")))
+VIII_ROW_TOKENS = {"admissions/S119.md": {"VIII:46.1"}}  # the Volume VIII admissions decision: C461's row only
+
+
+def viii_row_problems(steps_text, records):
+    """Check 7's rule over steps.json's text and {relative path: text} of the admission records."""
+    out = ["steps.json names a VIII row"] if "VIII:" in steps_text else []
+    for rel, text in sorted(records.items()):
+        tokens = set(re.findall(r"VIII:[A-Z0-9][A-Za-z0-9.]*", text))
+        want = VIII_ROW_TOKENS.get(rel, set())
+        if rel in VIII_ROW_TOKENS and not tokens and not text:
+            continue
+        if tokens != want:
+            out.append(f"{rel}: VIII row tokens {sorted(tokens)}, want {sorted(want)}")
+    return out
+
+
+records7 = {str(p.relative_to(ROOT)): p.read_text() for p in (ROOT / "admissions").glob("*.md")}
+steps7 = (ROOT / "steps.json").read_text()
+check("7. no step record names a Volume VIII row (steps.json, admissions), except the C461 record, which names exactly "
+      "VIII:46.1 (the Volume VIII admissions decision)", not viii_row_problems(steps7, records7)
+      and ("admissions/S119.md" not in records7 or "VIII:46.1" in records7["admissions/S119.md"]),
+      viii_row_problems(steps7, records7))
+if "admissions/S119.md" in records7:
+    for label, st, recs in (
+            ("the C57 record names a context row (VIII:21.1)", steps7,
+             {**records7, "admissions/S118.md": records7.get("admissions/S118.md", "") + "\nVIII:21.1\n"}),
+            ("the C461 record names a second row (VIII:46.2)", steps7,
+             {**records7, "admissions/S119.md": records7["admissions/S119.md"] + "\nVIII:46.2\n"}),
+            ("the C461 record drops its row id", steps7,
+             {**records7, "admissions/S119.md": records7["admissions/S119.md"].replace("VIII:46.1", "the row")}),
+            ("steps.json names a VIII row", steps7 + "VIII:46.1", records7),
+            ("an I-VII record names a VIII row", steps7,
+             {**records7, "admissions/S117.md": records7.get("admissions/S117.md", "") + "\nVIII:7.2\n"})):
+        check(f"7. negative: {label} is refused", bool(viii_row_problems(st, recs)))
 check("7. the Volume VIII data carries no step id or step link (its status column quotes the document only)",
       not any(re.search(r"\bS\d{3}\b|step\.html", x["title"] + x["documentStatus"]) for x in V8_ROWS))
 

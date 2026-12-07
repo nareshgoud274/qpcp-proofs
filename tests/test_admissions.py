@@ -58,8 +58,8 @@
      then 9 exercise, 6 library application, 13 program target; classes 13
      lemma, 15 program-step; 16 exercise-flagged steps; and the steps 88;
      section 13 has the current totals.)
- 12. steps.json "derivedFrom" (volume provenance): exactly S108 to S112 and
-     S113 to S116 carry it, each valid under derivation_of and agreeing with
+ 12. steps.json "derivedFrom" (volume provenance): exactly S108 to S112,
+     S113 to S116 and S117 carry it, each valid under derivation_of and agreeing with
      its record (which names the ledger id and the relation); derivation_of
      refuses every malformed form (a missing or extra key, another hash or
      source, a malformed item, empty, unordered or non-integer pages, an
@@ -81,10 +81,29 @@
      inconsistent premises, true but trivial or substantive, claims no
      novelty, names no other volume file or hash, and carries review 120's
      specific correction (S113 the true empty-list extension, S114 lambda = 0
-     retained, S115 "L = 0 branch omitted", S116 the convention for N). The
-     admitted kinds are then 9 exercise, 7 library application, 16 program
+     retained, S115 "L = 0 branch omitted", S116 the convention for N). (The
+     admitted kinds were then 9 exercise, 7 library application, 16 program
      target; classes 17 lemma, 15 program-step; 16 exercise-flagged steps;
-     and the steps 92.
+     and the steps 92; section 14 has the current totals.)
+ 14. Volume batch 2b (reviews 120 and 125; the Volume VIII admissions
+     decision of Dec 7, 2026, 5:30 PM SGT): exactly S117 to S120 are added,
+     the next ids after S116, each of class lemma with no deps, background or
+     label, each retaining its valid admission record. S117 (C72, Volumes VI,
+     Lemma 7.2) is a library application with derivedFrom, its body keeping
+     all six relations of the four involutions on normalized vectors, its
+     record naming the I-VII hash only. S118 (C57), S119 (C461) and S120
+     (C157) are from Volume VIII: no derivedFrom; each record names the
+     Volume VIII hash and no other volume hash (not even the I-VII hash) and
+     never the file name; S118's and S120's records say "no numbered ledger
+     row"; S118 and S119 are library applications, S120 an exercise (flag
+     true, difficulty 1). Their bodies keep the cleared scope: S118 four
+     PosSemidef premises and 0 < β with no commutation; S119 IsUnit L, 0 < β,
+     the isometry and the kernel conclusion; S120 0 < δ, δ ≤ 1, both signs
+     and no kernel-equality conjunct. Each record grades the proof in print,
+     classes its cases, says the written mathematics is unverified, claims no
+     novelty and carries the reviews. The admitted kinds are then 10
+     exercise, 10 library application, 16 program target; classes 21 lemma,
+     15 program-step; 17 exercise-flagged steps; and the steps 96.
 """
 
 import importlib.util
@@ -432,7 +451,8 @@ for s in admitted:
 # 12.
 V2A = ["S113", "S114", "S115", "S116"]
 derived = {s["id"]: bs.derivation_of(s) for s in steps if "derivedFrom" in s}
-check("12. exactly S108 to S112 and S113 to S116 carry derivedFrom, and each is valid", sorted(derived) == V1 + V2A
+check("12. exactly S108 to S112, S113 to S116 and S117 carry derivedFrom, and each is valid",
+      sorted(derived) == V1 + V2A + ["S117"]
       and all(derived.values()), derived)
 want12 = {"S108": ("VI:18.1", [152], [56], "whole", "full statement"),
           "S109": ("VII:21.1", [227, 228], [50, 51], "inequality", "full statement"),
@@ -442,7 +462,8 @@ want12 = {"S108": ("VI:18.1", [152], [56], "whole", "full statement"),
           "S113": ("III:5.2", [49, 56], [2, 9], "energy bound", "core inequality"),
           "S114": ("VI:22.1", [160], [64], "inequality (76)", "full statement"),
           "S115": ("I:6.2", [20, 21], [16, 17], "separation (24)", "conditional statement"),
-          "S116": ("VII:13.1", [211], [34], "bound (29)", "full statement")}
+          "S116": ("VII:13.1", [211], [34], "bound (29)", "full statement"),
+          "S117": ("VI:7.2", [111, 112], [15, 16], "whole", "core inequality")}
 got12 = {i: (d["item"], d["pdfPages"], d["printedPages"], d["part"], d["relation"]) for i, d in derived.items() if d}
 check("12. each derivedFrom names the item, pages, part and relation its record gives", got12 == want12, got12)
 recs12 = {i: (ROOT / "admissions" / f"{i}.md").read_text() if (ROOT / "admissions" / f"{i}.md").is_file() else ""
@@ -532,11 +553,75 @@ for i in V2A:
     check(f"13. {i}'s record names no other volume file or hash", not others
           and not re.search(r"continuation_(VIII|IX|XI|XII|XIII)|VIII:", rec), sorted(others))
 check("13. S106 and S107 stay unused", not {"S106", "S107"} & set(by_id))
-check("13. the admitted kinds: 9 exercise, 7 library application, 16 program target; classes 17 lemma, 15 program-step; "
-      "16 exercise-flagged; 92 steps",
-      kinds == {"exercise": 9, "library-application": 7, "program-target": 16}
-      and classes == {"lemma": 17, "program-step": 15}
-      and sum(1 for s in steps if s.get("exercise") is True) == 16 and len(steps) == 92,
+
+# 14.
+V2B = ["S117", "S118", "S119", "S120"]
+V8_SHA = "fbae2dcce6a0600b845e02cd4fce8d9fa8bc356621265ba50f65a031ed28c35b"
+check("14. volume batch 2b: S117 to S120 exist, and they are the next ids after S116",
+      all(i in by_id for i in V2B) and "S116" in ids and ids[ids.index("S116") + 1:ids.index("S116") + 5] == V2B,
+      [i for i in V2B if i not in by_id])
+got14 = {i: (by_id[i]["deps"], by_id[i].get("background", []), by_id[i].get("exercise"), by_id[i].get("label"),
+             by_id[i]["admission"]["kind"], by_id[i]["admission"]["class"], by_id[i]["program"],
+             by_id[i]["difficulty"], "derivedFrom" in by_id[i]) for i in V2B if i in by_id}
+want14 = {"S117": ([], [], None, None, "library-application", "lemma", "foundations", 2, True),
+          "S118": ([], [], None, None, "library-application", "lemma", "foundations", 2, False),
+          "S119": ([], [], None, None, "library-application", "lemma", "foundations", 2, False),
+          "S120": ([], [], True, None, "exercise", "lemma", "foundations", 1, False)}
+check("14. volume batch 2b: class lemma; S117-S119 library applications, S120 an exercise (flag true, difficulty 1); "
+      "only S117 has derivedFrom; no deps, background or label", got14 == want14, got14)
+check("14. volume batch 2b: each step retains its valid admission record",
+      all(i in by_id and bs.admission_of(by_id[i], ROOT) is not None for i in V2B))
+body14 = {i: (re.search(rf"^def {i} : Prop :=\n(.*?)(?=\n\n|\nend )", src, re.S | re.M) or re.search("", "")).group(0)
+          for i in V2B}
+check("14. S117 keeps four Hermitian involutions, the three path anticommutations and the three nonedge commutations, "
+      "normalized vectors, the weights 1, 2, 2, 1 and the bound 4, and no Nonempty",
+      all(t_ in body14["S117"] for t_ in (
+          "P₁.IsHermitian", "P₂.IsHermitian", "P₃.IsHermitian", "P₄.IsHermitian",
+          "P₁ * P₁ = 1", "P₂ * P₂ = 1", "P₃ * P₃ = 1", "P₄ * P₄ = 1",
+          "P₁ * P₂ = -(P₂ * P₁)", "P₂ * P₃ = -(P₃ * P₂)", "P₃ * P₄ = -(P₄ * P₃)",
+          "P₁ * P₃ = P₃ * P₁", "P₁ * P₄ = P₄ * P₁", "P₂ * P₄ = P₄ * P₂", "IsStateOn ψ",
+          "|energyOn P₁ ψ| + 2 * |energyOn P₂ ψ| + 2 * |energyOn P₃ ψ| + |energyOn P₄ ψ| ≤ 4"))
+      and "Nonempty" not in body14["S117"])
+check("14. S118 keeps the four PosSemidef premises and 0 < β, with no commutation of F and W",
+      all(t_ in body14["S118"] for t_ in ("F.PosSemidef", "(1 - F).PosSemidef", "W.PosSemidef", "(1 - W).PosSemidef",
+                                           "0 < β", "F * W * F", "(1 - F * F)", "β / (1 + β)"))
+      and "F * W = W * F" not in body14["S118"] and "Commute" not in body14["S118"])
+check("14. S119 keeps the isometry, IsUnit L (not unitarity), 0 < β, [L, B] = 0 and the kernel conclusion",
+      all(t_ in body14["S119"] for t_ in ("J.conjTranspose * J = 1", "IsStarProjection B", "0 < β", "IsUnit L",
+                                           "L * B = B * L", "IsStarProjection h",
+                                           "LinearMap.ker h.mulVecLin ⊓ LinearMap.ker B.mulVecLin = ⊥"))
+      and "unitary" not in body14["S119"])
+check("14. S120 keeps 0 < δ, δ ≤ 1 and both signs, and states no kernel equality",
+      all(t_ in body14["S120"] for t_ in ("0 < δ", "δ ≤ 1", "s = 1 ∨ s = -1", "IsStarProjection h"))
+      and "LinearMap.ker" not in body14["S120"] and "span" not in body14["S120"])
+COMMON14 = ("internally generated manuscript", "maintainer-operated agent production", "No novelty or priority is claimed",
+            "## Source hypotheses, one by one", "not trusted evidence", "| Scope | ", "## Proof in print",
+            "Repeated occurrences found", "the written mathematics is unverified", "false extension",
+            "inconsistent premises", "Review 120", "review 125", "Volumes XV and XVI",
+            "outside the contributed admission route")
+SOURCE14 = {"S117": ("Volumes VI, Lemma 7.2", "PDF page 111", "ledger id `VI:7.2`", "**Grade: full",
+                     "A written proof exists in the volumes; unverified.", bs.VOLUMES_SHA256),
+            "S118": ("Volume VIII, section 21.4", "inequality (57)", "PDF page 58", "no numbered ledger row", "**Grade: full",
+                     "Volume VIII admissions decision", "no `derivedFrom`", V8_SHA),
+            "S119": ("Volume VIII, Lemma 46.1", "its first sentence", "PDF page 123", "PDF page 124", "ledger id `VIII:46.1`",
+                     "**Grade: full", "Volume VIII admissions decision", "no `derivedFrom`", V8_SHA),
+            "S120": ("Volume VIII, section 42.2", "identity (157)", "PDF page 112", "no numbered ledger row",
+                     "**Grade: partial", "Volume VIII admissions decision", "no `derivedFrom`", V8_SHA)}
+for i in V2B:
+    rec = (ROOT / "admissions" / f"{i}.md").read_text() if (ROOT / "admissions" / f"{i}.md").is_file() else ""
+    missing = [t_ for t_ in (*SOURCE14[i], *COMMON14) if t_ not in rec]
+    check(f"14. {i}'s record gives its source, hash, pages, scope, proof in print, the Volumes XV and XVI search and "
+          "the reviews", not missing, missing)
+    own = bs.VOLUMES_SHA256 if i == "S117" else V8_SHA
+    others = set(re.findall(r"\b[0-9a-f]{64}\b", rec)) - {own}
+    check(f"14. {i}'s record names only its own volume's hash, and no volume file name", rec != "" and not others
+          and not re.search(r"continuation_|quantum_pcp_research", rec), sorted(others))
+check("14. S106 and S107 stay unused", not {"S106", "S107"} & set(by_id))
+check("14. the admitted kinds: 10 exercise, 10 library application, 16 program target; classes 21 lemma, "
+      "15 program-step; 17 exercise-flagged; 96 steps",
+      kinds == {"exercise": 10, "library-application": 10, "program-target": 16}
+      and classes == {"lemma": 21, "program-step": 15}
+      and sum(1 for s in steps if s.get("exercise") is True) == 17 and len(steps) == 96,
       (kinds, classes, sum(1 for s in steps if s.get("exercise") is True), len(steps)))
 
 print()

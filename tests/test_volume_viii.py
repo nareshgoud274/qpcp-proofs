@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Volume VIII on the Research volumes page (docs/volumes.html), its own maintainer decision
-(docs/volumes-viii-decision.html) and the later decision indexing it in a navigation ledger
-(docs/volumes-viii-ledger-decision.html).
+(docs/volumes-viii-decision.html), the later decision indexing it in a navigation ledger
+(docs/volumes-viii-ledger-decision.html), and the Volume VIII admissions decision
+(docs/volumes-viii-admissions-decision.html, Dec 7, 2026, 5:30 PM SGT (+08:00)).
 
   1. The PDF is published byte for byte: its SHA-256 and size are the reviewed values, Git stores exactly
      those bytes (the index blob hashes to that SHA-256), and .gitattributes marks it binary.
@@ -26,7 +27,14 @@
      byte for byte the published record (its SHA-256 at main ebb6f49).
   4. Outside every count and credit: nothing that builds the feed, no step record, and no file but the
      ledger generator (scripts/volumes_ledger.py), the Volume VIII ledger files and the pages names the
-     Volume VIII file or its hash; the Volumes I-VII ledger files do not.
+     Volume VIII file or its hash; the Volumes I-VII ledger files do not; and, under the Volume VIII admissions
+     decision, exactly the approved admission records, each bound to its part: its only Source row is the pinned
+     one, it names the hash and never the file name, and its step has no derivedFrom. The public sentences that
+     list the steps admitted under that decision (on docs/volumes.html and twice on docs/volumes-ledger.html) name
+     exactly the approved records that exist: the list is cumulative. Negative controls, on in-memory copies: a
+     fourth unapproved record, the I-VII record, a rebound part, a second Source row, the file name, a record
+     without the hash, a derivedFrom, steps.json or Statements.lean naming the file or hash; a public sentence
+     naming a step without a record, or omitting an admitted one; and the sequential states 0, 1, 2 and 3 records.
   5. None of the three pages names the maintainer's account or a personal name, an email address
      or a local home path.
   6. The ledger decision: a draft confirmed by merging, taking effect at that merge (not backdated); its
@@ -39,6 +47,12 @@
      context, S108/S109 keeping their Volumes I-VII derivations, credit following the Lean proof, no
      independence inferred, no new first-exposure date; and the corrected locator (equation (53) on page 56,
      continued on page 57; equation (57) on page 58).
+  7. The admissions decision: its instant exactly "Dec 7, 2026, 5:30 PM SGT (+08:00)" (a clock time and a zone);
+     the decision-maker by role; governing only later events; the exact file name and hash; the three items with
+     section, part, pages and "no numbered ledger row" where true (C461's row VIII:46.1); it admits nothing by
+     itself; prose provenance and no derivedFrom; what it does not do; the cumulative public-text rule; links to the
+     two earlier decisions and the PDF; no step id on the page; and the earlier decisions unchanged (section 3's pin
+     and the ledger decision's needles).
 """
 import hashlib
 import re
@@ -130,8 +144,12 @@ NEEDLES = (
          "Indexed for navigation only, under a later decision. The publication decision (Dec 3, 2026, 3:00 PM SGT (+08:00)) "
          "left this file out of every volumes ledger. A later maintainer decision (Dec 3, 2026, 19:00 SGT (+08:00)), in "
          "effect from the merge that published it, supersedes only that exclusion: its numbered assertions are indexed "
-         "in a separate Volume VIII ledger, with the document's own status words (unverified) and no formal mapping, "
-         "proof count or credit."),
+         "in a separate Volume VIII ledger, with the document's own status words (unverified) and no machine-readable "
+         "formal mapping, proof count or credit; a step admitted from this file under the admissions decision names its "
+         "source in its admission record, not on a row."),
+        ("admitted steps counted by kind, source in words (the admissions decision)",
+         "each is counted by its admission kind like every founding step, and its source is given in words in its "
+         "admission record."),
         ("S108 a near-proof by assembly, pages 57-58", "a near-proof by assembly of S108 (pages 57–58)"),
         ("S109 a near-proof, pages 57 and 86-87", "a near-proof of S109 (pages 57 and 86–87)"),
         ("the partial overlaps", "partial overlap with S043, S096 and S097"),
@@ -157,7 +175,8 @@ def viii_wording(text):
             m is not None and norm(m.group(1)) == REVIEW_WORDING, m and norm(m.group(1)))]
     out += [(f"2. the page says: {desc}", norm(needle) in V, needle) for desc, needle in NEEDLES]
     out += [("2. the page links the Volume VIII decision", 'href="volumes-viii-decision.html"' in viii, ""),
-            ("2. the page links the ledger decision and the Volume VIII ledger, and no longer says it is in no ledger",
+            ("2. the page links the Volume VIII admissions decision", 'href="volumes-viii-admissions-decision.html"' in viii, ""),
+           ("2. the page links the ledger decision and the Volume VIII ledger, and no longer says it is in no ledger",
              'href="volumes-viii-ledger-decision.html"' in viii and 'href="volumes-ledger.html#volume-VIII"' in viii
              and "is not added to any volumes ledger" not in text, "")]
     return out
@@ -187,6 +206,8 @@ for label, pattern, target in REMOVALS:
     later = section(mutated, "volume-ix") or ""
     failed = {d for d, ok, _ in viii_wording(mutated) if not ok}
     in_removed = {d for d, nd in NEEDLE_OF.items() if removed and norm(nd) in plain(removed[0])}
+    if removed and 'href="volumes-viii-admissions-decision.html"' in removed[0]:
+        in_removed.add("2. the page links the Volume VIII admissions decision")
     check(f"2. negative: {label} removed from the Volume VIII section only (one match; Volume IX unchanged and still "
           "carrying that wording, which a slice to the end of the page would have accepted) fails that check",
           n == 1 and viii and later == section(page, "volume-ix") and norm(NEEDLE_OF[target]) in plain(later)
@@ -268,10 +289,162 @@ def names_viii(p):
     return "continuation_VIII" in text or SHA in text
 
 
-hits = [str(p.relative_to(ROOT)) for p in watched if str(p.relative_to(ROOT)) not in ALLOWED and names_viii(p)]
-check("4. no feed builder, step record, statement file or other ledger or data file names the Volume VIII file or hash",
-      not hits and any(str(p.relative_to(ROOT)) == "docs/volumes/ledger.json" for p in watched)
-      and any(str(p.relative_to(ROOT)) == "scripts/build_status.py" for p in watched), hits)
+# The Volume VIII admissions decision (docs/volumes-viii-admissions-decision.html) permits exactly these admission
+# records to bind the Volume VIII hash, each to its one selected part (its Source row, pinned here).
+APPROVED = {
+    "admissions/S118.md": '| Source | Volume VIII, section 21.4 ("A universal one-sided ideal-output comparison"), '
+                          'inequality (57), PDF page 58, printed page 58; no numbered ledger row (an unnumbered '
+                          f'display); PDF SHA-256 `{SHA}` |',
+    "admissions/S119.md": '| Source | Volume VIII, Lemma 46.1 ("A fixed readout resource forbids a joint exact zero"), '
+                          'its first sentence, PDF page 123, printed page 123; proof on PDF page 124, printed page 124 '
+                          f'(ledger id `VIII:46.1`); PDF SHA-256 `{SHA}` |',
+    "admissions/S120.md": '| Source | Volume VIII, section 42.2 ("The sum-of-squares identity"), identity (157), with '
+                          'the projector h^s of section 42.1, PDF page 112, printed page 112; no numbered ledger row '
+                          f'(an unnumbered display); PDF SHA-256 `{SHA}` |',
+}
+
+
+def text_names_viii(text):
+    return "continuation_VIII" in text or SHA in text
+
+
+def viii_rule_problems(texts, steps):
+    """Rule 4.1 over {relative path: text} of the watched files and the parsed steps.json."""
+    derived = {x["id"] for x in steps if "derivedFrom" in x}
+    out = []
+    for rel, text in sorted(texts.items()):
+        if rel in ALLOWED or not text_names_viii(text):
+            continue
+        if rel not in APPROVED:
+            out.append(f"{rel}: names the Volume VIII file or hash")
+            continue
+        rows = [l for l in text.splitlines() if l.startswith("| Source |")]
+        if rows != [APPROVED[rel]]:
+            out.append(f"{rel}: its Source rows are not exactly the pinned row")
+        if "continuation_VIII" in text or NAME in text:
+            out.append(f"{rel}: names the file name (the hash binds it)")
+        if rel.split("/")[-1][:-3] in derived:
+            out.append(f"{rel}: its step has a derivedFrom")
+    for rel in APPROVED:
+        if rel in texts and SHA not in texts[rel]:
+            out.append(f"{rel}: an approved record that exists does not name the hash")
+    return out
+
+
+watched_texts = {str(p.relative_to(ROOT)): p.read_bytes().decode("utf-8", errors="replace") for p in watched}
+steps_now = __import__("json").loads((ROOT / "steps.json").read_text())
+problems41 = viii_rule_problems(watched_texts, steps_now)
+check("4. no feed builder, step record, statement file or other ledger or data file names the Volume VIII file or hash, "
+      "except exactly the approved admission records, each bound to its part (the Volume VIII admissions decision)",
+      not problems41 and any(str(p.relative_to(ROOT)) == "docs/volumes/ledger.json" for p in watched)
+      and any(str(p.relative_to(ROOT)) == "scripts/build_status.py" for p in watched), problems41)
+existing_approved = sorted(r for r in APPROVED if r in watched_texts)
+check("4. the approved records that exist each name the hash and not the file name, and their steps have no derivedFrom",
+      all(SHA in watched_texts[r] and NAME not in watched_texts[r] for r in existing_approved)
+      and not any(r.split("/")[-1][:-3] in {x["id"] for x in steps_now if "derivedFrom" in x} for r in existing_approved),
+      existing_approved)
+# Negative controls for rule 4.1, on in-memory copies (nothing on disk changes).
+neg41 = []
+base = dict(watched_texts)
+some_rec = next(iter(existing_approved), None)
+if some_rec:
+    rec_text = base[some_rec]
+    neg41 = [
+        ("a fourth, unapproved record binds the Volume VIII hash", {**base, "admissions/S121.md": APPROVED[some_rec].replace("S1", "S1") + "\n"}, steps_now),
+        ("the I-VII record S117 names the Volume VIII hash", {**base, "admissions/S117.md": base.get("admissions/S117.md", "") + f"\n{SHA}\n"}, steps_now),
+        ("an approved record rebound to another part (section 33.3, page 90)",
+         {**base, some_rec: rec_text.replace(APPROVED[some_rec], "| Source | Volume VIII, section 33.3, PDF page 90, printed page 90; "
+                                             f"no numbered ledger row (an unnumbered display); PDF SHA-256 `{SHA}` |")}, steps_now),
+        ("an approved record with a second Source row", {**base, some_rec: rec_text + "\n" + APPROVED[some_rec] + "\n"}, steps_now),
+        ("an approved record naming the file name", {**base, some_rec: rec_text + f"\n{NAME}\n"}, steps_now),
+        ("an approved record that exists without the hash", {**base, some_rec: rec_text.replace(SHA, "0" * 64)}, steps_now),
+        ("an approved step gains a derivedFrom", base,
+         [dict(x, derivedFrom={"source": "research-volumes-I-VII"}) if f"admissions/{x['id']}.md" == some_rec else x for x in steps_now]),
+        ("steps.json names the Volume VIII hash", {**base, "steps.json": base["steps.json"] + SHA}, steps_now),
+        ("Statements.lean names the Volume VIII file", {**base, "QPCP/Statements.lean": base["QPCP/Statements.lean"] + NAME}, steps_now),
+    ]
+for label, texts, st in neg41:
+    check(f"4. negative (rule 4.1): {label} is refused", bool(viii_rule_problems(texts, st)))
+check("4. the negative controls of rule 4.1 ran (an approved record exists)", bool(neg41) or not existing_approved)
+
+# 4.2: the public sentences name exactly the approved records that exist (cumulative).
+LEDGER_PAGE = (ROOT / "docs" / "volumes-ledger.html").read_text()
+SENTENCES = (
+    ("volumes.html, the Volume VIII count-and-credit item",
+     r"Under the later Volume VIII admissions decision \(Dec 7, 2026, 5:30 PM SGT \(\+08:00\)\), (.+?) (is|are) admitted "
+     r"from it as founding steps by the maintainer", "page"),
+    ("volumes-ledger.html, the list item on Volume VIII rows",
+     r"Volume VIII rows have no machine-readable formal mapping; (.+?) (is|are) admitted from that file under the "
+     r"Volume VIII admissions decision", "ledger"),
+    ("volumes-ledger.html, the Volume VIII paragraph",
+     r"no row has a machine-readable formal mapping \((.+?) (is|are) admitted from this file under the admissions decision",
+     "ledger"))
+
+
+def site_list(ids):
+    ids = sorted(ids)
+    return ids[0] if len(ids) == 1 else ", ".join(ids[:-1]) + " and " + ids[-1]
+
+
+def public_problems(page_text, ledger_text, admitted):
+    """Every sentence names exactly `admitted` (a set of step ids), as the site writes lists, with is/are to match;
+    no sentence when nothing is admitted."""
+    out = []
+    texts = {"page": plain(section(page_text, "volume-viii") or ""), "ledger": plain(ledger_text)}
+    for label, pattern, where in SENTENCES:
+        found = re.findall(pattern, texts[where])
+        if not admitted:
+            if found:
+                out.append(f"{label}: a sentence names steps, but no approved record exists")
+            continue
+        if len(found) != 1:
+            out.append(f"{label}: {len(found)} sentences (want exactly one)")
+            continue
+        listed, verb = found[0]
+        ids = set(re.findall(r"\bS\d{3}\b", listed))
+        if ids != set(admitted) or listed != site_list(admitted) or verb != ("is" if len(admitted) == 1 else "are"):
+            out.append(f"{label}: names {listed!r} {verb}, want {site_list(admitted)!r}")
+    return out
+
+
+admitted_now = {r.split("/")[-1][:-3] for r in existing_approved}
+pp = public_problems(page, LEDGER_PAGE, admitted_now)
+check("4. the public sentences (volumes.html, and twice on volumes-ledger.html) name exactly the approved records that "
+      "exist, as the site writes lists: the list is cumulative", not pp, pp)
+
+
+def render(page_text, ledger_text, ids):
+    """The two pages with every public list set to `ids`, or with the three sentences removed (the pre-decision
+    wording) when `ids` is empty. Edits the HTML; the current list is the one the pages hold now."""
+    cur = site_list(admitted_now) + (" is" if len(admitted_now) == 1 else " are")
+    pg, ld = page_text, ledger_text
+    if ids:
+        new = site_list(ids) + (" is" if len(ids) == 1 else " are")
+        v = section(pg, "volume-viii") or ""
+        pg = pg.replace(v, re.sub(re.escape(cur).replace(r"\ ", r"\s+"), new, v), 1)
+        ld = re.sub(re.escape(cur).replace(r"\ ", r"\s+"), new, ld)
+        return pg, ld
+    pg = re.sub(r"\s+Under the later <a href=\"volumes-viii-admissions-decision\.html\">.*?its admission record\.", "", pg, count=1, flags=re.S)
+    ld = re.sub(r"Volume VIII rows have no machine-readable formal mapping;.*?not on a row\.",
+                "Volume VIII rows have no machine-readable formal mapping.", ld, count=1, flags=re.S)
+    ld = re.sub(r"\s*\(\S+(?:,\s+\S+)*\s+and\s+\S+\s+are\s+admitted from this file.*?in words\)|\s*\(\S+\s+is\s+admitted from this file.*?in words\)",
+                "", ld, count=1, flags=re.S)
+    return pg, ld
+
+
+if admitted_now:
+    seq = [set(), {"S118"}, {"S118", "S119"}, {"S118", "S119", "S120"}]
+    for st in seq:
+        pg, ld = render(page, LEDGER_PAGE, st)
+        check(f"4. sequential regression: {len(st)} admitted ({site_list(st) if st else 'none'}): the matching sentences pass",
+              not public_problems(pg, ld, st), public_problems(pg, ld, st))
+    for label, texts_ids, admitted in (
+            ("an earlier admitted step removed from the sentences (S118 dropped while three records exist)", {"S119", "S120"}, {"S118", "S119", "S120"}),
+            ("a step named without its record (S121)", {"S118", "S119", "S120", "S121"}, {"S118", "S119", "S120"}),
+            ("the sentences name all three while only one record exists", {"S118", "S119", "S120"}, {"S118"}),
+            ("only the current pull request's step is named (S120 alone, after S118 and S119)", {"S120"}, {"S118", "S119", "S120"})):
+        pg, ld = render(page, LEDGER_PAGE, texts_ids)
+        check(f"4. negative (rule 4.2): {label} is refused", bool(public_problems(pg, ld, admitted)))
 check("4. the permitted readers are exactly those: the generator names the file and hash; ledger-viii.json the hash",
       all((ROOT / f).is_file() for f in ALLOWED) and names_viii(ROOT / "scripts" / "volumes_ledger.py")
       and SHA in (ROOT / "docs" / "volumes" / "ledger-viii.json").read_text()
@@ -281,8 +454,9 @@ check("4. the PDF is not under QPCP/ or research/", not REL.startswith(("QPCP/",
 owner = re.search(r'owner:\s*"([^"]+)"', (ROOT / "docs" / "assets" / "site.js").read_text()).group(1)
 stem = re.match(r"[A-Za-z]+", owner).group(0)
 LD = (ROOT / "docs" / "volumes-viii-ledger-decision.html").read_text()
+AD = (ROOT / "docs" / "volumes-viii-admissions-decision.html").read_text()
 for name, text in (("volumes.html", page), ("volumes-viii-decision.html", decision_page),
-                   ("volumes-viii-ledger-decision.html", LD)):
+                   ("volumes-viii-ledger-decision.html", LD), ("volumes-viii-admissions-decision.html", AD)):
     visible = re.sub(r"<[^>]+>", " ", text)
     check(f"5. {name}: no maintainer account or name, no email address, no local home path",
           owner.lower() not in text.lower() and stem.lower() not in text.lower()
@@ -349,5 +523,49 @@ check("6. the ledger decision links both records, the PDF, both index files and 
       and 'chrome("volumes.html")' in LD and "step.html" not in LD)
 check("6. no draft locator survives: equations (53) and (57) are never placed on pages 57-58 together",
       not re.search(r"\(53\)[^.]*(?:pages?|pp\.) 57[–-]58", LDT + norm(re.sub(r"<[^>]+>", "", page))))
+
+# 7. The admissions decision
+import html as _html
+ADT = norm(_html.unescape(re.sub(r"<[^>]+>", " ", AD)))
+adt = re.search(r'id="decision-viii-admissions-datetime">([^<]*)<', AD)
+ainst = adt.group(1) if adt else ""
+check("7. the admissions decision instant is filled in: no blank, no placeholder, a date, a clock time and a zone with its UTC offset",
+      ainst.strip() != "" and not any(x in ainst for x in ("[", "]", "_", "to be filled", "TBD", "XX", "??"))
+      and re.fullmatch(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} (AM|PM) [A-Z]{3,4} \([+-]\d{2}:\d{2}\)", ainst) is not None, ainst)
+check("7. the instant is the maintainer's: Dec 7, 2026, 5:30 PM SGT (+08:00), and volumes.html gives the same instant",
+      ainst == "Dec 7, 2026, 5:30 PM SGT (+08:00)" and ainst in plain(viii), ainst)
+check("7. it shows the PDF's file name and hash, and links the PDF and the two earlier decisions; no step link",
+      f'id="admissions-decision-pdf-sha256">{SHA}<' in AD and f'href="volumes/{NAME}"' in AD
+      and 'href="volumes-viii-decision.html"' in AD and 'href="volumes-viii-ledger-decision.html"' in AD
+      and 'chrome("volumes.html")' in AD and "step.html" not in AD)
+check("7. no step id on the decision page (it permits items, not steps)", not re.search(r"\bS\d{3}\b", ADT),
+      re.findall(r"\bS\d{3}\b", ADT))
+for desc, needle in (
+        ("the decision-maker, by role", "Decision-maker: the project maintainer."),
+        ("it governs only later events", "It takes effect at that instant and governs only later events."),
+        ("the earlier decisions stay as dated history", "Both stay as published, as dated history."),
+        ("it admits none of them", "This decision admits none of them."),
+        ("prose provenance and no derivedFrom", "gives its provenance in prose in its admission record and has no derivedFrom"),
+        ("no validator expanded", "No validator is expanded."),
+        ("C57: inequality (57), its algebraic core", "its algebraic core (any 0 ≤ F ≤ 1, 0 ≤ W ≤ 1, R = 1 − F², β > 0) 58 / 58"),
+        ("C57: no numbered ledger row", "no numbered ledger row: (57) is an equation number in §21.4"),
+        ("C461: the first sentence only, statement and proof pages, row VIII:46.1",
+         "the weighted combinatorial-energy sentence is not included statement 123 / 123; proof 124 / 124 VIII:46.1"),
+        ("C157: no kernel equality, page 112", "It does not assert that the whole kernel equals the span of the two vectors. 112 / 112"),
+        ("C157: no numbered ledger row", "no numbered ledger row: (157) is an equation number in §42.2"),
+        ("records bind the hash, not the file name", "the full Volume VIII SHA-256 above (the record names the file by its hash, not by its file name)"),
+        ("C461 names VIII:46.1 and no other row", "for C461, the ledger id VIII:46.1, and no other Volume VIII ledger id"),
+        ("it admits nothing by itself", "It admits nothing by itself"),
+        ("outside the #160 route", "It does not adopt the contributed admission route of the #160 amendment"),
+        ("the ledger unchanged", "It does not change the Volume VIII ledger (121 rows), its grammar or its hash"),
+        ("no precedent", "sets no precedent for any other Volume VIII item or any other volume"),
+        ("no count or credit change", "It changes no count or credit rule."),
+        ("not a correctness decision", "It is not a decision about the correctness of the manuscript."),
+        ("the cumulative public-text rule",
+         "Every public-text list of admitted steps is cumulative: it names every step admitted under this decision so far, "
+         "never only those in the current pull request, and never an item that is only proposed or permitted.")):
+    check(f"7. the admissions decision says: {desc}", norm(needle) in ADT, needle)
+check("7. the earlier decisions are unchanged (the publication record's pin above; the ledger decision's needles in section 6)",
+      hashlib.sha256(decision.encode()).hexdigest() == PUBLISHED_SHA and inst == "Dec 3, 2026, 19:00 SGT (+08:00)")
 print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")
 sys.exit(1 if fails else 0)
