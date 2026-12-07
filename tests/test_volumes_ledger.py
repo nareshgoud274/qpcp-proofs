@@ -798,9 +798,12 @@ check("6. Volume VIII has its own heading, 'Volume VIII — separate continuatio
       and page.index('<section id="source-I-VII">') < page.index('<section id="source-VIII">'))
 viii_words = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", viii_html))
 check("6. the Volume VIII section links the overlap decision and says it records near-proofs and partial overlap",
-      'href="volumes-viii-decision.html"' in viii_html and "records near-proofs of the open steps S108 and S109 and partial "
-      "overlap with S043, S096 and S097" in viii_words and 'href="volumes-viii-ledger-decision.html"' in viii_html
-      and "VIII:21.1 is not VII:21.1" in viii_words)
+      'href="volumes-viii-decision.html"' in viii_html and "records near-proofs of S108 and S109, two steps that were "
+      "open at that decision (Dec 3, 2026), and partial overlap with S043, S096 and S097" in viii_words
+      and 'href="volumes-viii-ledger-decision.html"' in viii_html and "VIII:21.1 is not VII:21.1" in viii_words)
+check("6. the Volume VIII section does not call S108 or S109 open now: it dates them to the decision and links the map",
+      "the open steps S108" not in viii_words and "the open step S10" not in viii_words
+      and "Each step's current status is on the map" in viii_words and 'href="index.html#map"' in viii_html)
 check("6. the Volume VIII section links no step (no formal link) and no other PDF",
       "step.html" not in viii_html and "stepUrl" not in viii_html and "I_VII" not in viii_html
       and 'href="volumes/ledger-viii.json"' in viii_html and 'href="volumes/ledger-viii.csv"' in viii_html)
