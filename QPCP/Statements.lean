@@ -328,6 +328,8 @@ Volume batch 1 (S108 to S112) was requested 2026-12-02; see the section
 below.
 Volume batch 2a (S113 to S116) was requested 2026-12-06; see the same
 section.
+Volume batch 2b (S117 to S120) was requested 2026-12-07; see the same
+section.
 Maintainer-admitted statements; unproved; not reviewed by a specialist. Each
 has an admission record, `admissions/<id>.md`, with its elaborated form,
 hypotheses, degenerate cases, relationship to existing steps and to the pinned
@@ -676,5 +678,83 @@ def S116 : Prop :=
         let c : ℝ := Real.sqrt ((1 - b 0) * (1 - b (Fin.last (n + 1)))) *
           Real.sqrt (s 0 * s (Fin.last (n + 1))) * ∏ j : Fin n, s j.succ.castSucc
         (((c ^ 2 : ℝ) : ℂ) • (1 : Matrix ι ι ℂ) - X.conjTranspose * X).PosSemidef
+
+/-! ### Volume batch 2b
+
+Volume batch 2b (S117, S118, S119, S120) was requested 2026-12-07. S117 is from the
+same file as batch 2a (Volumes I to VII). S118, S119 and S120 are from Volume VIII,
+admitted under the Volume VIII admissions decision (Dec 7, 2026, 5:30 PM SGT): their
+admission records give the source in words, and they have no machine-readable
+derivation. Maintainer-admitted statements; unproved; not reviewed by a specialist.
+Each admission record grades how much of the argument is in print, with the proof
+pages and the repeated occurrences found, and says that the written mathematics is
+unverified. -/
+
+/-- Volumes VI, Lemma 7.2, algebraic core for normalized vectors: four Hermitian involutions
+that anticommute along the path 1 - 2 - 3 - 4 and commute otherwise satisfy
+`|⟨P₁⟩| + 2 |⟨P₂⟩| + 2 |⟨P₃⟩| + |⟨P₄⟩| ≤ 4` on every normalized vector. Pauli strings are
+not required, and the source's "every state" (density matrices) is not stated. -/
+def S117 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (P₁ P₂ P₃ P₄ : Matrix ι ι ℂ) (ψ : ι → ℂ),
+    P₁.IsHermitian → P₂.IsHermitian → P₃.IsHermitian → P₄.IsHermitian →
+    P₁ * P₁ = 1 → P₂ * P₂ = 1 → P₃ * P₃ = 1 → P₄ * P₄ = 1 →
+    P₁ * P₂ = -(P₂ * P₁) → P₂ * P₃ = -(P₃ * P₂) → P₃ * P₄ = -(P₄ * P₃) →
+    P₁ * P₃ = P₃ * P₁ → P₁ * P₄ = P₄ * P₁ → P₂ * P₄ = P₄ * P₂ →
+    IsStateOn ψ →
+      |energyOn P₁ ψ| + 2 * |energyOn P₂ ψ| + 2 * |energyOn P₃ ψ| + |energyOn P₄ ψ| ≤ 4
+
+open scoped ComplexOrder in
+/-- Volume VIII, section 21.4, inequality (57), algebraic core: for `0 ≤ F ≤ 1`,
+`0 ≤ W ≤ 1` and `β > 0`, with `R = 1 - F²`: `F W F + β R ≥ (β / (1 + β)) W`.
+No commutation of `F` and `W` is assumed. Its projector instance (`F = P`, `W = A`) is an
+ingredient of S108; this is the general, non-projector form. -/
+def S118 : Prop :=
+  ∀ (ι : Type) [Fintype ι] [DecidableEq ι] (F W : Matrix ι ι ℂ) (β : ℝ),
+    F.PosSemidef → (1 - F).PosSemidef → W.PosSemidef → (1 - W).PosSemidef → 0 < β →
+      (F * W * F + (β : ℂ) • (1 - F * F) - ((β / (1 + β) : ℝ) : ℂ) • W).PosSemidef
+
+/-- Volume VIII, Lemma 46.1, first sentence: let `J` be an isometry (`Jᴴ J = 1`), `B` an
+orthogonal projector with `Jᴴ B J = β • 1` and `β > 0`, and `L` invertible (`IsUnit L`,
+not unitarity) with `L B = B L`. If `h` is the orthogonal projector whose kernel is the
+range of `L J`, then `ker h ⊓ ker B = ⊥`. The second sentence (combinatorial energy) is not stated. -/
+def S119 : Prop :=
+  ∀ (ι κ : Type) [Fintype ι] [DecidableEq ι] [Fintype κ] [DecidableEq κ]
+    (J : Matrix κ ι ℂ) (B L h : Matrix κ κ ℂ) (β : ℝ),
+    J.conjTranspose * J = 1 →
+    IsStarProjection B → J.conjTranspose * B * J = (β : ℂ) • (1 : Matrix ι ι ℂ) → 0 < β →
+    IsUnit L → L * B = B * L →
+    IsStarProjection h → LinearMap.ker h.mulVecLin = LinearMap.range (L * J).mulVecLin →
+      LinearMap.ker h.mulVecLin ⊓ LinearMap.ker B.mulVecLin = ⊥
+
+/-- Volume VIII, section 42.2, identity (157), with the two-qubit projector written inline
+from the orthonormal range basis the source gives on page 112: for `0 < δ ≤ 1` and
+`s = ±1`, with `A_δ = |0⟩⟨1| + δ² |1⟩⟨0|` and
+`h = w₁ w₁ᴴ / (1 + δ⁴) + w₂ w₂ᴴ / 2`, `w₁ = δ² |00⟩ - s |11⟩`, `w₂ = |01⟩ - s |10⟩`:
+`h` is an orthogonal projector, it annihilates `φ₊ ⊗ φ_s` and `φ₋ ⊗ φ_{-s}`
+(unnormalized `φ_± = |0⟩ ± δ |1⟩`), and
+`h = (A_δ ⊗ 1 - s 1 ⊗ A_δ)ᴴ (A_δ ⊗ 1 - s 1 ⊗ A_δ) / (2 (1 + δ⁴))`. Index order: the
+first factor of `Fin 2 × Fin 2` is qubit `i`. That the kernel of `h` equals the span of the two
+vectors is not stated. -/
+def S120 : Prop :=
+  ∀ (δ s : ℝ), 0 < δ → δ ≤ 1 → (s = 1 ∨ s = -1) →
+    let Aδ : Matrix (Fin 2) (Fin 2) ℂ := !![0, 1; ((δ ^ 2 : ℝ) : ℂ), 0]
+    let M : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
+      Matrix.kroneckerMap (· * ·) Aδ (1 : Matrix (Fin 2) (Fin 2) ℂ) -
+        (s : ℂ) • Matrix.kroneckerMap (· * ·) (1 : Matrix (Fin 2) (Fin 2) ℂ) Aδ
+    let w₁ : Fin 2 × Fin 2 → ℂ := fun x =>
+      if x = (0, 0) then ((δ ^ 2 : ℝ) : ℂ) else if x = (1, 1) then -(s : ℂ) else 0
+    let w₂ : Fin 2 × Fin 2 → ℂ := fun x =>
+      if x = (0, 1) then 1 else if x = (1, 0) then -(s : ℂ) else 0
+    let h : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
+      (((1 + δ ^ 4)⁻¹ : ℝ) : ℂ) • Matrix.vecMulVec w₁ (star w₁) +
+        ((2⁻¹ : ℝ) : ℂ) • Matrix.vecMulVec w₂ (star w₂)
+    let φp : Fin 2 → ℂ := ![1, (δ : ℂ)]
+    let φm : Fin 2 → ℂ := ![1, -(δ : ℂ)]
+    let φs : Fin 2 → ℂ := if s = 1 then φp else φm
+    let φms : Fin 2 → ℂ := if s = 1 then φm else φp
+    IsStarProjection h ∧
+      h.mulVec (fun x => φp x.1 * φs x.2) = 0 ∧
+      h.mulVec (fun x => φm x.1 * φms x.2) = 0 ∧
+      h = (((2 * (1 + δ ^ 4))⁻¹ : ℝ) : ℂ) • (M.conjTranspose * M)
 
 end QPCP.Statement

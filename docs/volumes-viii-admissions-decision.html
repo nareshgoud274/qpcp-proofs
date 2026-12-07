@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintainer decision: Volume VIII admissions · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Maintainer decision: permission for selected future founding admissions from Volume VIII</h1>
+  <p class="small sans muted">It applies to exactly one file:
+    <a href="volumes/quantum_pcp_continuation_VIII_openai_agents.pdf">quantum_pcp_continuation_VIII_openai_agents.pdf</a>,
+    SHA-256 <span class="mono" id="admissions-decision-pdf-sha256">fbae2dcce6a0600b845e02cd4fce8d9fa8bc356621265ba50f65a031ed28c35b</span>.
+    In this file the PDF page and the printed page are equal.</p>
+
+  <blockquote id="decision">
+    <p>Maintainer decision, <span id="decision-viii-admissions-datetime">Dec 7, 2026, 5:30 PM SGT (+08:00)</span>.
+      Decision-maker: the project maintainer. It takes effect at that instant and governs only later events. It does
+      not rewrite the <a href="volumes-viii-decision.html">Volume VIII publication decision</a> (Dec 3, 2026, 3:00 PM
+      SGT (+08:00)) or the <a href="volumes-viii-ledger-decision.html">Volume VIII ledger decision</a> (Dec 3, 2026,
+      19:00 SGT (+08:00)). Both stay as published, as dated history.</p>
+  </blockquote>
+
+  <h2 id="permits">What it permits</h2>
+  <p>Three selected items of "Quantum PCP continuation, Volume VIII" may, later, each be admitted as a founding step.
+    This decision admits none of them. Each needs its own admission: the maintainer's decision on an exact admission
+    record, the trusted export, and definition review where one applies, through the ordinary founding route. A step
+    admitted under this decision gives its provenance <b>in prose</b> in its admission record and has
+    <b>no derivedFrom</b>. That optional field, its validator, its Volumes I–VII source, hash and item grammar stay as
+    they are. No validator is expanded. A later, reviewed schema expansion would be a separate decision; this one does
+    not authorize it.</p>
+
+  <table class="sans small" id="items">
+    <thead><tr><th>Item</th><th>Section</th><th>Selected part</th><th>Pages (PDF / printed)</th><th>Ledger row</th>
+      <th>Relation</th><th>Kind</th><th>Proof in print</th></tr></thead>
+    <tbody>
+      <tr id="item-c57"><td>C57</td><td>§21.4 "A universal one-sided ideal-output comparison"</td>
+        <td>inequality (57), B̃<sub>t</sub> ≥ (β/(1+β))W; its algebraic core (any 0 ≤ F ≤ 1, 0 ≤ W ≤ 1,
+          R = 1 − F², β &gt; 0)</td><td>58 / 58</td>
+        <td>no numbered ledger row: (57) is an equation number in §21.4, not a numbered theorem, lemma, proposition
+          or corollary</td><td>core inequality</td><td>library application</td><td>full (the per-vector argument,
+          page 58)</td></tr>
+      <tr id="item-c461"><td>C461</td><td>§46, Lemma 46.1 "A fixed readout resource forbids a joint exact zero"</td>
+        <td>its first sentence only (ker h ∩ ker B = {0}); the weighted combinatorial-energy sentence is not
+          included</td><td>statement 123 / 123; proof 124 / 124</td><td>VIII:46.1</td>
+        <td>full statement of the first sentence</td><td>library application</td><td>full (page 124)</td></tr>
+      <tr id="item-c157"><td>C157</td><td>§42.2 "The sum-of-squares identity"</td>
+        <td>identity (157), with the orthogonal projector h<sup>s</sup> of §42.1 written from its printed range
+          basis; the projector, its two kernel vectors and the displayed identity. It does not assert that the whole
+          kernel equals the span of the two vectors.</td><td>112 / 112</td>
+        <td>no numbered ledger row: (157) is an equation number in §42.2, not a numbered result</td>
+        <td>full statement of the display</td><td>exercise</td><td>partial (the identity, the basis and the method
+          are printed; the parity blocks are not)</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="records">What each admission record must bind</h2>
+  <ul>
+    <li>the full Volume VIII SHA-256 above (the record names the file by its hash, not by its file name);</li>
+    <li>the section, the display or lemma, the selected part, the relation, the PDF page and the printed page;</li>
+    <li>for C57 and C157, the words "no numbered ledger row"; no nearby row is named as the source or as a ledger id,
+      and a neighbouring numbered result may be described in words as context only;</li>
+    <li>for C461, the ledger id VIII:46.1, and no other Volume VIII ledger id;</li>
+    <li>every source hypothesis and every scope change, one by one; the empty and zero cases, each classed as a false
+      extension, inconsistent premises, true but trivial, or substantive;</li>
+    <li>the proof-in-print grade (full, near or partial) with its proof pages and any repeated occurrence;</li>
+    <li>that the written mathematics is unverified;</li>
+    <li>that no novelty or priority is claimed.</li>
+  </ul>
+  <p>The absence of a machine-readable mapping is not the absence of a source derivation. A step admitted under this
+    decision is derived from Volume VIII, and its record says so. Each record also states the item's relationship to
+    existing steps.</p>
+
+  <h2 id="does-not">What it does not do</h2>
+  <ul>
+    <li>It admits nothing by itself, and it does not say that any of the three is or will be admitted.</li>
+    <li>It does not adopt the contributed admission route of the #160 amendment and uses none of that route's ten
+      proposals. Founding admissions stay maintainer-admitted and outside that route.</li>
+    <li>It does not change the Volume VIII ledger (121 rows), its grammar or its hash, attaches no unnumbered display
+      to a numbered row, and adds no formal line to any row.</li>
+    <li>It applies to these three items only and sets no precedent for any other Volume VIII item or any other volume.
+      It is not a general provenance escape for contributed statements: absent derivedFrom is allowed here only under
+      this explicit founding exception.</li>
+    <li>It changes no count or credit rule. An admitted item is counted by its admission kind like every founding
+      admission. Proof credit follows the Lean proof that passes verification, and attribution never changes because
+      of the volume.</li>
+    <li>It is not a decision about the correctness of the manuscript.</li>
+  </ul>
+
+  <h2 id="public-text">Public text</h2>
+  <p>No public page says that any of these items is admitted until it is. The pull request that admits the first of
+    them also publishes this decision and updates the present-tense text. Every public-text list of admitted steps is
+    cumulative: it names every step admitted under this decision so far, never only those in the current pull
+    request, and never an item that is only proposed or permitted. Every admission pull request updates all affected
+    public sentences in the same commit as its records.</p>
+
+  <p><a href="volumes.html#volume-viii">Back to the Research volumes page</a></p>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>window.QPCP.chrome("volumes.html");</script>
+</body>
+</html>
