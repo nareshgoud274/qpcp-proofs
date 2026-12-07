@@ -626,7 +626,16 @@ proof text, ever.
   navigation ledger (`docs/volumes/ledger-viii.json`, the same script, its
   own hash and id grammar, no formal mapping) under its own decision
   (`docs/volumes-viii-ledger-decision.html`); `derivedFrom` still names only
-  the Volumes I–VII file.
+  the Volumes I–VII file. Under the Volume VIII admissions decision
+  (`docs/volumes-viii-admissions-decision.html`), exactly three selected
+  Volume VIII items (inequality (57) of §21.4, the first sentence of Lemma
+  46.1, identity (157) of §42.2) may be admitted as founding steps with prose
+  provenance: no `derivedFrom`, and an admission record that binds the Volume
+  VIII SHA-256, the section, display, part, PDF and printed pages and, where
+  true, "no numbered ledger row". `tests/test_volume_viii.py` (section 4) and
+  `tests/test_volumes_ledger.py` (check 7) allow exactly those records, each
+  bound to its part. Every public list of the steps admitted under it is
+  cumulative.
 - Issues come from `python3 scripts/create_issues.py` after the merge, never
   before (an issue invites claims on a statement that is not on main), and not
   through the contributed `L<issue>` proposal route.
