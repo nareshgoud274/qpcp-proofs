@@ -61,7 +61,9 @@ UNCHANGED = {
     "docs/volumes/ledger.json": "f70ed5f82b0f2db0b7af1d83735d0f84d946d466aea293e0eaddb32c66daaeb6",
     "docs/volumes/ledger-viii.csv": "1902a804d0d0d91f99675effae2d8ffe7df761c7fe224a87a1db1553b00c9943",
     "docs/volumes/ledger-viii.json": "ddb66818fbe36d5a132c16176f49ccc7df8e07318e48d3353ceb21295ef047ed",
-    "docs/volumes-ledger.html": "6b803bcb6c9f93c59855b70659438411372ef3b97cb197f45594b6abdc2403d6",
+    # Re-pinned deliberately by the ledger wording follow-up: only the Volume VIII paragraph's S108/S109 sentence
+    # changed (no longer "the open steps"; dated to the publication decision, with a link to the map).
+    "docs/volumes-ledger.html": "f806665fb66b886c9ac6abe85dacffc60661443a51d9ffc95763f6abedc52813",
     "docs/volumes-viii-ledger-decision.html": "a3168787f925060b270a4b83da86d356a9c284287742cb297b32602f135ba76e",
     "docs/volumes/questions.json": "1e2d2852c9466069090762e93bd1c8c2ec74e30dd2733ca3f6d599b53259f86d",
     "docs/volumes-questions.html": "28ed6d77c2a1f34c2ca27d589438e8912f3f90b050f9c52ed97c1c4ac989582e",
