@@ -293,14 +293,14 @@ def names_viii(p):
 # records to bind the Volume VIII hash, each to its one selected part (its Source row, pinned here).
 APPROVED = {
     "admissions/S118.md": '| Source | Volume VIII, section 21.4 ("A universal one-sided ideal-output comparison"), '
-                          'inequality (57), PDF page 58, printed page 58; no numbered ledger row (an unnumbered '
-                          f'display); PDF SHA-256 `{SHA}` |',
+                          'inequality (57), PDF page 58, printed page 58; no numbered ledger row (an equation-numbered '
+                          f'display, not a numbered assertion); PDF SHA-256 `{SHA}` |',
     "admissions/S119.md": '| Source | Volume VIII, Lemma 46.1 ("A fixed readout resource forbids a joint exact zero"), '
                           'its first sentence, PDF page 123, printed page 123; proof on PDF page 124, printed page 124 '
                           f'(ledger id `VIII:46.1`); PDF SHA-256 `{SHA}` |',
     "admissions/S120.md": '| Source | Volume VIII, section 42.2 ("The sum-of-squares identity"), identity (157), with '
                           'the projector h^s of section 42.1, PDF page 112, printed page 112; no numbered ledger row '
-                          f'(an unnumbered display); PDF SHA-256 `{SHA}` |',
+                          f'(an equation-numbered display, not a numbered assertion); PDF SHA-256 `{SHA}` |',
 }
 
 
