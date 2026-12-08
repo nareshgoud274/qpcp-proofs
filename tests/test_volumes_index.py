@@ -5,7 +5,7 @@ volume, in order, with titles, page counts and links only.
   1. There is exactly one block (<nav id="volumes-index">), after the page heading and before the Volumes I–VII
      download link and every volume section.
   2. It lists exactly the published PDFs: the set of docs/volumes/*.pdf that Git tracks (git ls-files) equals
-     the set the block links, one item each, in the order I–VII, VIII, IX, XI, XII, XIII.
+     the set the block links, one item each, in the order I–VII, VIII, IX, XI, XII, XIII, XV, XVI.
   3. Every link resolves: each PDF link to a tracked file; each section link to an id on this page (the volume
      sections, or the I–VII status paragraph beside its download); each decision link to an existing decision
      page that links back to this page.
@@ -13,12 +13,14 @@ volume, in order, with titles, page counts and links only.
      own bytes (the /Count of its root /Pages object), and equals the count in that volume's own download link
      further down the page.
   5. The volume sections below appear in the same order as the block.
-  6. Nothing but titles, page counts and links: the block's text, tags removed, is exactly "Published volumes"
-     followed by one "Volume(s) N: PDF, P pages · section · decision" item per volume, and no word that would
-     make a claim (proved, verified, reviewed, overlap, credit, step and the like) appears in it.
+  6. Nothing but titles, page counts, links and one marker: the block's text, tags removed, is exactly
+     "Published volumes" followed by one "Volume(s) N: PDF, P pages · section · decision" item per volume, where
+     a volume published as a working draft (Volume XV) carries " · working draft" after its page count and no
+     other item does, and no word that would make a claim (proved, verified, reviewed, overlap, credit, step and
+     the like) appears in it.
   Negative cases, on copies of the page text and with a fake tracked-file list: a dropped item, an extra item
-  for an untracked file, a wrong page count, a claim word, a broken anchor, a broken decision link and a
-  reordered list must each fail.
+  for an untracked file, a wrong page count, a claim word, a broken anchor, a broken decision link, a reordered
+  list, a dropped or misplaced "working draft" marker and any other marker must each fail.
 """
 import re
 import subprocess
@@ -34,7 +36,12 @@ VOLUMES = (
     ("Volume XI", "quantum_pcp_continuation_XI_codex_agents.pdf", 178, "volume-xi", "volumes-xi-decision.html"),
     ("Volume XII", "quantum_pcp_continuation_XII.pdf", 10, "volume-xii", "volumes-xii-decision.html"),
     ("Volume XIII", "quantum_pcp_continuation_XIII.pdf", 270, "volume-xiii", "volumes-xiii-decision.html"),
+    ("Volume XV", "quantum_pcp_continuation_XV_recovered_working.pdf", 132, "volume-xv", "volumes-xv-decision.html"),
+    ("Volume XVI", "quantum_pcp_continuation_XVI_final.pdf", 165, "volume-xvi", "volumes-xvi-decision.html"),
 )
+# The one marker the block may carry, and the volumes that carry it (each a working draft by its own account).
+MARKER = "working draft"
+MARKED = {"Volume XV"}
 CLAIM_WORDS = re.compile(r"prov|verif|review|overlap|credit|step|lean|check|endors|unresolved|refut|near|partial|"
                          r"proof|ledger|count|status|exception|sha|hash", re.I)
 fails = 0
@@ -67,7 +74,7 @@ def block_of(page):
     return blocks
 
 
-ITEM = re.compile(r'<li>([^<:]+): <a href="volumes/([^"]+)">PDF</a>, (\d+) pages · <a href="#([^"]+)">section</a> · '
+ITEM = re.compile(r'<li>([^<:]+): <a href="volumes/([^"]+)">PDF</a>, (\d+) pages · (?:(working draft) · )?<a href="#([^"]+)">section</a> · '
                   r'<a href="([^"#/]+\.html)">decision</a></li>')
 
 
@@ -92,10 +99,12 @@ def index_checks(page, tracked):
     linked = [i[1] for i in items]
     out.append(("2. the block links exactly the tracked PDFs, one item each",
                 set(linked) == tracked and len(linked) == len(set(linked)), (sorted(linked), sorted(tracked))))
-    out.append(("2. in the order I–VII, VIII, IX, XI, XII, XIII, with those titles",
+    out.append(("2. in the order I–VII, VIII, IX, XI, XII, XIII, XV, XVI, with those titles",
                 [(i[0], i[1]) for i in items] == [(v[0], v[1]) for v in VOLUMES], [(i[0], i[1]) for i in items]))
     by_name = {v[1]: v for v in VOLUMES}
-    for title, name, pages, anchor, dec in items:
+    out.append(("6. the working-draft marker is on exactly the marked volumes",
+                {i[0] for i in items if i[3]} == MARKED, sorted(i[0] for i in items if i[3])))
+    for title, name, pages, _marker, anchor, dec in items:
         v = by_name.get(name)
         out.append((f"3. {title}: the PDF link resolves to a tracked file", name in tracked and (ROOT / "docs" / "volumes" / name).is_file(), name))
         out.append((f"3. {title}: the section link resolves to an id on this page", f'id="{anchor}"' in page and (v is None or anchor == v[3]), anchor))
@@ -112,7 +121,8 @@ def index_checks(page, tracked):
     out.append(("5. the volume sections appear in the same order as the block, after the I–VII part",
                 all(p >= 0 for p in pos) and pos == sorted(pos) and page.index('id="download-status"') < pos[0], pos))
     text = plain(block)
-    expected = "Published volumes " + " ".join(f"{t}: PDF, {p} pages · section · decision" for t, _, p, _, _ in VOLUMES)
+    expected = "Published volumes " + " ".join(
+        f"{t}: PDF, {p} pages · {MARKER + ' · ' if t in MARKED else ''}section · decision" for t, _, p, _, _ in VOLUMES)
     out.append(("6. the block's text is exactly titles, page counts and link labels", text == expected, text))
     out.append(("6. no claim word appears in the block", not CLAIM_WORDS.search(text), CLAIM_WORDS.search(text) and CLAIM_WORDS.search(text).group(0)))
     return out
@@ -120,7 +130,7 @@ def index_checks(page, tracked):
 
 page = (ROOT / "docs" / "volumes.html").read_text()
 tracked = tracked_pdfs()
-check("0. the tracked PDFs are the six published files", tracked == {v[1] for v in VOLUMES}, sorted(tracked))
+check("0. the tracked PDFs are the eight published files", tracked == {v[1] for v in VOLUMES}, sorted(tracked))
 for desc, okay, detail in index_checks(page, tracked):
     check(desc, okay, detail)
 
@@ -146,6 +156,9 @@ if block and len(items) == len(VOLUMES):
     negative("a reordered list", page.replace(items[3] + items[4], items[4] + items[3], 1))
     negative("the block moved below the volume sections", page.replace(block, "", 1).replace("</main>", block + "</main>", 1))
     negative("a second block", page.replace(block, block + "\n" + block, 1))
+    negative("the working-draft marker dropped", page.replace(items[6], items[6].replace(" · working draft", "", 1), 1))
+    negative("the working-draft marker on another volume", page.replace(items[5], items[5].replace("270 pages · ", "270 pages · working draft · ", 1), 1))
+    negative("another marker in place of it", page.replace(items[6], items[6].replace("working draft", "final", 1), 1))
 else:
     check("negative cases could run (the block has one item per volume)", False, len(items))
 print(f"{'FAILED' if fails else 'passed'}: {fails} failure(s)")

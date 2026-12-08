@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintainer decision: Volume XVI · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Maintainer decision: Volume XVI</h1>
+  <p class="small sans" id="draft-status"><b>Draft, confirmed by merging.</b> This record was prepared for the project
+    maintainer. The maintainer confirms it by merging the pull request that adds it to main; before that merge it is
+    not a decision. The decision instant below is the maintainer's; it is not backdated.</p>
+  <p class="small sans" id="prior-exposure">This file was already readable through the public pull request that adds it,
+    before the site merge. The decision records when the maintainer decided and when the site publishes it; it is not the
+    file's first public exposure.</p>
+  <p class="small sans muted">It applies to exactly one file:
+    <a href="volumes/quantum_pcp_continuation_XVI_final.pdf">quantum_pcp_continuation_XVI_final.pdf</a>
+    (165 pages, 1,611,498 bytes), SHA-256
+    <span class="mono" id="decision-xvi-sha256">46b1af11e0f9680092bdbd9c0209a6d6f1cacad97eaaab535950bd8f1115d11f</span>.</p>
+
+  <blockquote id="decision">
+    <p>Maintainer decision, <span id="decision-xvi-datetime">Dec 6, 2026, 8:30 AM SGT (+08:00)</span>.
+      Decision-maker: the project maintainer. I am publishing "Quantum PCP continuation, Volume XVI"
+      (quantum_pcp_continuation_XVI_final.pdf, SHA-256
+      46b1af11e0f9680092bdbd9c0209a6d6f1cacad97eaaab535950bd8f1115d11f) as an unreviewed archival snapshot, as an
+      exception, knowing that the internal overlap review found a near-proof by routine adaptation and assembly of one
+      of the four steps open at main 96aff44 (S113; PDF page 89, printed 88, with PDF pages 127–128, printed 126–127,
+      supporting) and no partial overlap. The exception is restricted to these exact bytes and sets no precedent for
+      any later file, including a revised version of this one.</p>
+  </blockquote>
+
+  <h2>The file and its status</h2>
+  <ul>
+    <li><b>Internally generated research manuscript.</b> The PDF's Author field says ‘Agents operated from Codex’. Its
+      embedded Content Credentials name ChatGPT and gpt-6-chat-pro, with a certificate naming OpenAI OpCo, LLC; those
+      credentials have not been cryptographically validated. Maintainer provenance is declared, not independently
+      authenticated. It is not an OpenAI publication or endorsement, and has not been reviewed by a specialist.</li>
+    <li id="decision-xvi-status"><b>Archival and unreviewed.</b> Its written arguments are not machine-checked. Its own
+      status line (cover page): “Completed research interval. 6 December 2026, 01:50:23–07:50:35 Singapore time.” Its
+      statement that “Nineteen distinct specialist agents worked in rotating waves with a coordinating agent” is the
+      manuscript's own account of how it was produced; it has not been verified here, and those agents' work is not a
+      specialist review.</li>
+    <li id="decision-xvi-relation"><b>Its declared relationship to Volume XV.</b> The report calls Volume XV “the
+      recovered baseline for this work” (PDF page 2, printed 1). That is the report's own account; it does not
+      recertify Volume XV's proofs or establish independent authorship or review.</li>
+    <li><b>Its claims about others' work are its own.</b> What the report says about published constructions and
+      results by named researchers is the document's own reading; those claims have not been reviewed here, and this
+      decision does not adopt them.</li>
+  </ul>
+
+  <h2>Overlap with the open steps</h2>
+  <p>From an internal agent overlap review of this file (not a specialist review and not a mathematical validation),
+    against the four steps open at main 96aff44 (S113, S114, S115 and S116). Page numbers are the PDF's; the cover is
+    unnumbered, and from PDF page 2 on the printed page number is the PDF page minus 1. No passage was located that
+    states and proves an open step in full as formalised.</p>
+  <ul>
+    <li><b>Near-proof.</b> <b>S113</b>, a near-proof by routine adaptation and assembly (PDF page 89, printed 88, with
+      PDF pages 127–128, printed 126–127, supporting). Page 89 takes one chain of Pauli checks, pairs them into
+      anticommuting pairs, asserts that each pair's two projectors sum to at least (1 − 1/√2) times the identity, and
+      adds the pair bounds, which may share qubits, into the normalized bound the step states. Page 127 squares a sum of
+      anticommuting Paulis inside a proof, and page 128 drops the other terms by positivity. Applied to any Hermitian
+      involutions and any list of disjoint anticommuting pairs, these give the step; the proof of the pair bound,
+      the passage from Paulis to involutions, the unpaired terms, the empty list and the passage to the infimum are
+      routine steps the report does not write out. The report does not print the statement for general involutions
+      and pairs, and it asserts the pair bound rather than proving it. The near-proof is not a checked proof.</li>
+    <li><b>Partial overlap.</b> None located.</li>
+    <li><b>Related material.</b> S114: PDF pages 26–27, printed 25–26, prove a comparison under a different parent
+      hypothesis, with a bound of another form; PDF pages 85 and 150, printed 84 and 149, compute the same square-root
+      bound for two specific examples.</li>
+    <li><b>No direct proof located.</b> S115 and S116.</li>
+    <li><b>Restatements of proved steps.</b> Passages that restate or use steps already proved at main 96aff44 were
+      noted but not graded as exposure.</li>
+  </ul>
+  <p><b>Limits of the audit.</b> It was a focused audit: all 165 pages were extracted and searched, and the relevant
+    statement and proof passages were read, but the report was not reviewed line by line. Its opening chapter and the
+    passages relevant to the open steps were read in full; most of its chapters on syndrome correction, codes and
+    interactive proofs were searched rather than read. Formulas were checked against page renders only on PDF pages 1,
+    2, 26, 85, 89, 104, 127, 128 and 163. It makes no universal claim that no other informal argument in the report
+    could help an open step. Steps proved before main 96aff44 were not graded. The grades are those at main 96aff44;
+    if a step is proved later, it keeps its exposure at that snapshot.</p>
+
+  <h2>What stays the same</h2>
+  <ul>
+    <li>All verification, admission, definition sign-off, lane, cap (the five-note and fifteen-map-entry caps), count
+      and provenance rules are unchanged, and so is every check requirement.</li>
+    <li>Publication creates no map entry, idea note, lane slot, builder eligibility, reviewed status, founding step,
+      proof count or credit. The file stays outside every proof count and every credit total, and is not added to
+      any volumes ledger.</li>
+    <li>The earlier volumes and their decisions are unchanged; each decision applies to its own hash only.</li>
+  </ul>
+
+  <h2 id="provenance-credit">Proof credit</h2>
+  <p>Formal proof credit for every step, including S113, follows the verified Lean proof: it goes to the contributor
+    whose Lean proof passes the ordinary verification route, as for every step. The report receives no proof badge, and
+    attribution is never changed because of a paper's title. A contributor's declared use of a source is recorded as
+    declared; no one guesses what a contributor read. The independence of this report from any earlier work has not
+    been established, and none is inferred. The near-proof finding for S113 changes no contributor's credit.</p>
+
+  <p><a href="volumes.html#volume-xvi">Back to the Research volumes page</a></p>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>window.QPCP.chrome("volumes.html");</script>
+</body>
+</html>

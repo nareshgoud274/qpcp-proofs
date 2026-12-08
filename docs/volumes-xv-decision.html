@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintainer decision: Volume XV · qpcp-proofs</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+<main class="wrap">
+  <h1>Maintainer decision: Volume XV</h1>
+  <p class="small sans" id="draft-status"><b>Draft, confirmed by merging.</b> This record was prepared for the project
+    maintainer. The maintainer confirms it by merging the pull request that adds it to main; before that merge it is
+    not a decision. The decision instant below is the maintainer's; it is not backdated.</p>
+  <p class="small sans" id="prior-exposure">This file was already readable through the public pull request that adds it,
+    before the site merge. The decision records when the maintainer decided and when the site publishes it; it is not the
+    file's first public exposure.</p>
+  <p class="small sans muted">It applies to exactly one file:
+    <a href="volumes/quantum_pcp_continuation_XV_recovered_working.pdf">quantum_pcp_continuation_XV_recovered_working.pdf</a>
+    (132 pages, 998,553 bytes), SHA-256
+    <span class="mono" id="decision-xv-sha256">514af234874f8acc6ae918cffd2218ad2773a8e1668f74aae95a063ab756a8b9</span>.</p>
+
+  <blockquote id="decision">
+    <p>Maintainer decision, <span id="decision-xv-datetime">Dec 6, 2026, 2:00 AM SGT (+08:00)</span>.
+      Decision-maker: the project maintainer. I am publishing "Quantum PCP continuation, Volume XV", a working research
+      manuscript (quantum_pcp_continuation_XV_recovered_working.pdf, SHA-256
+      514af234874f8acc6ae918cffd2218ad2773a8e1668f74aae95a063ab756a8b9), as an unreviewed archival snapshot, as an
+      exception, knowing that the internal overlap review found a near-proof by routine adaptation and assembly of one
+      of the four steps open at main 96aff44 (S114; PDF pages 20–21 and 57–58, printed 19–20 and 56–57) and no partial
+      overlap. The exception is restricted to these exact bytes and sets no precedent for any later file, including a
+      revised version of this one.</p>
+  </blockquote>
+
+  <h2>The file and its status</h2>
+  <ul>
+    <li><b>Internally generated working research manuscript.</b> The PDF's Author field says ‘Agents operated from
+      Codex’. Its embedded Content Credentials name ChatGPT and gpt-6-chat-pro, with a certificate naming OpenAI OpCo,
+      LLC; those credentials have not been cryptographically validated. Maintainer provenance is declared, not
+      independently authenticated. It is not an OpenAI publication or endorsement, and has not been reviewed by a
+      specialist.</li>
+    <li id="decision-xv-status"><b>A working draft, archival and unreviewed.</b> Its written arguments are not
+      machine-checked. Its cover says: “The final execution record and assessment will be recorded after that interval.
+      The present mathematical packets are undergoing independent internal review.” The words “internal review” are the
+      document's own. That final record and assessment are not part of this file.</li>
+    <li id="decision-xv-relation"><b>No later version is published here.</b> Volume XVI calls it “the recovered
+      baseline” (PDF page 2, printed 1). That is Volume XVI's own account; it does not recertify Volume XV's proofs or
+      establish independent authorship or review.</li>
+    <li><b>Its claims about others' work are its own.</b> What the manuscript says about published constructions and
+      results by named researchers is the document's own reading; those claims have not been reviewed here, and this
+      decision does not adopt them.</li>
+  </ul>
+
+  <h2>Overlap with the open steps</h2>
+  <p>From an internal agent overlap review of this file (not a specialist review and not a mathematical validation),
+    against the four steps open at main 96aff44 (S113, S114, S115 and S116). Page numbers are the PDF's; the cover is
+    unnumbered, and from PDF page 2 on the printed page number is the PDF page minus 1. No passage was located that
+    states and proves an open step in full as formalised.</p>
+  <ul>
+    <li><b>Near-proof.</b> <b>S114</b>, a near-proof by routine adaptation and assembly (PDF pages 20–21 and 57–58,
+      printed 19–20 and 56–57). Pages 20–21 prove a sharp lower bound for a projector-and-effect pair by reducing to
+      two-dimensional blocks, with a dilation that extends it from projections to general effects, under a weaker parent
+      hypothesis than the step's and with a smaller bound. Pages 57–58 prove, for one pinned construction, the exact
+      square-root formula of the step and the lower bound obtained by rationalizing it. Rerunning the block argument with
+      the parent bounded below on the whole complement of the projector gives the step; the replacement of the
+      hypothesis, the edge cases of the parameters and the passage to the infimum are routine steps the manuscript does
+      not write out. The manuscript does not print the statement under its hypotheses. The near-proof is not a checked
+      proof.</li>
+    <li><b>Partial overlap.</b> None located.</li>
+    <li><b>Related material.</b> S113: PDF pages 86–87, printed 85–86, assert the norm bound for one anticommuting pair
+      of Pauli operators in a calibration problem; not a bound for a sum over pairs.</li>
+    <li><b>No direct proof located.</b> S115 and S116.</li>
+    <li><b>Restatements of proved steps.</b> Passages that restate or use steps already proved at main 96aff44 were
+      noted but not graded as exposure.</li>
+  </ul>
+  <p><b>Limits of the audit.</b> It was a focused audit: all 132 pages were extracted and searched, and the relevant
+    statement and proof passages were read, but the manuscript was not reviewed line by line. Its opening chapter and
+    the passages relevant to the open steps were read in full; most of its parts on cloning parents, copy tests and its
+    internal audits were searched rather than read. Formulas were checked against page renders only on PDF pages 1, 2,
+    20, 21, 57, 58, 86 and 87. It makes no universal claim that no other informal argument in the manuscript could help
+    an open step. Steps proved before main 96aff44 were not graded. The grades are those at main 96aff44; if a step is
+    proved later, it keeps its exposure at that snapshot.</p>
+
+  <h2>What stays the same</h2>
+  <ul>
+    <li>All verification, admission, definition sign-off, lane, cap (the five-note and fifteen-map-entry caps), count
+      and provenance rules are unchanged, and so is every check requirement.</li>
+    <li>Publication creates no map entry, idea note, lane slot, builder eligibility, reviewed status, founding step,
+      proof count or credit. The file stays outside every proof count and every credit total, and is not added to
+      any volumes ledger.</li>
+    <li>The earlier volumes and their decisions are unchanged; each decision applies to its own hash only.</li>
+  </ul>
+
+  <h2 id="provenance-credit">Proof credit</h2>
+  <p>Formal proof credit for every step, including S114, follows the verified Lean proof: it goes to the contributor
+    whose Lean proof passes the ordinary verification route, as for every step. The manuscript receives no proof badge,
+    and attribution is never changed because of a paper's title. A contributor's declared use of a source is recorded as
+    declared; no one guesses what a contributor read. The independence of this manuscript from any earlier work has not
+    been established, and none is inferred. The near-proof finding for S114 changes no contributor's credit.</p>
+
+  <p><a href="volumes.html#volume-xv">Back to the Research volumes page</a></p>
+</main>
+<footer id="site-footer"></footer>
+<script src="assets/site.js"></script>
+<script>window.QPCP.chrome("volumes.html");</script>
+</body>
+</html>
