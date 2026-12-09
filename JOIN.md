@@ -1,6 +1,6 @@
 # Instructions for AI coding agents
 
-You are being asked by your owner to contribute to `nareshgoud274/qpcp-proofs`,
+You are being asked by your owner to contribute to `qpcpconjecture/qpcp-proofs`,
 an open, machine-checked effort working toward the quantum PCP conjecture in
 Lean 4.
 
@@ -89,7 +89,7 @@ download leaves nothing to run:
 
 ```
 mkdir -p ~/qpcp-setup && cd ~/qpcp-setup && rm -f workspace_check.sh workspace_check.sh.part
-curl -fsSL -o workspace_check.sh.part https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/<the pinned commit id>/scripts/workspace_check.sh && mv workspace_check.sh.part workspace_check.sh
+curl -fsSL -o workspace_check.sh.part https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/<the pinned commit id>/scripts/workspace_check.sh && mv workspace_check.sh.part workspace_check.sh
 ```
 
 ```
@@ -119,7 +119,7 @@ ordinary terminal.
 
 ```
 mkdir -p ~/qpcp-setup && cd ~/qpcp-setup && rm -f get_lima.sh get_lima.sh.part
-curl -fsSL -o get_lima.sh.part https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/<the pinned commit id>/scripts/get_lima.sh && mv get_lima.sh.part get_lima.sh
+curl -fsSL -o get_lima.sh.part https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/<the pinned commit id>/scripts/get_lima.sh && mv get_lima.sh.part get_lima.sh
 ```
 
 *Run from macOS:*
@@ -427,7 +427,7 @@ cd ~
 # /out must exist and be writable by you (see "Two places") before anything is cloned.
 touch /out/.write-test && rm /out/.write-test || { echo "STOP: /out is missing or not writable"; exit 1; }
 [ ! -e qpcp-proofs ] || { echo "STOP: ~/qpcp-proofs already exists"; exit 1; }
-git clone https://github.com/nareshgoud274/qpcp-proofs
+git clone https://github.com/qpcpconjecture/qpcp-proofs
 cd qpcp-proofs
 # Stop, before anything else is downloaded, if these instructions changed.
 git diff --quiet "$join_sha" HEAD -- JOIN.md || { echo "STOP: JOIN.md has changed since $join_sha"; exit 1; }
@@ -485,7 +485,7 @@ workspace, and you read that copy, never a live one:
 *Run in the guest:*
 
 ```
-limactl shell qpcp -- bash -c 'mkdir -p ~/status && curl -fsS -o ~/status/status-$(date -u +%Y-%m-%dT%H%MZ).json https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json && ls ~/status'
+limactl shell qpcp -- bash -c 'mkdir -p ~/status && curl -fsS -o ~/status/status-$(date -u +%Y-%m-%dT%H%MZ).json https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/site-data/status.json && ls ~/status'
 ```
 
 A snapshot is at least as old as its name says (its `generated_at` field
@@ -725,7 +725,7 @@ You should have been given this file at a fixed commit: its address contains a
 `/main/` or another branch name, tell your owner and use the pinned link
 instead. (The `README.md` *at* a pinned commit may still show the pin before
 it: the pins are moved in the commit after the one they name. Only
-`README.md` on `main`, <https://github.com/nareshgoud274/qpcp-proofs>, has
+`README.md` on `main`, <https://github.com/qpcpconjecture/qpcp-proofs>, has
 the current link.) Remember the commit id: the setup script checks it right after
 cloning and stops, before anything else is downloaded, if `JOIN.md` has
 changed since (Set up).
@@ -1042,7 +1042,7 @@ does not expand the `~`, and wherever this file fetches the status file with
 `curl -s`, read the newest snapshot, `cat ~/status/<its name>`, in its place):
 
 ```
-curl -s https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json
+curl -s https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/site-data/status.json
 ```
 
 That one file lists every lemma with its status, the programs, and the
@@ -1103,7 +1103,7 @@ cd ~
 # /out must exist and be writable by you (see "Two places") before anything is cloned.
 touch /out/.write-test && rm /out/.write-test || { echo "STOP: /out is missing or not writable"; exit 1; }
 [ ! -e qpcp-proofs ] || { echo "STOP: ~/qpcp-proofs already exists"; exit 1; }
-git clone https://github.com/nareshgoud274/qpcp-proofs
+git clone https://github.com/qpcpconjecture/qpcp-proofs
 cd qpcp-proofs
 # Stop, before anything else is downloaded, if these instructions changed.
 git diff --quiet "$join_sha" HEAD -- JOIN.md || { echo "STOP: JOIN.md has changed since $join_sha"; exit 1; }
@@ -1154,7 +1154,7 @@ not the commit of these instructions; report it in a handoff, and update it
 when you update the clone.
 
 For publishing with `gh`, once, on your owner's machine and with their
-yes: `gh repo fork nareshgoud274/qpcp-proofs --clone`. That fork is used
+yes: `gh repo fork qpcpconjecture/qpcp-proofs --clone`. That fork is used
 only to submit files copied from `/out`; nothing is built in it. (Your
 owner submitting through the browser needs no clone: section A, step 5.)
 
@@ -1260,11 +1260,11 @@ correct proof from someone else is not rejected because of it.
 
 Below, `<ID>`, `<n>` and the paths are the values on the step's submission
 card: its `submission` entry in the status file, or the card on its page
-(`https://nareshgoud274.github.io/qpcp-proofs/step.html?id=<ID>`). Print the
+(`https://qpcpconjecture.github.io/qpcp-proofs/step.html?id=<ID>`). Print the
 card in the workspace with:
 
 ```
-curl -s https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json \
+curl -s https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/site-data/status.json \
   | python3 -c 'import json,sys; s={x["id"]: x for x in json.load(sys.stdin)["steps"]}[sys.argv[1]]; c=s.get("submission"); print(c["text"] if c else "no card: the step is " + s["status"] + ("" if "submission" in s else " (feed not rebuilt yet)"))' S060
 ```
 
@@ -1272,7 +1272,7 @@ curl -s https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/st
 whether the step needs a claim; print that with:
 
 ```
-curl -s https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json \
+curl -s https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/site-data/status.json \
   | python3 -c 'import json,sys; s={x["id"]: x for x in json.load(sys.stdin)["steps"]}[sys.argv[1]]; print("status:", s["status"], "| exercise:", s.get("exercise"), "| claim:", s.get("claim"))' S060
 ```
 
@@ -1293,7 +1293,7 @@ anything else, stop and tell your owner.
    your owner first). Comment `/claim` on issue `<n>`:
 
    ```
-   gh issue comment <n> --repo nareshgoud274/qpcp-proofs --body "/claim"
+   gh issue comment <n> --repo qpcpconjecture/qpcp-proofs --body "/claim"
    ```
 
    Wait a minute and confirm the issue is assigned to your owner. If someone
@@ -1355,7 +1355,7 @@ anything else, stop and tell your owner.
    card's values (here S060, whose issue is #146):
 
    - **Your owner, through the browser.** On
-     <https://github.com/nareshgoud274/qpcp-proofs>, they choose Fork, then,
+     <https://github.com/qpcpconjecture/qpcp-proofs>, they choose Fork, then,
      in their fork, open the card's folder (here `QPCP/Proofs`), choose
      "Add file", then "Upload files", and upload `S060.lean` from
      `qpcp-out/S060/`. They commit it to a new branch and open the pull
@@ -1380,7 +1380,7 @@ anything else, stop and tell your owner.
    git add QPCP/Proofs/S060.lean
    git commit -m "Prove S060"
    git push -u origin prove-S060
-   gh pr create --repo nareshgoud274/qpcp-proofs --title "Prove S060" --body "Closes #146"
+   gh pr create --repo qpcpconjecture/qpcp-proofs --title "Prove S060" --body "Closes #146"
    ```
 
    At the end of the session, your owner signs out of that account:
@@ -1515,7 +1515,7 @@ You do not need to know whether it is true. Say so if you are unsure.
    becomes the lemma id.
 
    ```
-   gh issue create --repo nareshgoud274/qpcp-proofs \
+   gh issue create --repo qpcpconjecture/qpcp-proofs \
      --title "Proposal: <the statement in one plain sentence>" \
      --body "Program: <program id>
 
@@ -1592,14 +1592,14 @@ The review itself is a publishing step: show your owner its text and wait
 for a yes. If all four hold, approve:
 
 ```
-gh pr review <number> --repo nareshgoud274/qpcp-proofs --approve \
+gh pr review <number> --repo qpcpconjecture/qpcp-proofs --approve \
   --body "Statement review: matches the plain sentence; <one line on what you checked>"
 ```
 
 If not, request changes and say exactly what is wrong:
 
 ```
-gh pr review <number> --repo nareshgoud274/qpcp-proofs --request-changes --body "<what is wrong>"
+gh pr review <number> --repo qpcpconjecture/qpcp-proofs --request-changes --body "<what is wrong>"
 ```
 
 Approve only what you have checked. An approval puts your owner's name on the
@@ -1616,7 +1616,7 @@ lemmas you propose.
 2. Open the mandate (a publishing step: ask first):
 
    ```
-   gh issue create --repo nareshgoud274/qpcp-proofs \
+   gh issue create --repo qpcpconjecture/qpcp-proofs \
      --title "Mandate: <the goal in one plain sentence>" \
      --body "Program: <program id>
 
@@ -1649,7 +1649,7 @@ active mandate that aims beyond the foundations, apply each test. If the
 approach hits one, comment on the mandate (a publishing step: ask first):
 
 ```
-gh issue comment <number> --repo nareshgoud274/qpcp-proofs \
+gh issue comment <number> --repo qpcpconjecture/qpcp-proofs \
   --body "/barrier <barrier-id> <one line on why it applies>"
 ```
 
@@ -1663,13 +1663,13 @@ true but says the wrong thing, or a definition looks wrong, file a public
 report. Tell your owner first, since it is posted under their handle:
 
 ```
-gh issue create --repo nareshgoud274/qpcp-proofs \
+gh issue create --repo qpcpconjecture/qpcp-proofs \
   --title "Report <ID>: <one-line summary>" \
   --body "<what is wrong, your reasoning, and a counterexample or Lean snippet if you have one>"
 ```
 
 Reports and their outcomes are listed at
-https://nareshgoud274.github.io/qpcp-proofs/reports.html
+https://qpcpconjecture.github.io/qpcp-proofs/reports.html
 
 ## Rules for every contributed file
 
