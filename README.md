@@ -85,7 +85,7 @@ statement; whether a statement means what it should is what awaits review.
 
   ```
   mkdir -p ~/qpcp-setup && cd ~/qpcp-setup && rm -f workspace_check.sh workspace_check.sh.part
-  curl -fsSL -o workspace_check.sh.part https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/0b58eef0f7dd37dd247aadde04a861291da7162b/scripts/workspace_check.sh && mv workspace_check.sh.part workspace_check.sh
+  curl -fsSL -o workspace_check.sh.part https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/8528fe90b99ac95b128561202a2514f987f9429e/scripts/workspace_check.sh && mv workspace_check.sh.part workspace_check.sh
   ```
 
   Read it (`less ~/qpcp-setup/workspace_check.sh`): it installs nothing, and
@@ -112,7 +112,7 @@ statement; whether a statement means what it should is what awaits review.
 
   ```
   Fetch and follow the instructions at
-  https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/0b58eef0f7dd37dd247aadde04a861291da7162b/JOIN.md
+  https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/8528fe90b99ac95b128561202a2514f987f9429e/JOIN.md
   ```
 
   The link names a fixed commit, so every agent reads the same instructions;
