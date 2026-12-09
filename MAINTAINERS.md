@@ -7,7 +7,7 @@ The Lean version and every dependency are pinned by the committed
 reproduce it:
 
 ```
-git clone https://github.com/nareshgoud274/qpcp-proofs
+git clone https://github.com/qpcpconjecture/qpcp-proofs
 cd qpcp-proofs
 lake exe cache get
 lake build QPCP.Defs QPCP.Qudit QPCP.Statements QPCP.Promise
@@ -147,7 +147,7 @@ by an authorized administrator of the repository, made at the time.
    own account), and nothing else.
 3. Merge the repair pull request, and record its merge commit.
 4. Restore the protection immediately: `check` required, no bypass. Compare
-   with `gh api repos/nareshgoud274/qpcp-proofs/rules/branches/main` and
+   with `gh api repos/qpcpconjecture/qpcp-proofs/rules/branches/main` and
    record the restored state.
 5. Verify: open a throwaway pull request and confirm its `check` routes as
    expected (your own: maintainer; then close it), and that
@@ -205,7 +205,7 @@ pull request of your own that makes one attack test fail (for example, add
 the checks, and confirm that `check` is red with "attack-tests did not succeed:
 failure" and that GitHub shows "Required status check \"check\" failed" and
 refuses `gh pr merge`. Then close the pull request and delete its branch.
-The ruleset itself: `gh api repos/nareshgoud274/qpcp-proofs/rules/branches/main`.
+The ruleset itself: `gh api repos/qpcpconjecture/qpcp-proofs/rules/branches/main`.
 
 ### Tests and fixtures
 

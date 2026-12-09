@@ -434,7 +434,7 @@ check("4. the README paragraph exists, holds no count (its only numbers are the 
       "and the commit id's length) and links the status data",
       para is not None and re.findall(r"\d+", re.sub(r"\(https?://[^)]*\)", "", para_text))
       == [str(MAX_AGE_HOURS), str(SKEW_MINUTES), "40"]
-      and "(https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json)" in para_text, para_text)
+      and "(https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/site-data/status.json)" in para_text, para_text)
 flat = " ".join(para_text.split())
 check("4. the README states the notice's whole decision rule: fresh (age and skew), verified-current with a full "
       "commit, no unknown statuses, the admission setting present; otherwise unknown, never zero",

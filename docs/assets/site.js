@@ -3,7 +3,7 @@
   "use strict";
 
   var CFG = {
-    owner: "nareshgoud274",
+    owner: "qpcpconjecture",
     repo: "qpcp-proofs",
     // Set this to your GitHub Sponsors (or other) page once it exists, for example
     // "https://github.com/sponsors/nareshgoud274". Leave empty while payments are closed.
