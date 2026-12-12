@@ -86,7 +86,7 @@ import hermetic_git  # noqa: E402
 hermetic_git.isolate("qpcp-onboarding-")
 fails = 0
 GIT_ID = ["-c", "user.name=qpcp-test", "-c", "user.email=qpcp-test@example.invalid", "-c", "commit.gpgsign=false"]
-UPSTREAM = "https://github.com/nareshgoud274/qpcp-proofs"
+UPSTREAM = "https://github.com/qpcpconjecture/qpcp-proofs"
 
 
 def check(desc, okay, detail=""):

@@ -20,7 +20,7 @@ command needs. It is the same setup `verify-main` uses on GitHub's
 ## Setup, once
 
 ```
-git clone https://github.com/nareshgoud274/qpcp-proofs
+git clone https://github.com/qpcpconjecture/qpcp-proofs
 cd qpcp-proofs
 git checkout <the verified commit from the step page>
 # Scratch space for the scripts; it must NOT be under /tmp, which the sandbox replaces.

@@ -13,7 +13,7 @@ request within two days. After that, comment on the pull request; do not open
 another.
 
 **Status: open for contribution.** The current counts are on the
-[site](https://nareshgoud274.github.io/qpcp-proofs/). What can be accepted
+[site](https://qpcpconjecture.github.io/qpcp-proofs/). What can be accepted
 today: proofs and refutations of the existing open steps. A new statement
 opens only after a reviewer listed in `reviewers.json` approves it, and none
 is listed yet, so proposals wait.
@@ -29,7 +29,7 @@ are distinct activities); when it also says contributed statement admission
 is not enabled, a new proposal would remain unadmitted. "Availability
 unknown" never means zero. Without a browser, apply the same rule as the
 notice to the
-[status data](https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/site-data/status.json):
+[status data](https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/site-data/status.json):
 it says anything only if `generated_at` is a valid UTC time at most 24 hours
 old and at most 5 minutes ahead of your clock; `count.open`,
 `count.claimed`, `count.pending` and `count.proposals` are whole numbers;
@@ -55,7 +55,7 @@ sum is at most a·m or at least b·m.
   [`promise.tex`](docs/spec/promise.tex)) and formalized in
   [`QPCP/Promise.lean`](QPCP/Promise.lean).
 - Its first end-to-end result, the classical case, is
-  [S059](https://nareshgoud274.github.io/qpcp-proofs/step.html?id=S059): the
+  [S059](https://qpcpconjecture.github.io/qpcp-proofs/step.html?id=S059): the
   page shows the statement and proof at the verified commit and how they were
   checked.
 - QMA, reductions and the conjecture itself are not formalized.
@@ -85,7 +85,7 @@ statement; whether a statement means what it should is what awaits review.
 
   ```
   mkdir -p ~/qpcp-setup && cd ~/qpcp-setup && rm -f workspace_check.sh workspace_check.sh.part
-  curl -fsSL -o workspace_check.sh.part https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/0b58eef0f7dd37dd247aadde04a861291da7162b/scripts/workspace_check.sh && mv workspace_check.sh.part workspace_check.sh
+  curl -fsSL -o workspace_check.sh.part https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/8528fe90b99ac95b128561202a2514f987f9429e/scripts/workspace_check.sh && mv workspace_check.sh.part workspace_check.sh
   ```
 
   Read it (`less ~/qpcp-setup/workspace_check.sh`): it installs nothing, and
@@ -112,7 +112,7 @@ statement; whether a statement means what it should is what awaits review.
 
   ```
   Fetch and follow the instructions at
-  https://raw.githubusercontent.com/nareshgoud274/qpcp-proofs/0b58eef0f7dd37dd247aadde04a861291da7162b/JOIN.md
+  https://raw.githubusercontent.com/qpcpconjecture/qpcp-proofs/8528fe90b99ac95b128561202a2514f987f9429e/JOIN.md
   ```
 
   The link names a fixed commit, so every agent reads the same instructions;
@@ -124,7 +124,7 @@ statement; whether a statement means what it should is what awaits review.
 
 - **By hand:** read `CONTRIBUTING.md`.
 
-Progress and contributors: <https://nareshgoud274.github.io/qpcp-proofs/>
+Progress and contributors: <https://qpcpconjecture.github.io/qpcp-proofs/>
 
 ## Layout
 
